@@ -11,6 +11,7 @@ import { normalise, stagesFor, type Recipe } from "../lib/recipes";
 import { LineagePanel, ReviewDue, ReviseDialog } from "../components/PieceHistory";
 import { OutlineStep } from "../components/OutlineStep";
 import { WritingStep } from "../components/WritingStep";
+import { ImagePromptsStep } from "../components/ImagePromptsStep";
 import { SignOffStep } from "../components/SignOffStep";
 import { LockBanner } from "../components/LockBanner";
 import { useEditLock, withShortLock } from "../lib/locks";
@@ -21,7 +22,7 @@ export function PiecePage() {
     async () => must<Piece>(await supabase.from("pieces").select("*").eq("id", pieceId!).single()),
     [pieceId],
   );
-  const [view, setView] = useState<Stage | null>(null);
+  const [view, setView] = useState<Stage | "image" | null>(null);
   const [revising, setRevising] = useState(false);
   // The Writing step is running something long (preparing the sections, or the AI writing them): stay on this step.
   const [runBusy, setRunBusy] = useState(false);
@@ -35,8 +36,15 @@ export function PiecePage() {
   if (!piece) return <Loading />;
   const recipe = normalise(piece.recipe);
   // Only the stages this piece's workflow uses (a LinkedIn post has no outline).
-  const stages = STAGES.filter((s) => stagesFor(recipe).includes(s.key))
+  const baseStages = STAGES.filter((s) => stagesFor(recipe).includes(s.key))
     .map((s) => (s.key === "done" && !recipe.signoff.required ? { ...s, label: "Finish" } : s));
+  const stages: { key: Stage | "image"; label: string }[] = [];
+  for (const s of baseStages) {
+    if (s.key === "done" && recipe.image_prompts.enabled) {
+      stages.push({ key: "image", label: "Image prompts" });
+    }
+    stages.push(s);
+  }
   const current = stages.findIndex((s) => s.key === piece.stage);
   const shown = view ?? piece.stage;
   const writingDone = piece.stage === "writing" && (sectionStates?.length ?? 0) > 0 && sectionStates!.every((s) => s.status === "written");
@@ -78,8 +86,8 @@ export function PiecePage() {
 
       <ol className="stages" aria-label="Stages">
         {stages.map((s, i) => {
-          // Sign-off opens alongside writing; it shows what's still missing.
-          const reachable = i <= current || (s.key === "done" && piece.stage === "writing");
+          // Sign-off and image prompts open alongside writing; sign-off shows what's still missing.
+          const reachable = i <= current || ((s.key === "done" || s.key === "image") && piece.stage === "writing");
           const state = piece.stage === "done" || i < current || (writingDone && s.key === "writing") ? "done" : i === current || reachable ? "current" : "later";
           return (
             <li key={s.key}>
@@ -102,7 +110,22 @@ export function PiecePage() {
       {shown === "contract" && <ContractStep piece={piece} recipe={recipe} onAdvanced={() => { setView(null); reload(); }} />}
       {shown === "research" && <ResearchStep piece={piece} onAdvanced={() => { setView(null); reload(); }} />}
       {shown === "outline" && <OutlineStep piece={piece} onChanged={reload} onAdvanced={() => { setView(null); reload(); }} />}
-      {shown === "writing" && <WritingStep piece={piece} onChanged={() => { reload(); reloadSections(); }} onBusyChange={setRunBusy} onContinue={() => setView("done")} finishLabel={recipe.signoff.required ? "Sign-off" : "Finish"} />}
+      {shown === "writing" && (
+        <WritingStep
+          piece={piece}
+          onChanged={() => { reload(); reloadSections(); }}
+          onBusyChange={setRunBusy}
+          onContinue={() => setView(recipe.image_prompts.enabled ? "image" : "done")}
+          finishLabel={recipe.image_prompts.enabled ? "image prompts" : recipe.signoff.required ? "Sign-off" : "Finish"}
+        />
+      )}
+      {shown === "image" && (
+        <ImagePromptsStep
+          piece={piece}
+          onChanged={reload}
+          onContinue={() => setView("done")}
+        />
+      )}
       {shown === "done" && <SignOffStep piece={piece} onChanged={reload} />}
     </div>
   );

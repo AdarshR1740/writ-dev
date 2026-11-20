@@ -37,12 +37,12 @@ const STATUS_LABEL: Record<Section["status"], string> = {
 };
 
 /** Sections: research -> review -> brief -> write, one section at a time or research up front. */
-export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finishLabel = "Sign-off" }: {
+export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finishLabel }: {
   piece: Piece;
   onChanged: () => void;
   /** Told when a prepare or AI-writing run starts and stops. */
   onBusyChange?: (busy: boolean) => void;
-  /** Opens the sign-off step. */
+  /** Opens the next step (image prompts or sign-off). */
   onContinue?: () => void;
   finishLabel?: string;
 }) {
@@ -74,6 +74,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   const showDraft = selected === "draft";
   const current = sections.find((s) => s.id === selected) ?? sections.find((s) => s.status !== "written") ?? sections[0];
   const recipe = normalise(piece.recipe);
+  const targetLabel = finishLabel ?? (recipe.image_prompts.enabled ? "image prompts" : recipe.signoff.required ? "Sign-off" : "Finish");
   // Formats with an outline are prepared by the AI: a web search and talking points for each section, in turn.
   const autoPrepare = recipe.outline.mode !== "off";
   const unprepared = sections.filter(isUnprepared);
@@ -112,9 +113,9 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
         </span>
         <span className="spacer" />
         <button type="button" className="btn btn-primary btn-small" disabled={busyRun}
-          title={!allWritten ? `${left} ${left === 1 ? "section is" : "sections are"} not marked written yet. Sign-off shows what is still missing, and you can come back here.` : undefined}
+          title={!allWritten ? `${left} ${left === 1 ? "section is" : "sections are"} not marked written yet. ${targetLabel.toLowerCase() === "image prompts" ? "Image prompts shows" : "Sign-off shows"} what is still missing, and you can come back here.` : undefined}
           onClick={onContinue}>
-          Send to {finishLabel.toLowerCase()} →
+          Send to {targetLabel.toLowerCase()} →
         </button>
       </div>
     )}

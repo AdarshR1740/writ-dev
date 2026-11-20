@@ -44,6 +44,7 @@ These live in `web/src/lib/sections.ts` and appear as "Get this from your AI too
 | Positioning | `DOC_SECTIONS[positioning].prompt` | No change. |
 | Other strategy notes | `DOC_SECTIONS[strategy_notes].prompt` | No change. |
 | Core voice | `DOC_SECTIONS[core_voice].prompt` | Now names generic AI phrasing to ban ("delve", "it's not just X, it's Y"). |
+| Visual style | `DOC_SECTIONS[visual_style].prompt` | **New:** instructions for image generation style. |
 | Format profile | `FORMAT_PROMPT(name)` | No change. |
 | Insight cards, run once per call transcript | `INSIGHT_PROMPT` | The answer is now one line of JSON, so a spreadsheet column imports one array per row. |
 | Proprietary data | `DATA_PROMPT` | Now skips figures with no clear source or period. |
@@ -65,11 +66,12 @@ The `ai` tasks live in `supabase/functions/ai/`. Research lives in `supabase/fun
 | 9 | SEO & GEO check, outline | `seo_geo_check` (scope `outline`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS.outline` | Brief, contract, approved `[serp]` items, outline | reason | **New**. |
 | 10 | Section brief | `section_brief` / `BRIEF_SYSTEM` | Section, outline, analysis, section research | reason | Now opens with an `answer:` bullet (answer-first for readers and AI answer engines). |
 | 11 | AI draft (secondary) | `section_draft` / `DRAFT_SYSTEM` | Section, outline, section research, core voice, format profile, voice memory, brief | write | Opens with the `answer:` point and names the source of each figure in the text. |
-| 12 | Grammar check | `grammar_check` / `GRAMMAR_SYSTEM` | The text only | extract | No change. |
-| 13 | Fact check | `fact_check` / `FACT_SYSTEM` | Section research, the written section | reason | No change. |
-| 14 | Contract check (section and final) | `contract_check` / `CONTRACT_CHECK_SYSTEM` | Expectations owed, the text | reason | No change. |
-| 15 | SEO & GEO check, final | `seo_geo_check` (scope `final`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS.final` | Brief, contract, approved `[serp]` items, the full piece | reason | **New**, and it also writes a meta title and description. |
-| 16 | Voice learning | `learn_voice` / `LEARN_SYSTEM` | Core voice, voice memory, AI drafts vs. kept text, published vs. assembled, writer messages | reason | No change. |
+| 12 | Image prompts | `image_prompts` / `IMAGE_PROMPTS_SYSTEM` | Brief, contract, visual style, caption | write | **New:** 3 tool-neutral image prompt variations (literal, metaphor, graphic) for image generators. |
+| 13 | Grammar check | `grammar_check` / `GRAMMAR_SYSTEM` | The text only | extract | No change. |
+| 14 | Fact check | `fact_check` / `FACT_SYSTEM` | Section research, the written section | reason | No change. |
+| 15 | Contract check (section and final) | `contract_check` / `CONTRACT_CHECK_SYSTEM` | Expectations owed, the text | reason | No change. |
+| 16 | SEO & GEO check, final | `seo_geo_check` (scope `final`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS.final` | Brief, contract, approved `[serp]` items, the full piece | reason | **New**, and it also writes a meta title and description. |
+| 17 | Voice learning | `learn_voice` / `LEARN_SYSTEM` | Core voice, voice memory, AI drafts vs. kept text, published vs. assembled, writer messages | reason | No change. |
 
 ## B2. Prompt variants that follow the format's recipe (§19)
 

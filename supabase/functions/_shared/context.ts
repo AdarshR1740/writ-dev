@@ -13,6 +13,7 @@ export type Block =
   | "positioning"
   | "strategy_notes"
   | "core_voice"
+  | "visual_style"
   | "format_profile"
   | "analysis"
   | "outline"
@@ -175,6 +176,11 @@ Audience notes: ${piece.audience_notes || "(none)"}${
     const { data } = await admin.from("context_documents").select("content").eq("company_id", piece.company_id)
       .eq("kind", "core_voice").maybeSingle();
     if (data?.content?.trim()) parts.push(`<core_voice>\n${data.content.trim()}\n</core_voice>`);
+  }
+  if (blocks.includes("visual_style")) {
+    const { data } = await admin.from("context_documents").select("content").eq("company_id", piece.company_id)
+      .eq("kind", "visual_style").maybeSingle();
+    if (data?.content?.trim()) parts.push(`<visual_style>\n${data.content.trim()}\n</visual_style>`);
   }
   if (blocks.includes("voice_memory")) {
     const { data } = await admin.from("voice_memory").select("rule").eq("company_id", piece.company_id).order("created_at");

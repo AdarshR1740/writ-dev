@@ -164,6 +164,38 @@ STEPS
 
 ${OUTPUT_RULES}`,
   },
+  {
+    kind: "visual_style",
+    path: "visual-style",
+    title: "Visual style",
+    purpose: "How your images should look: colours, type, layout, what to avoid. Used for image prompts.",
+    required: false,
+    methods: ["paste", "upload"],
+    emptyHint: "Paste your brand visual guidelines, colour palette, image rules or prompt instructions, or upload the file.",
+    material: {
+      title: "Add your visual style and image rules",
+      intro: "Brand guidelines, colours, photography or illustration style, composition rules, and what to avoid in generated images.",
+      nameExample: "Visual identity guide 2026",
+      textPlaceholder: "Paste your visual brand guidelines, colour rules or image instructions",
+      uploadHelp: "Visual identity guides, brand decks, moodboard notes.",
+      linksHelp: "A public brand guidelines or design system page.",
+    },
+    prompt: `TASK
+Using our brand guidelines, visual identity documents and image instructions I've shared, write our visual style guide for image generation.
+
+STEPS
+1. Read everything I've shared.
+2. Write one section for each of these headings:
+   - Overall visual mood and look
+   - Colours and palette (backgrounds, accents, neutrals)
+   - Composition and layout (framing, empty space, lighting)
+   - Subjects and styling (objects, metaphors, graphics)
+   - What to avoid (clichés, forbidden elements, unwanted AI tropes)
+   - Do and don't rules, each with a short example
+3. Keep the whole document practical for prompt generation.
+
+${OUTPUT_RULES}`,
+  },
 ];
 
 export const FORMAT_TEMPLATES: { key: string; name: string; description: string }[] = [
@@ -173,7 +205,7 @@ export const FORMAT_TEMPLATES: { key: string; name: string; description: string 
   { key: "promo_social", name: "Promotional social", description: "Launches, offers and posts with a call to action." },
   { key: "short_social", name: "Short-form social", description: "Everyday posts: quick insights and takes." },
   { key: "case_study", name: "Case study", description: "A customer story with a problem, approach and result." },
-  { key: "instagram_caption", name: "Instagram caption", description: "A caption that lands one point and invites a response." },
+  { key: "instagram_caption", name: "Instagram image post", description: "A caption, plus three image-prompt variations for your image tool." },
   { key: "instagram_carousel", name: "Instagram carousel", description: "Slides that build one idea; each slide is a section." },
   { key: "linkedin_carousel", name: "LinkedIn carousel", description: "A document post: slides that teach or argue one thing." },
   { key: "x_thread", name: "X thread", description: "A thread of short posts; each post is a section." },
