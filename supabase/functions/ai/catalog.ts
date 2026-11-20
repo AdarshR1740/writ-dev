@@ -38,6 +38,7 @@ import {
   SEO_GEO_BASE,
   SEO_GEO_CHECKS,
   STRUCTURE_SYSTEM,
+  IMAGE_PROMPTS_SYSTEM,
 } from "./writing.ts";
 import { ASK_SYSTEM, MEMORY_SYSTEM } from "./memory.ts";
 import { EXTRACT_BASE, EXTRACT_QUOTED, SEARCH_BASE, SERP } from "../_shared/research-prompts.ts";
@@ -279,6 +280,15 @@ export const ENTRIES: Entry[] = [
       text: VOICE_SYSTEM,
       locked: [{ label: "Always added: sources are linked in the text", text: DRAFT_LINKS_NOTE }],
     }],
+  },
+  {
+    id: "image_prompts",
+    group: "Outline and writing",
+    title: "Write image prompts",
+    when: "On the Image prompts step, when you press Write 3 prompts or Redo this one.",
+    tier: "write",
+    receives: ["Brief", "Scope", "Visual style", "The caption text"],
+    units: [{ key: "image_prompts", label: "Prompt", text: IMAGE_PROMPTS_SYSTEM }],
   },
   {
     id: "grammar_check",

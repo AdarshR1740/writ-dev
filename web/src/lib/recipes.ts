@@ -22,6 +22,7 @@ export interface Recipe {
   outline: { mode: "off" | "fixed" | "free"; template: string[]; ai_thread: boolean; seo_geo_check: boolean };
   sections: { research: boolean; timing: "just_in_time" | "up_front"; reuse_piece_items: boolean; brief: boolean };
   writing: { ai_draft: boolean };
+  image_prompts: { enabled: boolean };
   checks: { grammar: boolean; fact: boolean; contract: boolean; seo: boolean; geo: boolean; customer_approval: boolean };
   signoff: { required: boolean; editor_required: boolean; final_paste: boolean; learn: boolean };
 }
@@ -36,6 +37,7 @@ export const LONG_FORM: Recipe = {
   outline: { mode: "free", template: [], ai_thread: true, seo_geo_check: true },
   sections: { research: true, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
+  image_prompts: { enabled: false },
   checks: { grammar: true, fact: true, contract: true, seo: true, geo: true, customer_approval: false },
   signoff: { required: true, editor_required: false, final_paste: true, learn: true },
 };
@@ -51,6 +53,7 @@ const SHORT_FORM: Recipe = {
   outline: { mode: "off", template: [], ai_thread: false, seo_geo_check: false },
   sections: { research: false, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
+  image_prompts: { enabled: false },
   checks: { grammar: true, fact: true, contract: true, seo: false, geo: false, customer_approval: false },
   signoff: { required: true, editor_required: false, final_paste: true, learn: true },
 };
@@ -64,6 +67,7 @@ const CASE_STUDY: Recipe = {
   outline: { mode: "fixed", template: ["The challenge", "The approach", "The result", "In their words"], ai_thread: false, seo_geo_check: false },
   sections: { research: false, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
+  image_prompts: { enabled: false },
   checks: { grammar: true, fact: true, contract: true, seo: true, geo: true, customer_approval: true },
   signoff: { required: true, editor_required: true, final_paste: true, learn: true },
 };
@@ -103,6 +107,7 @@ export function presetFor(templateKey: string | null): Recipe {
     case "instagram_caption": {
       const r = clone(SHORT_FORM);
       r.research = { ...r.research, web_search: false, library: false };
+      r.image_prompts = { enabled: true };
       return r;
     }
     case "instagram_carousel":
@@ -211,6 +216,7 @@ function normaliseRaw(raw: unknown): Recipe {
     outline: merge("outline"),
     sections: merge("sections"),
     writing: merge("writing"),
+    image_prompts: merge("image_prompts"),
     checks: merge("checks"),
     signoff: merge("signoff"),
   };

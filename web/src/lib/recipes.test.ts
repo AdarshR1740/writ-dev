@@ -46,6 +46,16 @@ describe("recipes", () => {
     expect(r.checks.grammar).toBe(false);
     expect(r.checks.fact).toBe(true);
     expect(r.outline.mode).toBe("off");
+    expect(r.image_prompts.enabled).toBe(false);
+  });
+
+  it("instagram_caption enables image_prompts and other presets disable it", () => {
+    expect(presetFor("instagram_caption").image_prompts.enabled).toBe(true);
+    for (const key of TEMPLATES) {
+      if (key !== "instagram_caption") {
+        expect(presetFor(key).image_prompts.enabled, String(key)).toBe(false);
+      }
+    }
   });
 
   it("every template in the picker has a preset of its own", async () => {
