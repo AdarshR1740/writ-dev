@@ -166,5 +166,31 @@ Save the results with writ_save_final_checks and show the writer what needs atte
 
 Then the review. Show the whole piece in order: each section's heading as a "## " line, then its draft. Ask what they want to change, in any section or across the piece (the opening, the tone, a claim, the order). For each change, re-read the section with writ_get_section, redraft only that section by the DRAFTING RULES above, show the new version, and save it with writ_save_section_draft. A saved revision replaces the section text in Writ as long as the writer has not edited it there, and is otherwise kept beside it as the AI draft. Keep going until they say they are done: do not ask again once they have. Fast-forward if they want to: "looks good" is a valid answer.
 
+IMAGE PROMPTS (only if workflow.image_prompts is true)
+After the review, offer the image prompts once: "Want three image prompts for this caption?" If yes, follow the write_image_prompts guide: call writ_get_image_prompt_input, write the three prompts by its rules, show them, and save them with writ_save_image_prompts (writer_approved true) only after the writer agrees.
+
 FINISH
 Tell the writer the section drafts are saved in Writ as AI drafts and that they carry on there: Writ's own review, checks and sign-off happen in the web app. There is no sign-off in this chat. Do not say the piece is finished or approved.`;
+
+/** How to write the image prompts for a piece (kept in step with the rules of Writ's own image prompt task). */
+export const IMAGE_PROMPT_RULES = `IMAGE PROMPT RULES
+Write three tool-neutral image prompts for an image generator, from the piece's idea, its caption and the company's visual style. Name no product.
+The three differ only in approach, in this order:
+- literal: a concrete object or scene showing the idea directly.
+- metaphor: a simple object standing for the idea.
+- graphic: an abstract or diagram-like composition of shapes and lines, no scene.
+All three keep the same style block. Take it from the visual_style document. If it is empty, use the default style given with the input.
+- Every prompt includes the aspect ratio and says "leave empty space where text will be added later".
+- Depict the idea. Add no claims, numbers or names the piece did not state. Never ask for text inside the image or for a logo.
+- "shows" is a short phrase of at most seven words, for example "shows the idea directly".
+- Each prompt is the full image prompt (style block and aspect ratio included), at most 4000 characters.`;
+
+/** The image prompts step as a guided task, for the write_image_prompts prompt. */
+export const IMAGE_PROMPTS_TASK = `You are writing the image prompts for one piece in Writ.
+1. Call writ_get_image_prompt_input with the piece code. If image_prompts_enabled is false, tell the writer this step is switched off for the piece's format (they switch it on in the format's workflow in Writ) and stop. If the caption is empty, say the caption must be written first and stop.
+2. Write the three prompts by the rules in the input (they are repeated below). Use the aspect ratio the writer wants: 4:5 feed (the default) or 1:1 square. If the piece already has saved prompts, show them and ask whether to replace them all or redo one kind.
+3. Show the three prompts in chat, each with its "shows" phrase. Ask for changes.
+4. Save only what the writer approved with writ_save_image_prompts (writer_approved true). It always saves the prompts as AI-written, so the sign-off record says so. To redo one kind, send only that kind.
+5. Tell the writer the prompts are saved on the Image prompts step in Writ, where they can edit and copy them, and that signing off is done in Writ.
+
+${IMAGE_PROMPT_RULES}`;

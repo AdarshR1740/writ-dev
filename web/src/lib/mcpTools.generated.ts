@@ -157,6 +157,21 @@ export const MCP_REFERENCE: McpReference = {
           ]
         },
         {
+          "name": "writ_get_image_prompt_input",
+          "summary": "Everything needed to write a piece's image prompts: the caption, the idea, your Visual style document, and any prompts already saved.",
+          "when": "Before writing image prompts.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            }
+          ]
+        },
+        {
           "name": "writ_check_piece",
           "summary": "A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.",
           "when": "After saving an outline, reopening something or finishing a step. Claude tells you about every problem it reports.",
@@ -221,7 +236,7 @@ export const MCP_REFERENCE: McpReference = {
           "params": [
             {
               "name": "kind",
-              "type": "one of \"icp\", \"core_voice\", \"positioning\", \"strategy_notes\"",
+              "type": "one of \"icp\", \"core_voice\", \"positioning\", \"strategy_notes\", \"visual_style\"",
               "required": true,
               "description": ""
             },
@@ -738,6 +753,38 @@ export const MCP_REFERENCE: McpReference = {
       ]
     },
     {
+      "name": "Image prompts",
+      "tools": [
+        {
+          "name": "writ_save_image_prompts",
+          "summary": "Saves three tool-neutral image prompts (literal, metaphor, graphic) for you to review, edit and copy on the Image prompts step. They are recorded as AI-written. One kind can be redone on its own. Works only when the step is switched on for the format.",
+          "when": "After you approve the prompts Claude wrote.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "format",
+              "type": "one of \"4:5\", \"1:1\"",
+              "required": false,
+              "description": "The aspect ratio the prompts were written for: 4:5 feed (the default) or 1:1 square"
+            },
+            {
+              "name": "variants",
+              "type": "list of { kind: one of \"literal\", \"metaphor\", \"graphic\", shows: string, prompt: string }",
+              "required": true,
+              "description": "1 to 3 variants, one per kind"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Final checks",
       "tools": [
         {
@@ -806,6 +853,24 @@ export const MCP_REFERENCE: McpReference = {
           "name": "piece",
           "required": true,
           "description": "The piece code, for example SI-0012"
+        }
+      ]
+    },
+    {
+      "name": "write_image_prompts",
+      "command": "/writ:write_image_prompts",
+      "summary": "Writes three image prompts for a piece's caption, against your visual style, and saves them to Writ.",
+      "how": "Give it the piece code. Claude shows the three prompts, takes your changes, and saves them only when you approve. You edit and copy them on the Image prompts step in Writ.",
+      "args": [
+        {
+          "name": "piece",
+          "required": true,
+          "description": "The piece code, for example SI-0012"
+        },
+        {
+          "name": "format",
+          "required": false,
+          "description": "4:5 (feed, the default) or 1:1 (square)"
         }
       ]
     }

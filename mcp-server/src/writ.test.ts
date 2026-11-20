@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FORMAT_PRESETS } from "./format-presets.js";
 import {
-  addExpertAnswer, applyAlignmentFixes, getCheckInput, getAnalysisInput, getOutlineCheckInput, getReviewInput, markFindings, saveAnalysis,
+  addExpertAnswer, applyAlignmentFixes, getImagePromptInput, saveImagePrompts, getCheckInput, getAnalysisInput, getOutlineCheckInput, getReviewInput, markFindings, saveAnalysis,
   saveFinalChecks, saveOutlineChecks, saveSectionChecks,
   addFormats, addResearch, completeResearch, confirmOutline, confirmScope, createCompany, getContextDocuments, getResearch, getSetup, reviewResearch,
   saveContextDocument, saveOutline, saveScope, saveSectionDraft, saveSectionPoints, startPiece, useResearch, workflowOf, WritError,
@@ -519,10 +519,10 @@ describe("saveContextDocument and getContextDocuments", () => {
     const r = await saveContextDocument(fakeSetup(two).db, { kind: "icp", content: "x", company: "beta" });
     expect(r.company).toBe("Beta");
   });
-  it("lists all four documents with their state", async () => {
+  it("lists all five documents with their state", async () => {
     const { db } = fakeSetup({ docs: [{ company_id: "c1", kind: "icp", format_id: null, content: "text here" }] });
     const r = await getContextDocuments(db);
-    expect(r.documents.map((d) => d.kind)).toEqual(["icp", "core_voice", "positioning", "strategy_notes"]);
+    expect(r.documents.map((d) => d.kind)).toEqual(["icp", "core_voice", "positioning", "strategy_notes", "visual_style"]);
   });
 });
 
@@ -977,5 +977,91 @@ describe("second review fixes", () => {
     const bases = Object.fromEntries(FORMAT_PRESETS.map((p) => [p.key, (p.recipe as { base: string }).base]));
     expect(bases.case_study).toBe("case_study");
     expect(Object.entries(bases).filter(([k]) => k !== "case_study").every(([, b]) => b === "long_form")).toBe(true);
+  });
+});
+
+describe("image prompts", () => {
+  const PIECE = { id: "p1", code: "WR-0004", title: "T", topic: "t", primary_keyword: "", goal: "", audience_notes: "", stage: "writing", company_id: "c1", format_id: null, outline_confirmed_at: null, recipe: { image_prompts: { enabled: true } }, updated_at: "" };
+  const three = [
+    { kind: "literal", shows: "shows the idea directly", prompt: "A desk, 4:5. Leave empty space where text will be added later." },
+    { kind: "metaphor", shows: "one key on a ring", prompt: "A key, 4:5. Leave empty space where text will be added later." },
+    { kind: "graphic", shows: "one line among many", prompt: "Lines, 4:5. Leave empty space where text will be added later." },
+  ];
+  /** A stand-in client: the piece row, its sections, the saved prompts, and a recorder for the save function. */
+  function stub(o: { piece?: Record<string, unknown>; caption?: string[]; saved?: unknown; style?: string; rpcError?: string } = {}) {
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
+    const piece = o.piece ?? PIECE;
+    const db = {
+      from(table: string) {
+        const q: Record<string, unknown> = {};
+        const chain = () => q;
+        Object.assign(q, {
+          select: chain, eq: chain, is: chain, ilike: chain, order: chain,
+          maybeSingle: async () => ({
+            data: table === "pieces" ? { ...piece, image_prompts: o.saved ?? null } : table === "context_documents" ? (o.style ? { content: o.style } : null) : null,
+            error: null,
+          }),
+          then: (res: (v: unknown) => void) => res({ data: table === "piece_sections" ? (o.caption ?? ["A caption."]).map((content) => ({ content })) : [], error: null }),
+        });
+        return q;
+      },
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args });
+        return o.rpcError ? { data: null, error: { message: o.rpcError } } : { data: { format: args.p_format ?? "4:5", variants: args.p_variants }, error: null };
+      },
+    } as unknown as SupabaseClient;
+    return { db, calls };
+  }
+
+  it("reads the caption, the style and what is saved", async () => {
+    const { db } = stub({ style: "Matte and blue." });
+    const r = await getImagePromptInput(db, "WR-0004");
+    expect(r.image_prompts_enabled).toBe(true);
+    expect(r.caption).toBe("A caption.");
+    expect(r.visual_style).toBe("Matte and blue.");
+    expect(r.problem).toBeNull();
+  });
+  it("says why it cannot go on: step off, empty caption, signed off", async () => {
+    expect((await getImagePromptInput(stub({ piece: { ...PIECE, recipe: {} } }).db, "WR-0004")).problem).toMatch(/switched off/);
+    expect((await getImagePromptInput(stub({ caption: [] }).db, "WR-0004")).problem).toMatch(/caption/);
+    expect((await getImagePromptInput(stub({ piece: { ...PIECE, stage: "done" } }).db, "WR-0004")).problem).toMatch(/signed off/);
+  });
+  it("saves three kinds through the save function, marked as AI-written", async () => {
+    const { db, calls } = stub();
+    await saveImagePrompts(db, "WR-0004", { format: "1:1", variants: three });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].fn).toBe("save_image_prompts");
+    expect(calls[0].args).toMatchObject({ p_piece: "p1", p_format: "1:1", p_by_ai: true });
+    expect((calls[0].args.p_variants as unknown[]).length).toBe(3);
+  });
+  it("refuses a first save of fewer than three", async () => {
+    const { db, calls } = stub();
+    await expect(saveImagePrompts(db, "WR-0004", { variants: [three[0]] })).rejects.toThrow(/all three/);
+    expect(calls).toHaveLength(0);
+  });
+  it("redoes one kind and keeps the others", async () => {
+    const { db, calls } = stub({ saved: { format: "4:5", variants: three.map((v) => ({ ...v, edited: false })) } });
+    await saveImagePrompts(db, "WR-0004", { variants: [{ kind: "metaphor", shows: "a new key", prompt: "New key, 4:5. Leave empty space where text will be added later." }] });
+    const sent = calls[0].args.p_variants as { kind: string; prompt: string }[];
+    expect(sent.map((v) => v.kind)).toEqual(["literal", "metaphor", "graphic"]);
+    expect(sent[1].prompt).toMatch(/^New key/);
+    expect(sent[0].prompt).toBe(three[0].prompt);
+  });
+  it("refuses repeated kinds, a long prompt, a bad format, a step that is off and a signed-off piece", async () => {
+    const { db, calls } = stub();
+    await expect(saveImagePrompts(db, "WR-0004", { variants: [three[0], three[0]] })).rejects.toThrow(/only once/);
+    await expect(saveImagePrompts(db, "WR-0004", { variants: [{ ...three[0], prompt: "x".repeat(4001) }, three[1], three[2]] })).rejects.toThrow(/too long/);
+    await expect(saveImagePrompts(db, "WR-0004", { format: "16:9", variants: three })).rejects.toThrow(/format/);
+    await expect(saveImagePrompts(stub({ piece: { ...PIECE, recipe: {} } }).db, "WR-0004", { variants: three })).rejects.toThrow(/switched off/);
+    await expect(saveImagePrompts(stub({ piece: { ...PIECE, stage: "done" } }).db, "WR-0004", { variants: three })).rejects.toThrow(/signed off/);
+    expect(calls).toHaveLength(0);
+  });
+  it("tells the writer to apply the migration when the database lacks the new function", async () => {
+    const { db } = stub({ rpcError: "Could not find the function public.save_image_prompts(p_by_ai, p_format, p_piece, p_variants) in the schema cache" });
+    await expect(saveImagePrompts(db, "WR-0004", { variants: three })).rejects.toThrow(/20261207000000/);
+  });
+  it("lists the image prompts step in the workflow", () => {
+    expect(workflowOf({ image_prompts: { enabled: true } } as never).image_prompts).toBe(true);
+    expect(workflowOf({} as never).image_prompts).toBe(false);
   });
 });

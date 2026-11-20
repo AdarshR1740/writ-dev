@@ -397,6 +397,23 @@
       }
     },
     {
+      "name": "writ_get_image_prompt_input",
+      "readOnly": true,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "piece": {
+            "description": "The piece code (SI-0012) or id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece"
+        ],
+        "type": "object"
+      }
+    },
+    {
       "name": "writ_get_piece",
       "readOnly": true,
       "input": {
@@ -724,7 +741,8 @@
               "icp",
               "core_voice",
               "positioning",
-              "strategy_notes"
+              "strategy_notes",
+              "visual_style"
             ],
             "type": "string"
           },
@@ -859,6 +877,68 @@
         },
         "required": [
           "piece"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "writ_save_image_prompts",
+      "readOnly": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "format": {
+            "description": "The aspect ratio the prompts were written for: 4:5 feed (the default) or 1:1 square",
+            "enum": [
+              "4:5",
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "piece": {
+            "description": "The piece code (SI-0012) or id",
+            "type": "string"
+          },
+          "variants": {
+            "description": "1 to 3 variants, one per kind",
+            "items": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "literal",
+                    "metaphor",
+                    "graphic"
+                  ],
+                  "type": "string"
+                },
+                "prompt": {
+                  "description": "The full image prompt, with the style block and aspect ratio (4000 characters at most)",
+                  "type": "string"
+                },
+                "shows": {
+                  "description": "A short phrase of at most seven words saying what the image shows",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "shows",
+                "prompt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "writer_approved": {
+            "const": true,
+            "description": "Must be true, and only after the writer has said yes to saving these image prompts in this conversation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "piece",
+          "variants",
+          "writer_approved"
         ],
         "type": "object"
       }
@@ -1343,6 +1423,19 @@
     {
       "name": "onboarding",
       "arguments": []
+    },
+    {
+      "name": "write_image_prompts",
+      "arguments": [
+        {
+          "name": "format",
+          "required": false
+        },
+        {
+          "name": "piece",
+          "required": true
+        }
+      ]
     },
     {
       "name": "write_section",

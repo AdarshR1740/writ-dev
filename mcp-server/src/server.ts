@@ -1,13 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DRAFT_RULES, NEW_PIECE_FINISH, NEW_PIECE_RULES, ONBOARDING } from "./prompts.js";
+import { DRAFT_RULES, IMAGE_PROMPT_RULES, IMAGE_PROMPTS_TASK, NEW_PIECE_FINISH, NEW_PIECE_RULES, ONBOARDING } from "./prompts.js";
 import {
   WritError, addExpertAnswer, checkPiece as checkPieceFor, lockedOutline as lockedOutlineFor, lockedSection as lockedSectionFor,
   lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addResearch, applyAlignmentFixes, completeResearch, confirmOutline, confirmScope, createCompany,
-  getContextDocuments, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, markFindings, reviewResearch,
+  getContextDocuments, getImagePromptInput, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, markFindings, reviewResearch,
   saveAnalysis, saveContextDocument, saveFinalChecks, saveOutline, saveOutlineChecks, saveScope, saveSectionChecks, saveSectionDraft,
-  saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
+  saveImagePrompts, saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
 } from "./writ.js";
 
 // stdout carries the protocol, so anything for a human goes to stderr.
@@ -90,6 +90,29 @@ server.registerTool("writ_save_section_draft", {
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 }, ({ section_id, text }) => run((c) => lockedSection(c, section_id, () => saveSectionDraft(c, section_id, text))));
 
+server.registerTool("writ_get_image_prompt_input", {
+  title: "Read what the image prompts need",
+  description: "Everything needed to write a piece's image prompts: the caption (the piece's text), the brief and reader's question, the company's Visual style document (or the default style when it has none), whether the Image prompts step is switched on for the piece, and any prompts already saved. It also gives the rules for writing them. If `problem` is set, tell the writer and stop.",
+  inputSchema: { piece: z.string().describe("The piece code (SI-0012) or id") },
+  annotations: { readOnlyHint: true },
+}, ({ piece }) => run(async (c) => ({ ...(await getImagePromptInput(c, piece)), rules: IMAGE_PROMPT_RULES })));
+
+server.registerTool("writ_save_image_prompts", {
+  title: "Save a piece's image prompts",
+  description: "Saves the image prompts Claude wrote, for the writer to review, edit and copy on the Image prompts step in Writ. The first time, send all three kinds (literal, metaphor, graphic). Later you can send one or two to redo only those; the rest are kept. They are always recorded as AI-written. Works only while the Image prompts step is switched on for the piece and the piece is not signed off.",
+  inputSchema: {
+    piece: z.string().describe("The piece code (SI-0012) or id"),
+    format: z.enum(["4:5", "1:1"]).optional().describe("The aspect ratio the prompts were written for: 4:5 feed (the default) or 1:1 square"),
+    variants: z.array(z.object({
+      kind: z.enum(["literal", "metaphor", "graphic"]),
+      shows: z.string().describe("A short phrase of at most seven words saying what the image shows"),
+      prompt: z.string().describe("The full image prompt, with the style block and aspect ratio (4000 characters at most)"),
+    })).describe("1 to 3 variants, one per kind"),
+    writer_approved: approved("saving these image prompts"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+}, ({ piece, format, variants }) => run((c) => saveImagePrompts(c, piece, { format, variants })));
+
 server.registerTool("writ_get_setup", {
   title: "Where the writer stands in Writ",
   description: "The companies the writer belongs to, each with its formats (a format sets how a piece is worked), how much of the house file (ICP, core voice, positioning, strategy notes) is filled in, whether it is ready for good drafts, and how many pieces it has. An empty list means the writer is new and has no company yet. Use it at the start of onboarding and before starting a new piece.",
@@ -117,16 +140,16 @@ server.registerTool("writ_add_formats", {
 
 server.registerTool("writ_get_context_documents", {
   title: "Read the company's house file",
-  description: "The text of the company's house-file documents (ICP, core voice, positioning, strategy notes), with whether each is filled in. Read them before improving or replacing one.",
+  description: "The text of the company's house-file documents (ICP, core voice, positioning, strategy notes, visual style), with whether each is filled in. Read them before improving or replacing one.",
   inputSchema: { company: z.string().optional().describe("Company name or id, needed only when the writer belongs to more than one") },
   annotations: { readOnlyHint: true },
 }, ({ company }) => run((c) => getContextDocuments(c, company)));
 
 server.registerTool("writ_save_context_document", {
   title: "Save a house-file document",
-  description: "Saves one house-file document (icp, core_voice, positioning or strategy_notes) as Markdown. Every piece the company writes is planned and drafted against these, so save only what the writer has approved. It refuses to replace text that is already there unless replace is true, and replace is only for when the writer has seen the existing text and said to replace it.",
+  description: "Saves one house-file document (icp, core_voice, positioning, strategy_notes or visual_style) as Markdown. visual_style is how the company's images should look; image prompts are written against it. Every piece the company writes is planned and drafted against these, so save only what the writer has approved. It refuses to replace text that is already there unless replace is true, and replace is only for when the writer has seen the existing text and said to replace it.",
   inputSchema: {
-    kind: z.enum(["icp", "core_voice", "positioning", "strategy_notes"]),
+    kind: z.enum(["icp", "core_voice", "positioning", "strategy_notes", "visual_style"]),
     content: z.string().describe("The document as Markdown"),
     company: z.string().optional().describe("Company name or id, needed only when the writer belongs to more than one"),
     replace: z.boolean().optional().describe("True only after the writer agreed to replace the existing text"),
@@ -422,6 +445,17 @@ server.registerPrompt("write_section", {
   argsSchema: { section_id: z.string().describe("The section id from writ_get_piece"), piece: z.string().describe("The piece code, for example SI-0012") },
 }, ({ section_id, piece }) => ({
   messages: [{ role: "user", content: { type: "text", text: `${DRAFT_RULES}\n\nSection id: ${section_id}\nPiece: ${piece}` } }],
+}));
+
+server.registerPrompt("write_image_prompts", {
+  title: "Write a piece's image prompts",
+  description: "Writes three tool-neutral image prompts (literal, metaphor, graphic) for a piece's caption, against the company's visual style, and saves them to Writ.",
+  argsSchema: { piece: z.string().describe("The piece code, for example SI-0012"), format: z.string().optional().describe("4:5 (feed, the default) or 1:1 (square)") },
+}, ({ piece, format }) => ({
+  messages: [{ role: "user", content: { type: "text", text: `${IMAGE_PROMPTS_TASK}
+
+Piece: ${piece}${format ? `
+Aspect ratio: ${format}` : ""}` } }],
 }));
 
 return server;

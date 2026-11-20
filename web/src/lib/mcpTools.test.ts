@@ -17,7 +17,7 @@ describe("the Writ in Claude reference", () => {
 
   it("has no empty group, and the prompts a writer starts from", () => {
     for (const g of MCP_REFERENCE.groups) expect(g.tools.length, g.name).toBeGreaterThan(0);
-    expect(MCP_REFERENCE.prompts.map((p) => p.command).sort()).toEqual(["/writ:new_piece", "/writ:onboarding", "/writ:write_section"]);
+    expect(MCP_REFERENCE.prompts.map((p) => p.command).sort()).toEqual(["/writ:new_piece", "/writ:onboarding", "/writ:write_image_prompts", "/writ:write_section"]);
   });
 
   it("shows the health check and the approval marker where tools need the writer's go-ahead", () => {
