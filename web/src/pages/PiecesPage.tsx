@@ -83,7 +83,7 @@ function PieceList({ pieces, formats }: { pieces: Row[]; formats: { id: string; 
     let live = true;
     const t = setTimeout(async () => {
       const { data } = await supabase.from("piece_sections").select("piece_id")
-        .eq("company_id", company.id).ilike("content", `%${q.replace(/[\%_]/g, "\$&")}%`).limit(500);
+        .eq("company_id", company.id).ilike("content", `%${q.replace(/[%_]/g, "$&")}%`).limit(500);
       if (live) setTextHits(new Set((data ?? []).map((r: { piece_id: string }) => r.piece_id)));
     }, 300);
     return () => { live = false; clearTimeout(t); };

@@ -1,0 +1,186 @@
+# Audit fix checklist
+
+Source: `docs/AUDIT-philosophies.md` (IDs in brackets point to it). Date: 2026-12-06.
+Order: set up the safety net first, so every later fix is checked by it.
+
+Rules for the fix pass:
+- Work on feature branches, one short branch per phase (`chore/...`, `fix/...`, `docs/...`). Never on `main`.
+- One commit does one thing. Message form: `type: short description`.
+- No new package without your yes. Packages named below need that yes first.
+- A new migration must be numbered later than `20261207000000` [D7]. Never edit an applied migration.
+- Refactors go in their own commit, with tests green before and after.
+- After each phase: run the tests, `diff-reviewer`, and `secure-reviewer` where marked 🔒.
+- "Needs you" marks a decision or a check only you can do.
+
+---
+
+## Phase 0. Decisions and checks only you can do
+
+- [~] 0.1 Check on GitHub whether `main` is protected (no direct push, CI required) [G3]. Needs you.
+  - Answer: GitHub ruleset exists. CI does not yet (Phase 1).
+- [x] 0.2 Decide: keep or drop the stdio password mode (`WRIT_EMAIL`, `WRIT_PASSWORD`) in `mcp-server` [X13]. Needs you.
+  - Decision: drop stdio password mode. Keep hosted OAuth only.
+- [x] 0.3 Decide: should the History page show piece IDs to users? [U8]. Needs you.
+  - Decision: keep piece IDs on the History page (helps tracing).
+- [x] 0.4 Say whether `diff-reviewer`, `secure-reviewer` or plan reviews were ever run on past work [S2, S3]. Needs you.
+  - Answer: unknown. Leave S2, S3 as unverified.
+- [x] 0.5 Find out if the `delete-piece` work exists in `D:/projects/writ-dev.agy/` or is lost; decide to rebuild it or drop it [G6, G7]. Needs you.
+  - Decision: skip. The agy branch is a separate discussion. Drop G6, G7 from this audit.
+- [x] 0.6 Approve these new tools and packages (or choose others): oxlint, Playwright, `@axe-core/playwright`, Zod for edge functions, Deno in CI, Dependabot [C2, C4, C5, X1]. Needs you.
+  - Approved: oxlint, Playwright, @axe-core/playwright, Zod, Deno in CI, Dependabot.
+- [x] 0.7 Decide the staging plan: a second Supabase project plus a second path on the VM, or accept production-only for now with a written reason [O1, O2]. Needs you.
+  - Decision: production-only for now. Write the reason in the repo; add staging before the first outside user.
+- [x] 0.8 Decide the user-data policy: what is stored, why, and how a user leaves (delete flow) [L1, L2, L6]. Needs you.
+  - Decisions: account = delete after 30 days; writing content = stays with company; secrets = delete on user exit; activity records (usage, piece events, messages, voice memory) = delete with user; leader voices = stay with company; invitations = expire in 7 days, delete after use; company delete = not offered yet (write policy, build later); data export = not now (note in policy).
+
+## Phase 1. Safety net: CI, lint, scans (branch `chore/ci`)
+
+- [x] 1.1 Add `.github/workflows/ci.yml`: web typecheck, web tests, web build, mcp-server tests, with a job timeout [C1, C7, T9].
+- [x] 1.2 Add `deno check` for the edge functions to CI [C6].
+  - Written, not run here: Deno is not installed locally. CI runs it first time.
+- [x] 1.3 Add oxlint config and an `npm run lint` script in `web/` and `mcp-server/`; add lint to CI [C2].
+- [x] 1.4 Fix what oxlint finds. Decide the two `react-hooks/exhaustive-deps` comments: make the rule real or remove the comments [C3].
+  - Done: lint is clean with default rules. The two disable comments are removed. `react/exhaustive-deps` is NOT enforced: turning it on gives about 15 findings in 6 files. Fix them in a later phase (each is a possible behaviour change).
+- [x] 1.5 Add `npm audit` to CI [C4].
+- [x] 1.6 Add `.github/dependabot.yml` for `web`, `mcp-server`, and GitHub Actions [C4, maintenance rule].
+- [ ] 1.7 Turn on GitHub secret scanning. Needs you [C4].
+- [x] 1.8 🔒 Run `npm audit fix` in `mcp-server` for the critical `cross-spawn` advisory; rerun the tests [X6].
+- [ ] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
+- [ ] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
+- [ ] 1.10 Verify: push the branch, open a pull request, see CI go green.
+
+## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
+
+- [ ] 2.1 Stop tracking `mcp-server/HANDOFF.md` (`git rm --cached`); keep the `.gitignore` entry [G9].
+- [ ] 2.2 Decide `video/` and `.claude/launch.json`: commit, ignore, or move out [G10]. Needs you.
+- [ ] 2.3 Run `git worktree prune` to clear the four dead worktrees [G7].
+- [ ] 2.4 Delete merged local branches `agy/*` after 0.5 is answered [G6, G8].
+- [ ] 2.5 Write the commit format (`type: short description`) and the PR rule into the project `CLAUDE.md` [G4, G5].
+- [ ] 2.6 Pin one `typescript` major across `web` and `mcp-server`, or write down why they differ [A11]. Needs your yes (version change).
+- [ ] 2.7 Align `@supabase/supabase-js` to one version across web, mcp-server and the edge function imports [X4].
+- [ ] 2.8 Pin `npx -y supabase@2` to an exact version in `scripts/cloud-setup.*` and `scripts/dev.sh` [X5].
+- [ ] 2.9 Decide pinning for `^` ranges: exact versions in `package.json`, or keep `^` with the lockfile and write that rule down [X4]. Needs you.
+
+## Phase 3. Security fixes 🔒 (branch `fix/security`)
+
+- [ ] 3.1 Add schema validation (Zod) at the start of every edge function and every `ai` task; replace the 53 `String(body.x ?? "")` casts [X1, X2]. Needs 0.6.
+- [ ] 3.2 Make `requireRole` reject a company id that is not a UUID [X3].
+- [ ] 3.3 Close the DNS gap in `assertPublicHost`: connect to the checked address, or recheck after resolving; cover all private IPv6 ranges and IPv4-mapped forms [X10]. Add tests for each range.
+- [ ] 3.4 Limit CORS to the app's own origin, or write down why `*` stays [X7].
+- [ ] 3.5 Stop logging whole error objects in `_shared/cors.ts`; log a short code and message only [X8].
+- [ ] 3.6 Move edge-function logs to one JSON line per event with no personal data; same for the MCP `log()` [X9].
+- [ ] 3.7 Add a per-user and per-IP rate limit on the hosted MCP `/mcp` endpoint [X12].
+- [ ] 3.8 Replace the string-built filter in `PieceHistory.tsx:23` with two queries or a typed filter [P6].
+- [ ] 3.9 Add security headers (HSTS, CSP, `X-Content-Type-Options`, frame options) to `deploy/writ.caddy` [O11].
+- [ ] 3.10 Add a key version to stored provider keys and a re-encrypt script for key rotation (new migration, number > `20261207000000`) [O13, O14]. Write the rotation steps in the runbook (7.3).
+- [ ] 3.11 If 0.2 says drop it: remove stdio password mode and `WRIT_PASSWORD` from `.env.example` [X13].
+- [ ] 3.12 Write `SECURITY.md` (how to report, what is protected) [X15].
+- [ ] 3.13 Run `secure-reviewer` on the whole phase [X16].
+
+## Phase 4. Error handling and API shape (branch `fix/errors-api`)
+
+- [ ] 4.1 Define one error format `{ code, message, field? }` and use it in all edge functions, the MCP HTTP layer and `callFunction` [P1, S-5].
+- [ ] 4.2 Replace the generic "Something went wrong" messages with specific text plus a next step [P2, U11].
+- [ ] 4.3 Review each swallowed error. Handle it, or add a one-line comment saying why ignoring is safe [S-2, S-3]:
+  - [ ] `ChatPanel.tsx:81`
+  - [ ] `ImagePromptsStep.tsx:51`
+  - [ ] `Revise.tsx:64`
+  - [ ] `_shared/call-locks.ts:52`
+  - [ ] `publish/index.ts:38`
+  - [ ] `_shared/llm.ts:379` and `:402`
+  - [ ] `Links.tsx:30`, `ResearchStep.tsx:36`, `OutlineStep.tsx:1118` and `:1126`
+- [ ] 4.4 Make "usage insert failed", "event insert failed" and "prompt overrides lookup failed" visible: return a warning or record the failure [S-4].
+- [ ] 4.5 Write the edge function contract (tasks, actions, inputs, outputs, error codes) in `docs/reference/` [P3].
+- [ ] 4.6 Decide a version and notice rule for the `ai` task dispatcher; write it next to the contract [P4].
+- [ ] 4.7 Add limits or paging to list queries (History, Library, Cards, pieces); only 2 `.limit`/`.range` calls exist today [P5].
+
+## Phase 5. Tests (branch `test/coverage`)
+
+- [ ] 5.1 Add a sync test between `web/src/lib/assemble.ts` and `supabase/functions/_shared/assemble.ts` for the shared parts [A1, T8].
+- [ ] 5.2 Add tests for the untested `web/src/lib` files: `files`, `format`, `links`, `sections`, `session`, `showCosts`, `useLoad`, `clientId`, `supabase` [T7].
+- [ ] 5.3 Add edge function tests (Deno test) for `_shared/web.ts`, `crypto.ts`, `call-locks.ts`, `citations.ts`, `outline.ts`, then `ai`, `research`, `publish`, `provider-keys`, `fetch-url` handlers with a fake model [T1].
+- [ ] 5.4 Add database tests (pgTAP or SQL scripts): RLS per table, lock triggers, `enter_stage`, signed-off text is final [T4].
+- [ ] 5.5 Add a CI job that builds a fresh database from all migrations and runs 5.4 [D1, T4].
+- [ ] 5.6 Add component tests for the highest-risk screens (OutlineStep, WritingStep, SignOffStep, ResearchStep) [T2]. Move logic out of these components into `lib/` first (see 6.1).
+- [ ] 5.7 Add Playwright E2E for the main paths: sign in, create a piece, scope, research, outline, write, sign off, export [T3, C5]. Needs 0.6.
+- [ ] 5.8 Add `@axe-core/playwright` checks to those paths; serious issues fail CI [C5, U9].
+- [ ] 5.9 Add a seed command (`supabase/seed.sql`) and a reset command for dev data [T6].
+- [ ] 5.10 Update the README "Checks" section and the stale "verified" text [T9, T10].
+
+## Phase 6. Code size and layout (branch `refactor/split-big-files`; refactor commits only)
+
+- [ ] 6.1 Split `OutlineStep.tsx` (1,709 lines): move logic to `web/src/lib/`, split `FixPanel` and `AnalysisPanel` into their own files, shrink `OutlineStep()` (696 lines) [A3, A6].
+- [ ] 6.2 Split `WritingStep.tsx` (804) and `ResearchStep.tsx` (620) the same way [A3].
+- [ ] 6.3 Split `supabase/functions/ai/writing.ts` (2,154 lines); break the eight 100 to 148 line `prepare…` functions into steps [A4].
+- [ ] 6.4 Split `mcp-server/src/writ.ts` (1,572) and `format-presets.ts` (940) [A5].
+- [ ] 6.5 Fix the "in writ-mcp-server" comments in the four generated or copied files and their generator scripts [A2].
+- [ ] 6.6 Record package approvals: add one line per package in `docs/decisions/` (why, license, checked real) [A12, L4].
+- [ ] 6.7 Tests green before and after each split. No behaviour change in these commits.
+
+## Phase 7. Operations (branch `chore/ops`)
+
+- [ ] 7.1 Add a web app health check (a `/healthz` route or file) and an UptimeRobot monitor that emails you. Needs you for the account [O4].
+- [ ] 7.2 Add a health check to the end of `deploy/deploy.sh`; roll back to the last release if it fails [O5, O6].
+- [ ] 7.3 Write a rollback script and a runbook in `docs/reference/` (rollback, secret rotation, incident log steps, who to tell) [O6, O12, O13].
+- [ ] 7.4 Decide how migrations reach the hosted database in a release; add the step (with a backup first) to the deploy flow [O7, D2].
+- [ ] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
+- [ ] 7.6 Create staging per 0.7 and add the staging step to the release flow [O1, O2].
+- [ ] 7.7 Write the monthly cost and free-limit check into the README; set a reminder [O9].
+- [ ] 7.8 Check the `MemoryMax` result on the VM; record it [O10]. Needs you (VM access).
+- [ ] 7.9 Add a migration naming rule (next number above the highest) to `CLAUDE.md`; fix the order risk [D7].
+
+## Phase 8. UI and accessibility (branch `fix/ui-a11y`)
+
+- [ ] 8.1 Add a stop to every long AI action; pass an `AbortSignal` through `callFunction`; make the server stop safe [U1].
+- [ ] 8.2 Show a stop notification that names the action and what was left, as in `ui-ux.md` [U2].
+- [ ] 8.3 Replace the ten `window.confirm` calls with the app's own confirm dialog; replace the `window.prompt` copy fallback [U3]:
+  - [ ] `ChatPanel.tsx:12`, `ui.tsx:28` (copy fallback)
+  - [ ] `ImagePromptsStep.tsx:66`, `:86`
+  - [ ] `OutlineStep.tsx:268`
+  - [ ] `LockBanner.tsx:29`
+  - [ ] `CardsPage.tsx:85`
+  - [ ] `AiSettingsPage.tsx:147`
+  - [ ] `LeaderVoicesPage.tsx:77`
+  - [ ] `PiecePage.tsx:305`
+  - [ ] `TeamPage.tsx:90`
+- [ ] 8.4 Check focus rings in a browser; fix the places that set `outline: none` [U5].
+- [ ] 8.5 Check every animation for reduced motion [U6].
+- [ ] 8.6 Tab through each screen once; check live regions for running, stopped, and error states [U7, U9].
+- [ ] 8.7 Walk each screen for loading, empty and error states; save the result (run `/smoke-test`) [U10].
+- [ ] 8.8 Apply the 0.3 decision to the History page [U8].
+- [ ] 8.9 Shorten the long error and notice messages [U11].
+- [ ] 8.10 Run Lighthouse by hand before the next launch [ui-ux.md].
+
+## Phase 9. Docs and legal (branch `docs/restructure`)
+
+- [ ] 9.1 Create `docs/specs/`, `docs/reference/`, `docs/decisions/` (one file per decision), `docs/style-guide/` [A7].
+- [ ] 9.2 Split `docs/decisions.md` (852 lines) into one file per decision, or move it whole to `docs/reference/` with a note [A7].
+- [ ] 9.3 Rewrite the README as a current guide (run, test, deploy, free limits); drop the "slice" build-log layout [A9].
+- [ ] 9.4 Replace "Reader contract" with "Scope" in README, docs and code comments (9 places) [P7].
+- [ ] 9.5 Expand the project `CLAUDE.md`: how to run, test, deploy; links to `docs/` [A8].
+- [ ] 9.6 Write one spec per feature built so far, sized small (goal + acceptance criteria) for the active ones; link tests to criteria [S1, T5].
+- [ ] 9.7 Review `docs/feature-audit.md` and `docs/design-critique.md`: close or move open items [S5].
+- [ ] 9.8 Write `PRIVACY.md` (what is stored, why, deletion) and terms of service [L1, L6]. Needs you.
+- [ ] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒
+- [ ] 9.10 Check India's data protection law with a professional before launch [L3]. Needs you.
+- [ ] 9.11 Add a `LICENSE` or a note that the repo is private; check licenses of web packages [L4].
+- [ ] 9.12 Check `docs/prompts.md` and `skills/content-strategy` for copied text [L5]. Needs you.
+- [ ] 9.13 Write the lessons: add an entry for each past mistake that needs a rule (reserved word "both", lock bugs, hook comments without ESLint) to the brain's `lessons.md`, after you approve [F2]. Needs you.
+
+## Phase 10. Close out
+
+- [ ] 10.1 Run the full suite, lint, `deno check`, Playwright and `npm audit`; record the commands and results.
+- [ ] 10.2 Run `diff-reviewer` on each branch and `secure-reviewer` on phases 3 and 9.9.
+- [ ] 10.3 Walk `definition-of-done.md` for the release; list each item as done, not applicable, or not verified.
+- [ ] 10.4 Re-run this audit; confirm each item above is closed or has a written reason.
+- [ ] 10.5 Write `HANDOFF.md` if the session ends mid-phase (kept out of git).
+
+---
+
+## Checked and closed, no work needed
+
+- Keyword field label (U4): it has a visible label.
+- Local model address check (X11): it already uses `assertPublicHost`.
+- Migration edits (D4): both were pre-apply or comment-only.
+- RLS, `search_path` and function grants (X17): sound.
+- `any` types (S-1): none in use.

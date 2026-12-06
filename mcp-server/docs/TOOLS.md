@@ -94,6 +94,17 @@ Everything one check needs, numbered the way the save tools expect: the gap anal
 | `scope` | one of "analysis", "outline", "section", "piece" | yes |  |
 | `section_id` | string | no | Needed for scope section |
 
+### `writ_get_image_prompt_input`
+
+Everything needed to write a piece's image prompts: the caption, the idea, your Visual style document, and any prompts already saved.
+
+- **Used:** Before writing image prompts.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+
 ### `writ_check_piece`
 
 A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.
@@ -139,7 +150,7 @@ Saves one house-file document (ideal customer, core voice, positioning, strategy
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
-| `kind` | one of "icp", "core_voice", "positioning", "strategy_notes" | yes |  |
+| `kind` | one of "icp", "core_voice", "positioning", "strategy_notes", "visual_style" | yes |  |
 | `content` | string | yes | The document as Markdown |
 | `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
 | `replace` | boolean | no | True only after the writer agreed to replace the existing text |
@@ -376,6 +387,21 @@ Saves a section's grammar, fact and scope check results, stamped with the text v
 | `fact` | { flags: list of { sentence: string, kind: one of "unsupported", "mismatch", issue: string, item?: whole number } } | no | item is the research number for a mismatch; leave it out or use 0 for unsupported |
 | `contract` | { results: list of { expectation: whole number, status: one of "met", "partly", "missing", evidence?: string, gap?: string } } | no |  |
 
+## Image prompts
+
+### `writ_save_image_prompts`
+
+Saves three tool-neutral image prompts (literal, metaphor, graphic) for you to review, edit and copy on the Image prompts step. They are recorded as AI-written. One kind can be redone on its own. Works only when the step is switched on for the format.
+
+- **Used:** After you approve the prompts Claude wrote.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+| `format` | one of "4:5", "1:1" | no | The aspect ratio the prompts were written for: 4:5 feed (the default) or 1:1 square |
+| `variants` | list of { kind: one of "literal", "metaphor", "graphic", shows: string, prompt: string } | yes | 1 to 3 variants, one per kind |
+
 ## Final checks
 
 ### `writ_save_final_checks`
@@ -417,3 +443,12 @@ Give it the piece code and the section id. It follows Writ's drafting rules: app
 
 - `section_id`: The section id from writ_get_piece
 - `piece`: The piece code, for example SI-0012
+
+### `/writ:write_image_prompts`
+
+Writes three image prompts for a piece's caption, against your visual style, and saves them to Writ.
+
+Give it the piece code. Claude shows the three prompts, takes your changes, and saves them only when you approve. You edit and copy them on the Image prompts step in Writ.
+
+- `piece`: The piece code, for example SI-0012
+- `format` (optional): 4:5 (feed, the default) or 1:1 (square)

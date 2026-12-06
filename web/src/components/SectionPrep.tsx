@@ -301,7 +301,6 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
     if (started.current) return;
     started.current = true;
     void run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const position = (id: string) => sections.findIndex((s) => s.id === id) + 1;

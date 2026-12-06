@@ -1,7 +1,7 @@
 export type Role = "editor" | "member";
 export type Provider = "anthropic" | "openai" | "gemini" | "local";
 export type TaskType = "extract" | "research" | "reason" | "write";
-export type DocKind = "icp" | "positioning" | "strategy_notes" | "core_voice" | "format_profile";
+export type DocKind = "icp" | "positioning" | "strategy_notes" | "core_voice" | "format_profile" | "visual_style";
 export type CardType = "story" | "opinion" | "data_point" | "technical_detail" | "customer_quote" | "lesson";
 export type Citation = "public" | "internal";
 
@@ -150,6 +150,22 @@ export const DEFAULT_MODELS: Record<Provider, Partial<Record<TaskType, string>>>
 
 export type Stage = "contract" | "research" | "outline" | "writing" | "done";
 export type SourceType = "card" | "original_research" | "official" | "practitioner" | "critical" | "data" | "serp" | "web";
+export type ImagePromptKind = "literal" | "metaphor" | "graphic";
+
+export interface ImagePromptVariant {
+  kind: ImagePromptKind;
+  shows: string;
+  prompt: string;
+  edited: boolean;
+}
+
+export interface ImagePromptsData {
+  format: "4:5" | "1:1";
+  variants: ImagePromptVariant[];
+  generated_at: string;
+  model: string;
+  cost_usd: number;
+}
 
 export interface Piece {
   id: string;
@@ -171,6 +187,7 @@ export interface Piece {
   stage: Stage;
   analysis: Analysis | null;
   recipe: unknown;
+  image_prompts?: ImagePromptsData | null;
   brief_extra: { customer?: string; approval_contact?: string; offer?: string; cta?: string };
   customer_approval: { approver: string; note: string; recorded_at: string } | null;
   outline_confirmed_at: string | null;

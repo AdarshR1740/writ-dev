@@ -8,7 +8,7 @@ import { countWords } from "../lib/wordCount";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate, plural } from "../lib/format";
 import { useCompany } from "../lib/session";
-import type { Piece, Section } from "../lib/types";
+import type { ImagePromptsData, Piece, Section } from "../lib/types";
 import { headingLine } from "../lib/assemble";
 import { ContractResults } from "./WritingStep";
 import { AiAction, CopyButton, ErrorText, Loading, CleanTextarea } from "./ui";
@@ -24,6 +24,7 @@ interface Record_ {
   items: { id: string; source_id: string | null; source_type: string; scope: string; reviewed_by: string | null }[];
   company: { editorial_record: boolean; disclosure_line: string };
   signer: { display_name: string | null; email: string } | null;
+  image_prompts?: ImagePromptsData | null;
 }
 
 async function load(piece: Piece, companyId: string): Promise<Record_> {
@@ -38,11 +39,11 @@ async function load(piece: Piece, companyId: string): Promise<Record_> {
         .then(must<NonNullable<Record_["signer"]>>)
       : Promise.resolve(null),
   ]);
-  return { sections, items, company, signer };
+  return { sections, items, company, signer, image_prompts: piece.image_prompts };
 }
 
 /** Built from the records, never a template. */
-export function provenance(r: Record_, signerName: string | null, recipe: Recipe): string {
+export function provenance(r: Record_, signerName: string | null, recipe: Recipe, imagePrompts?: ImagePromptsData | null): string {
   const insights = r.items.filter((i) => i.source_type === "card").length;
   const sources = new Set(r.items.filter((i) => i.source_id).map((i) => i.source_id)).size;
   const autoApproved = r.items.filter((i) => !i.reviewed_by).length;
@@ -60,13 +61,18 @@ export function provenance(r: Record_, signerName: string | null, recipe: Recipe
     research,
     `${human} of ${plural(r.sections.length, "section")} written by hand${aiStarted ? `; ${aiStarted} started from an AI draft and edited` : ""}${open ? `; ${open} not written yet` : ""}.`,
   ];
+  const ip = imagePrompts !== undefined ? imagePrompts : r.image_prompts;
+  if (ip?.variants?.length) {
+    const anyEdited = Boolean(ip.variants?.some((v) => v.edited));
+    parts.push(`Image prompts: written by AI${anyEdited ? " and edited by the writer" : ""}.`);
+  }
   if (signerName) parts.push(recipe.signoff.required || r.company.editorial_record ? `Approved by ${signerName}.` : `Marked done by ${signerName}, without a named sign-off.`);
   return parts.join(" ");
 }
 
 export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () => void }) {
   const company = useCompany();
-  const { data, error, reload } = useLoad(() => load(piece, company.id), [piece.id, piece.signed_off_at, piece.final_check?.checked_at]);
+  const { data, error, reload } = useLoad(() => load(piece, company.id), [piece.id, piece.signed_off_at, piece.final_check?.checked_at, piece.image_prompts]);
   const [finalText, setFinalText] = useState(piece.final_text ?? "");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -88,7 +94,7 @@ export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () 
   const unwritten = data.sections.filter((s) => s.status !== "written");
   const signerName = data.signer ? data.signer.display_name || data.signer.email : null;
   const recipe = normalise(piece.recipe);
-  const summary = provenance(data, signerName, recipe);
+  const summary = provenance(data, signerName, recipe, piece.image_prompts);
   const formalSignOff = recipe.signoff.required || data.company.editorial_record;
   const needsEditor = (data.company.editorial_record || (recipe.signoff.required && recipe.signoff.editor_required)) && company.role !== "editor";
   const contractCheck = recipe.checks.contract && recipe.contract.mode !== "off";
@@ -120,6 +126,7 @@ export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () 
         provenance: summary,
         contract,
         final_check: piece.final_check,
+        image_prompts: piece.image_prompts ?? null,
         sections: data!.sections.map((s) => ({ heading: s.heading, written_by: s.written_by, brief: s.brief, content: s.content, ai_draft: s.ai_draft, contract_check: s.contract_check, fact_check: s.fact_check })),
         research_items: items,
         threads,

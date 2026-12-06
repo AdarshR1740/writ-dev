@@ -101,6 +101,11 @@ const MODULES: { title: string; lede: string; controls: Control[] }[] = [
     controls: [{ path: "writing.ai_draft", label: "Allow AI drafts (recorded as AI-drafted)", kind: "bool" }],
   },
   {
+    title: "Image prompts",
+    lede: "Three prompt variations for an image generator.",
+    controls: [{ path: "image_prompts.enabled", label: "Write image prompts", kind: "bool" }],
+  },
+  {
     title: "Checks",
     lede: "Run while writing and before sign-off. No scores.",
     controls: [

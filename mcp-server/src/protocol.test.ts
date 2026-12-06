@@ -18,12 +18,12 @@ describe("MCP server over stdio", () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
       "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_apply_alignment_fixes", "writ_check_piece", "writ_complete_research", "writ_confirm_outline",
-      "writ_confirm_scope", "writ_create_company", "writ_get_check_input", "writ_get_context_documents", "writ_get_piece", "writ_get_research",
+      "writ_confirm_scope", "writ_create_company", "writ_get_check_input", "writ_get_context_documents", "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research",
       "writ_get_section", "writ_get_setup", "writ_get_voice", "writ_list_pieces", "writ_mark_findings", "writ_review_research", "writ_save_analysis",
-      "writ_save_context_document", "writ_save_final_checks", "writ_save_outline", "writ_save_outline_checks", "writ_save_scope",
+      "writ_save_context_document", "writ_save_final_checks", "writ_save_image_prompts", "writ_save_outline", "writ_save_outline_checks", "writ_save_scope",
       "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_start_piece", "writ_use_research",
     ]);
-    expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["new_piece", "onboarding", "write_section"]);
+    expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["new_piece", "onboarding", "write_image_prompts", "write_section"]);
     const r = await client.callTool({ name: "writ_list_pieces", arguments: {} });
     expect(r.isError).toBe(true);
     expect(JSON.stringify(r.content)).toMatch(/Missing settings/);
@@ -39,7 +39,7 @@ describe("MCP server over stdio", () => {
       const mentioned = [...new Set(text.match(/writ_[a-z_]+/g) ?? [])];
       expect(mentioned.filter((m) => !tools.has(m))).toEqual([]);
     }
-    expect([...new Set(newPiece.match(/writ_[a-z_]+/g) ?? [])].length).toBeGreaterThan(10);
+    expect(new Set(newPiece.match(/writ_[a-z_]+/g) ?? []).size).toBeGreaterThan(10);
     expect(newPiece).toContain("The writer's idea: x");
     for (const step of ["STEP 3B. THE GAP ANALYSIS", "STEP 4. OUTLINE", "STEP 6. FINAL CHECKS, THEN REVIEW", "writ_save_analysis", "writ_save_outline_checks", "writ_save_section_checks", "writ_save_final_checks", "workflow.gap_analysis.on", "workflow.checks.fact"]) {
       expect(newPiece).toContain(step);

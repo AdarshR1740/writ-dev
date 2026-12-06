@@ -27,6 +27,7 @@ export const GROUPS = [
   "Gap analysis (benchmark)",
   "Outline",
   "Sections",
+  "Image prompts",
   "Final checks",
 ] as const;
 
@@ -40,6 +41,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_get_context_documents: { group: "Look things up", effect: "reads", summary: "The text of the house-file documents: ideal customer, core voice, positioning and strategy notes.", when: "To read or improve the house file." },
   writ_get_research: { group: "Look things up", effect: "reads", summary: "A piece's (or one section's) research items with their status, sources and whether the quote was checked.", when: "When reviewing or reusing research." },
   writ_get_check_input: { group: "Look things up", effect: "reads", summary: "Everything one check needs, numbered the way the save tools expect: the gap analysis, the outline's SEO/GEO check, a section's checks, or the final checks.", when: "Right before running a check." },
+  writ_get_image_prompt_input: { group: "Look things up", effect: "reads", summary: "Everything needed to write a piece's image prompts: the caption, the idea, your Visual style document, and any prompts already saved.", when: "Before writing image prompts." },
   writ_check_piece: { group: "Look things up", effect: "reads", summary: "A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.", when: "After saving an outline, reopening something or finishing a step. Claude tells you about every problem it reports." },
 
   // --- Set up the company
@@ -74,6 +76,9 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_save_section_draft: { group: "Sections", effect: "saves", summary: "Saves a drafted section as an AI draft for you to review in Writ. It becomes the section's text only if you have written none (or the text is still exactly the previous AI draft, untouched), and never overwrites text you wrote. Refused, with a clear message, while the writer is editing it in Writ.", when: "After Claude drafts a section." },
   writ_save_section_checks: { group: "Sections", effect: "saves", summary: "Saves a section's grammar, fact and scope check results, stamped with the text version they were run on.", when: "After Claude checks a section." },
 
+  // --- Image prompts
+  writ_save_image_prompts: { group: "Image prompts", effect: "saves", summary: "Saves three tool-neutral image prompts (literal, metaphor, graphic) for you to review, edit and copy on the Image prompts step. They are recorded as AI-written. One kind can be redone on its own. Works only when the step is switched on for the format.", when: "After you approve the prompts Claude wrote." },
+
   // --- Final checks
   writ_save_final_checks: { group: "Final checks", effect: "saves", summary: "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.", when: "After the last section, before your review." },
 };
@@ -95,6 +100,11 @@ export const PROMPT_DOCS: Record<string, PromptDoc> = {
     command: "/writ:onboarding",
     summary: "A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.",
     how: "Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.",
+  },
+  write_image_prompts: {
+    command: "/writ:write_image_prompts",
+    summary: "Writes three image prompts for a piece's caption, against your visual style, and saves them to Writ.",
+    how: "Give it the piece code. Claude shows the three prompts, takes your changes, and saves them only when you approve. You edit and copy them on the Image prompts step in Writ.",
   },
   write_section: {
     command: "/writ:write_section",
