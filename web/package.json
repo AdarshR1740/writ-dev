@@ -13,7 +13,7 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@tiptap/extension-table": "^3.33.0",
     "@tiptap/markdown": "^3.33.0",
     "@tiptap/pm": "^3.33.0",
