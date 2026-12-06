@@ -69,6 +69,8 @@ Rules for the fix pass:
   - Done: `supabase@2.122.1` in scripts.
 - [x] 2.9 Decide pinning for `^` ranges: exact versions in `package.json`, or keep `^` with the lockfile and write that rule down [X4]. Needs you.
   - Decision: keep `^` ranges, rely on the lockfile. Rule written in `CLAUDE.md`.
+- [ ] 2.10 Move `vite` 7 to 8 together with `@vitejs/plugin-react` 5 to 6 (Dependabot PR 15 fails at `npm ci`: plugin-react 5.1.0 does not allow Vite 8). Vite 8 uses a new build engine (Rolldown), so check `npm run dev` and `npm run build` by hand and read the migration notes first. Needs your yes (major versions) [X4].
+  - Source: Dependabot PR 15 (closed or left open). Do it on its own branch, with one PR.
 
 ## Phase 3. Security fixes 🔒 (branch `fix/security`)
 
