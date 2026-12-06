@@ -19,8 +19,16 @@ type Mini = Pick<Piece, "id" | "code" | "version" | "title" | "stage">;
 /** Where this piece came from, what was made from it, and its versions. */
 export function LineagePanel({ piece }: { piece: Piece }) {
   const { data } = useLoad(async () => {
-    const links = must<PieceLink[]>(await supabase.from("piece_links").select("from_piece, to_piece, kind, created_at")
-      .or(`from_piece.eq.${piece.id},to_piece.eq.${piece.id}`));
+    // Two typed queries instead of one string-built `or` filter.
+    const [outgoingLinks, incomingLinks] = await Promise.all([
+      supabase.from("piece_links").select("from_piece, to_piece, kind, created_at").eq("from_piece", piece.id),
+      supabase.from("piece_links").select("from_piece, to_piece, kind, created_at").eq("to_piece", piece.id),
+    ]);
+    const seen = new Set<string>();
+    const links = [...must<PieceLink[]>(outgoingLinks), ...must<PieceLink[]>(incomingLinks)].filter((l) => {
+      const key = `${l.from_piece}:${l.to_piece}:${l.kind}`;
+      return seen.has(key) ? false : (seen.add(key), true);
+    });
     const versions = must<Mini[]>(await supabase.from("pieces").select("id, code, version, title, stage")
       .eq("company_id", piece.company_id).eq("code", piece.code).order("version"));
     const ids = [...new Set(links.flatMap((l) => [l.from_piece, l.to_piece]))].filter((x) => x !== piece.id);
