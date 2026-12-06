@@ -1,4 +1,4 @@
-import { errorBody, UserError } from "./errors.ts";
+import { errorBody, unexpectedFaultMessage, UserError } from "./errors.ts";
 import { logError } from "./log.ts";
 import { allowedOrigin, parseAllowedOrigins } from "./origin.ts";
 import { attachWarnings, collectWarnings } from "./warnings.ts";
@@ -45,8 +45,10 @@ export function handle(fn: (req: Request) => Promise<Response>) {
       if (err instanceof UserError) {
         return withCors(json(errorBody(err), err.status), req);
       }
-      logError("unhandled_error", err);
-      return withCors(json({ error: "Something went wrong on the server. Try again.", code: "server_error" }, 500), req);
+      // The reference ties what the writer sees to this log line, so a report can be traced without logging any user text.
+      const ref = crypto.randomUUID().slice(0, 8);
+      logError("unhandled_error", err, { ref });
+      return withCors(json({ error: unexpectedFaultMessage(ref), code: "server_error", ref }, 500), req);
     }
   };
 }

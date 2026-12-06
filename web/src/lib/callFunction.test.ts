@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLIENT_ID } from "./clientId";
-import { CallError, callFunction, serverWarnings, supabase, UNSAVED_EVENT, UnsavedResultError, WARNINGS_EVENT } from "./supabase";
+import { CallError, callFunction, errorMessage, serverWarnings, supabase, UNSAVED_EVENT, UnsavedResultError, WARNINGS_EVENT } from "./supabase";
 import { unsavedText } from "../components/UnsavedResult";
 
 // `supabase.functions` makes a new client on each read, so the stand-in replaces the property itself.
@@ -37,6 +37,19 @@ describe("calling a server function", () => {
     const err = await callFunction("ai", { task: "section_draft" }).catch((e) => e);
     expect(err).not.toBeInstanceOf(UnsavedResultError);
     expect((err as Error).message).toMatch(/Priya is editing this section/);
+  });
+});
+
+describe("the error text a writer reads", () => {
+  it("turns raw database errors into what they mean and what to do", () => {
+    expect(errorMessage(new Error("JWT expired"))).toMatch(/sign in again/);
+    expect(errorMessage({ message: 'new row violates row-level security policy for table "pieces"' })).toMatch(/Ask an editor or admin/);
+    expect(errorMessage(new Error('duplicate key value violates unique constraint "x"'))).toMatch(/already exists/);
+  });
+
+  it("leaves other messages as they are, and gives a next step when there is no message", () => {
+    expect(errorMessage(new Error("Priya is editing this."))).toBe("Priya is editing this.");
+    expect(errorMessage(undefined)).toMatch(/Reload the page/);
   });
 });
 

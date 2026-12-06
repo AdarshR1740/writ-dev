@@ -27,7 +27,7 @@ type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
 const ok = (value: unknown): Result => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
 const fail = (e: unknown): Result => ({
   isError: true,
-  content: [{ type: "text", text: e instanceof WritError || e instanceof Error ? e.message : "Something went wrong." }],
+  content: [{ type: "text", text: e instanceof WritError || e instanceof Error ? e.message : "The tool stopped for a reason Writ could not read. Call it again; if it keeps failing, tell the admin." }],
 });
 
 /** One server per connection: stdio has one, the hosted endpoint makes one for each Claude chat. */

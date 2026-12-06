@@ -172,8 +172,10 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
       if (path === "/mcp") return handleMcp(req, res);
       return json(res, 404, { error: "Not found", code: "not_found" });
     })().catch((e) => {
-      log("request_failed", errorFields(e));
-      if (!res.headersSent) rpcError(res, 500, "Something went wrong."); else res.end();
+      // The reference ties the answer to this log line, so a report can be traced without logging any user text.
+      const ref = randomUUID().slice(0, 8);
+      log("request_failed", { ref, ...errorFields(e) });
+      if (!res.headersSent) rpcError(res, 500, `Writ stopped on an unexpected fault and did not finish this request. Try again; if it keeps failing, disconnect and reconnect the Writ connector, then tell the admin reference ${ref}.`); else res.end();
     });
   });
 

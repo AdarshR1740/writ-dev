@@ -45,6 +45,10 @@ export class UserError extends Error {
   }
 }
 
+/** What the writer reads when the server hit a fault nobody planned for: what happened, what to do, and what to quote. */
+export const unexpectedFaultMessage = (ref: string) =>
+  `This step stopped on an unexpected fault in Writ, so nothing more was done. Wait a minute and run it again. If it keeps failing, tell your admin and quote reference ${ref}.`;
+
 /** The JSON body for an error answer. A `code` in `extra` wins over the one the status gives. */
 export function errorBody(err: UserError): Record<string, unknown> {
   const { code, ...rest } = err.extra ?? {};
