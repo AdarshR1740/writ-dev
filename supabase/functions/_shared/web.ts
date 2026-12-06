@@ -110,6 +110,8 @@ export async function fetchPage(raw: string): Promise<PageResult> {
   if (!/text\/html|text\/plain|application\/xhtml/i.test(type)) {
     return { ok: false, paste: true, reason: "That address isn't a web page. Upload the file instead." };
   }
+  // Defence in depth only: this check runs after the request was sent, so it cannot stop the first request.
+  // The check before the fetch is the real guard.
   await assertPublicHost(host);
   const buf = new Uint8Array(await res.arrayBuffer());
   if (buf.byteLength > MAX_BYTES) return { ok: false, paste: true, reason: "The page is too large to fetch. Paste the part you need." };
