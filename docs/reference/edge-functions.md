@@ -16,7 +16,7 @@ What the web app (and anything else) can rely on when it calls Writ's edge funct
 | Function | Choose the step with | Values |
 |---|---|---|
 | `ai` | `task` (required) | see "ai tasks" below |
-| `research` | `action` (optional) | `library`, `search`, `extract_source`; none means run the research step |
+| `research` | `action` (required in practice) | `library`, `search`, `extract_source`; any other value, or none, answers "Unknown action." |
 | `publish` | `action` | `save_target`, `remove_target`, `wordpress_draft` |
 | `provider-keys` | `action` | `save`, `activate`, `remove`, `models` |
 | `fetch-url` | none | takes `company_id` and `url`, returns the page text |
@@ -30,7 +30,8 @@ What the web app (and anything else) can rely on when it calls Writ's edge funct
 `voice_id`, `question`, `message`, `text`, `feedback`, `excerpt`, `source_who`, `source_where`, `source_date`, `scope`
 (`selection`, `part`, `section`, `outline`, `final`), `retry`, `web`, `include_gaps`, `only_missing`, `edits`, `where`, `original`,
 `replacement`, `check`, `format` (`1:1`, `4:5`), `only` (`literal`, `metaphor`, `graphic`). Which of them a task needs is checked in that
-task's `prepare…` function in `supabase/functions/ai/`; a missing one gives `invalid_input` naming the field.
+task's `prepare…` function in `supabase/functions/ai/`; the next sections list them. A missing one gives `invalid_input`
+or a plain message from the task.
 The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, `providerKeysBody`, `fetchUrlBody`).
 
 ## ai tasks
@@ -55,6 +56,75 @@ Tasks that write take the edit lock first, as the person asking, from their tab,
 
 An estimate takes no lock. If someone else holds the lock, the call is refused with `edit_locked` and nothing is spent. If the lock was
 taken over while the AI ran, the answer is `edit_locked` with the AI's result in `unsaved`, so the writer does not lose it.
+
+## Per task: what it needs, what it answers, what it writes
+
+Read from the code on 6 Dec 2026. When in doubt, the task's own `prepare…` function wins; change this page with it. Every task also
+accepts `mode: "estimate"` and `client`, and every run that calls a model adds a usage line (`usage_events`) and, mostly, a history
+entry (`piece_events`). Every `ai` answer from a model run also carries `cost_usd` and `model`. Unless stated, the role needed is
+`member` of the company. A missing piece or section answers 404 ("Piece not found." / "Section not found.").
+
+### ai
+
+| Task | Needs | Optional | Answers | Writes |
+|---|---|---|---|---|
+| `consolidate` | `document_id` | | `proposal` | `document_proposals` (a pending proposal; inputs are not marked merged) |
+| `extract_cards` | `company_id`, `text` (200 to 400,000 chars) | `source_who`, `source_where`, `source_date` | `cards` (drafts, not saved) | nothing |
+| `contract_suggest` | `piece_id`; the contract conversation switched on | `message`, `retry`, `web` | `message` (the AI's reply row) | `thread_messages` |
+| `prompts` | `company_id` | | `prompts` (the catalog, with company overrides) | nothing; no model, no cost, no lock |
+| `ask` | `company_id`, `question` (up to 1,500 chars; not needed for an estimate) | | `message` (with `covered`, `sources`) | `ask_messages` |
+| `memory_check` | `piece_id`, written text | | `result` (`checked_at`, `flags`, `compared`) | `pieces.memory_check` |
+| `analysis` | `piece_id`; analysis switched on; stage outline, writing or done | | `analysis` | `pieces.analysis` |
+| `analysis_fix` | `piece_id`; stage outline, not confirmed; a saved analysis | `include_gaps` | `proposals` | nothing |
+| `analysis_verify` | `piece_id`; stage outline, not confirmed; a saved analysis with an open finding | | `closed_refs`, `open` | `pieces.analysis` |
+| `seo_geo_verify` | `piece_id`; stage outline; flagged outline checks | | `closed`, `open` | `pieces.seo_geo_outline` |
+| `outline_suggest` | `piece_id`; free outline mode with the AI thread on; stage outline | `message`, `retry`, `web` | `message` | `threads`, `thread_messages` |
+| `outline_build` | `piece_id`; outline mode not off; stage outline, not confirmed | | `sections` (up to 12) | nothing |
+| `outline_structure` | `piece_id`; outline mode not off; stage outline; saved sections | `only_missing` | `sections` (`position`, `blocks`) | nothing |
+| `section_brief` | `section_id`; brief step on; research done for the section | | `bullets` | nothing |
+| `section_points` | `section_id`; outline mode not off; section not written | | `points` | `piece_sections` (points, brief, status), `research_items` (section copies) |
+| `section_draft` | `section_id`; AI draft on; points or brief exist | | `text`, `replaced` | `piece_sections.ai_draft` (and `content` only if it was empty) |
+| `section_revise` | `section_id`, `text` (up to 60,000), `feedback` (up to 4,000); AI draft on; section not written | `scope`, `excerpt` (needed when scope is not `section`; must appear once in `text`) | `reply`, `edits` (up to 10) | nothing |
+| `section_voice` | `section_id`, `text`, `voice_id` (with a profile) | | `reply`, `edits` (up to 20) | nothing |
+| `grammar_check` | `section_id`; grammar check on; text | `text` (else the saved content) | `suggestions` | `piece_sections.grammar_check` (only if the text is the saved content) |
+| `fact_check` | `section_id`; fact check on; written content | | `checked_at`, `rev`, `flags` | `piece_sections.fact_check` |
+| `contract_check` | `piece_id` (whole piece) or `section_id`; contract checks on; written text | `section_id` | `checked_at`, `rev`, `results` | `piece_sections.contract_check` or `pieces.final_check` |
+| `seo_geo_check` | `piece_id`; the outline saved (scope outline) or written text (scope final) | `scope` | `checked_at`, `checks`; with scope final also `meta_title`, `meta_description` | `pieces.seo_geo_outline` or `pieces.seo_geo_final` |
+| `seo_fix` | `piece_id`; a saved check with fixable gaps | `scope` | outline: `reply`, `summary`, `sections`; final: `reply`, `edits` (up to 8) | nothing |
+| `seo_fix_apply` | `section_id`, `where` (`replace`, `start`, `end`), `replacement`; piece not signed off | `original` (needed for `replace`), `check` | `content` | `piece_sections.content`; no model, takes the section lock |
+| `section_revise_log` | `section_id` | `edits` (0 to 50) | `ok` | history entry only; no model |
+| `image_prompts` | `piece_id`; piece not signed off; some written text | `format`, `only` | `format`, `variants`, `generated_at` | `pieces.image_prompts` |
+| `learn_voice` | `piece_id`; something to learn from (edited drafts, a pasted final text, or writer messages) | | `rules` | nothing |
+| `repurpose_plan` | `plan_id` (a draft plan; its pieces in the same company) | | `proposal` (`entries`, `not_translated`, `gaps`) | `repurpose_plans.proposal` |
+
+### research
+
+An `action` is needed. Any other value answers "Unknown action." Role `member`. `search` and `extract_source` take the research lock
+unless the call is an estimate.
+
+| Action | Needs | Optional | Answers | Writes |
+|---|---|---|---|---|
+| `library` | `source_id` | `in_library` (false removes) | `{ ok, in_library }`, and `saved_text` when it fetched the page | `sources` |
+| `search` (piece) | `piece_id` | `focus` (a gap, up to 600 chars), `mode` | `added`, `item_ids`, `searches`, `cost_usd`, `model` | `sources`, `research_items` |
+| `search` (section) | `section_id` | `auto` (approves up to 6 findings), `mode` | the same; with `auto` when already done: `{ added: 0, item_ids: [], skipped: true }` | the same |
+| `extract_source` | `piece_id` or `section_id`, and `source_id` (library) or `text` (200 to 300,000 chars) | `title`, `url`, `origin`, `published`, `mode` | `added`, `source_id`, `cost_usd`, `model`; other providers also `unverified` | `sources`, `research_items` |
+
+An estimate of `search` answers `output_tokens: 4000`; of `extract_source`, `2500`. `search` needs an Anthropic or OpenAI key.
+
+### publish, provider-keys, fetch-url
+
+| Function and action | Role | Needs | Answers | Writes |
+|---|---|---|---|---|
+| `publish` `save_target` | editor | `company_id`, `site_url`, `username`, `app_password` | `{ ok, site_url }` | `publishing_targets`, `publishing_target_secrets` (encrypted) |
+| `publish` `remove_target` | editor | `company_id` | `{ ok }` | `publishing_targets` |
+| `publish` `wordpress_draft` | member | `piece_id`, `html`; the piece signed off; a connected site | `{ post_id, edit_url }` (`title`, `excerpt` optional) | a draft on the WordPress site; history entry `exported` |
+| `provider-keys` `save` | editor | `company_id`, `provider`, `api_key` (not for `local`) | `{ ok, is_active }` | `provider_keys`, `provider_key_secrets` (encrypted) |
+| `provider-keys` `activate` | editor | `company_id`, `provider`; a saved key | `{ ok }` | `provider_keys.is_active` |
+| `provider-keys` `remove` | editor | `company_id`, `provider` | `{ ok }` | `provider_keys` |
+| `provider-keys` `models` | editor | `company_id`, `provider`; a saved key | `{ models }` | nothing |
+| `fetch-url` | member | `company_id`, `url` | success `{ ok: true, url, title, text, published }`; a page that cannot be read answers `{ ok: false, paste, reason }` with status 200 | nothing |
+
+`provider` is `anthropic`, `openai`, `gemini` or `local` (`local` also takes `base_url`).
 
 ## Answers
 
