@@ -31,7 +31,7 @@ Deno.serve(handle(async (req) => {
     const baseUrl = isLocal ? String(body.base_url ?? "").trim().replace(/\/+$/, "") : null;
     if (!isLocal && apiKey.length < 20) throw new UserError("That doesn't look like a complete API key.");
     await verifyKey(provider, apiKey, baseUrl);
-    const { ciphertext, iv } = await encrypt(apiKey);
+    const { ciphertext, iv, key_version } = await encrypt(apiKey);
 
     // Stay active when replacing the active provider's key; become active if no provider is.
     const { data: active } = await admin
@@ -56,7 +56,7 @@ Deno.serve(handle(async (req) => {
     if (error) throw error;
     const { error: secretError } = await admin
       .from("provider_key_secrets")
-      .upsert({ key_id: row.id, ciphertext, iv });
+      .upsert({ key_id: row.id, ciphertext, iv, key_version });
     if (secretError) throw secretError;
     return json({ ok: true, is_active: row.is_active });
   }
@@ -84,12 +84,12 @@ Deno.serve(handle(async (req) => {
   // The models this provider's key can use, for the model pickers in AI settings.
   if (action === "models") {
     const { data: row } = await admin
-      .from("provider_keys").select("base_url, provider_key_secrets(ciphertext, iv)")
+      .from("provider_keys").select("base_url, provider_key_secrets(ciphertext, iv, key_version)")
       .eq("company_id", companyId).eq("provider", provider).maybeSingle();
     const secret = row && (Array.isArray(row.provider_key_secrets) ? row.provider_key_secrets[0] : row.provider_key_secrets);
     if (!row || !secret) throw new UserError("Add a key for this provider first.");
     try {
-      return json({ models: await listModels(provider, await decrypt(secret.ciphertext, secret.iv), row.base_url) });
+      return json({ models: await listModels(provider, await decrypt(secret.ciphertext, secret.iv, secret.key_version), row.base_url) });
     } catch (err) {
       if (err instanceof UserError) throw err;
       throw new UserError("Couldn't get the model list from the provider. You can type a model ID instead.", 502);

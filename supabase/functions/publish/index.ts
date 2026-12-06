@@ -64,13 +64,13 @@ Deno.serve(handle(async (req) => {
     const caps = (me?.capabilities ?? {}) as Record<string, boolean>;
     if (!caps.edit_posts) throw new UserError("That WordPress user can't create posts. Use an author, editor or administrator account.");
 
-    const { ciphertext, iv } = await encrypt(password);
+    const { ciphertext, iv, key_version } = await encrypt(password);
     const { data: row, error } = await admin.from("publishing_targets").upsert({
       company_id: companyId, kind: "wordpress", site_url: site, username,
       key_hint: `…${password.replace(/\s+/g, "").slice(-4)}`, created_by: user.id,
     }, { onConflict: "company_id,kind" }).select("id").single();
     if (error) throw error;
-    const { error: secretError } = await admin.from("publishing_target_secrets").upsert({ target_id: row.id, ciphertext, iv });
+    const { error: secretError } = await admin.from("publishing_target_secrets").upsert({ target_id: row.id, ciphertext, iv, key_version });
     if (secretError) throw secretError;
     return json({ ok: true, site_url: site });
   }
@@ -93,12 +93,12 @@ Deno.serve(handle(async (req) => {
     if (!html.trim()) throw new UserError("The piece has no text to send.");
 
     const { data: target } = await admin.from("publishing_targets")
-      .select("id, site_url, username, publishing_target_secrets(ciphertext, iv)")
+      .select("id, site_url, username, publishing_target_secrets(ciphertext, iv, key_version)")
       .eq("company_id", piece.company_id).eq("kind", "wordpress").maybeSingle();
     if (!target) throw new UserError("Connect a WordPress site in Team & settings first.");
     const secret = Array.isArray(target.publishing_target_secrets) ? target.publishing_target_secrets[0] : target.publishing_target_secrets;
     if (!secret) throw new UserError("The WordPress connection is incomplete. Connect the site again.");
-    const password = await decrypt(secret.ciphertext, secret.iv);
+    const password = await decrypt(secret.ciphertext, secret.iv, secret.key_version);
 
     const res = await wp(target.site_url, "/posts", basicAuth(target.username, password), {
       method: "POST",

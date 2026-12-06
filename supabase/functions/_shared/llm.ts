@@ -42,7 +42,7 @@ export interface Connection {
 export async function connect(companyId: string, taskType: TaskType): Promise<Connection> {
   const { data: key, error } = await admin
     .from("provider_keys")
-    .select("id, provider, base_url, provider_key_secrets(ciphertext, iv)")
+    .select("id, provider, base_url, provider_key_secrets(ciphertext, iv, key_version)")
     .eq("company_id", companyId)
     .eq("is_active", true)
     .maybeSingle();
@@ -70,7 +70,7 @@ export async function connect(companyId: string, taskType: TaskType): Promise<Co
   if (!model) {
     throw new UserError(`Choose a ${provider} model for "${taskType}" tasks in AI settings.`);
   }
-  return { provider, apiKey: await decrypt(secret.ciphertext, secret.iv), model, baseUrl: key.base_url ?? null };
+  return { provider, apiKey: await decrypt(secret.ciphertext, secret.iv, secret.key_version), model, baseUrl: key.base_url ?? null };
 }
 
 export async function runModel<T>(companyId: string, call: ModelCall): Promise<ModelResult<T>> {
