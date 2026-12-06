@@ -52,8 +52,8 @@ Rules for the fix pass:
 
 ## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
 
-- [ ] 2.1 Stop tracking `mcp-server/HANDOFF.md` (`git rm --cached`); keep the `.gitignore` entry [G9].
-  - Blocked: the commit-guard hook refuses any commit that stages `mcp-server/HANDOFF.md`, even the deletion. User to run `git rm --cached mcp-server/HANDOFF.md` and commit it (or adjust the hook).
+- [x] 2.1 Stop tracking `mcp-server/HANDOFF.md` (`git rm --cached`); keep the `.gitignore` entry [G9].
+  - Done by user (commit 02e498d). The commit-guard hook blocked my commit of the deletion, so the user committed it.
 - [x] 2.2 Decide `video/` and `.claude/launch.json`: commit, ignore, or move out [G10]. Needs you.
   - Decision: ignore both (`video/`, `.claude/launch.json` added to `.gitignore`).
 - [ ] 2.3 Run `git worktree prune` to clear the four dead worktrees [G7].
