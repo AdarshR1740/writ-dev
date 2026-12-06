@@ -25,3 +25,9 @@ export function versionNote(version: number, revisedBy: string | null): string |
   if (version > 1) return `This is a revision. Deleting it makes the earlier version the live one again.`;
   return null;
 }
+
+/** The smallest part of the Supabase client that the delete uses, so a test can stand in for it. */
+export type PieceTable = { from(table: "pieces"): { delete(): { eq(column: "id", value: string): { select(columns: "id"): PromiseLike<DeleteResult> } } } };
+
+/** Delete the piece with this id: exactly one row, matched by id, and ask for the removed row back so a refusal shows. */
+export const deletePieceById = (client: PieceTable, id: string) => deletePiece(() => client.from("pieces").delete().eq("id", id).select("id"));

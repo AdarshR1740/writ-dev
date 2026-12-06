@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage, supabase } from "../lib/supabase";
-import { deletePiece, otherHolders, versionNote, type LockRow } from "../lib/deletePiece";
+import { deletePieceById, otherHolders, versionNote, type LockRow } from "../lib/deletePiece";
+import { markDeleting, unmarkDeleting } from "../lib/deleting";
 import { CLIENT_ID } from "../lib/clientId";
 import { must, useLoad } from "../lib/useLoad";
 import { useCompany } from "../lib/session";
@@ -67,10 +68,12 @@ function DeleteDialog({ piece, onClose }: { piece: Piece; onClose: () => void })
           <button type="button" className="btn btn-danger" disabled={!sure || busy || !locks || holders.length > 0} onClick={async () => {
             setBusy(true);
             setError(null);
+            markDeleting(piece.id);
             try {
-              await deletePiece(() => supabase.from("pieces").delete().eq("id", piece.id).select("id"));
+              await deletePieceById(supabase, piece.id);
               navigate("/pieces", { replace: true });
             } catch (e) {
+              unmarkDeleting(piece.id);
               setError(errorMessage(e));
               setBusy(false);
             }

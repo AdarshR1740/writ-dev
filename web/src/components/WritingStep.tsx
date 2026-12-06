@@ -16,6 +16,7 @@ import { RevisePanel } from "./Revise";
 import { writingState } from "../lib/stepViews";
 import { useEditLock } from "../lib/locks";
 import { LockBanner } from "./LockBanner";
+import { isDeleting } from "../lib/deleting";
 import { AiWritePanel, DraftOverview, FullDraft, PointsList, PreparePanel, StartChoice, isUnprepared } from "./SectionPrep";
 
 /** The state of one check against the text as it is now. A tick shows only while the text is unchanged since the check. */
@@ -478,15 +479,17 @@ function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled, allSe
     if (timer.current) window.clearTimeout(timer.current);
     const startedAt = clearedAt.current;
     timer.current = window.setTimeout(async () => {
+      if (isDeleting(section.piece_id)) return;
       // Someone else may have taken the section since the last edit: then nothing is saved, and the banner says why.
       if (!(await lock.ensure())) return;
+      if (isDeleting(section.piece_id)) return;
       const server = await serverContent();
       if (clearedAt.current !== startedAt) return;
       if (server !== null && server !== savedText) { setConflict(server); return; }
       setSaving(true);
       const { error: err } = await supabase.from("piece_sections").update({ content: text }).eq("id", section.id);
       setSaving(false);
-      if (err) setError(err.message);
+      if (err) { if (!isDeleting(section.piece_id)) setError(err.message); }
       else {
         setSavedText(text);
         setSaves((s) => ({ rev: section.content_rev, n: (s.rev === section.content_rev ? s.n : 0) + 1 }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deletePiece, otherHolders, versionNote } from "./deletePiece";
+import { deletePiece, deletePieceById, otherHolders, versionNote, type PieceTable } from "./deletePiece";
 
 describe("deletePiece", () => {
   it("succeeds when one row was removed", async () => {
@@ -32,4 +32,15 @@ describe("versionNote", () => {
   it("says nothing for a first version nobody revised", () => expect(versionNote(1, null)).toBeNull());
   it("warns when a newer version exists", () => expect(versionNote(1, "x")).toMatch(/newer version/));
   it("says the earlier version comes back for a revision", () => expect(versionNote(2, null)).toMatch(/earlier version/));
+});
+
+describe("deletePieceById", () => {
+  it("deletes from pieces, matched by id only, and asks for the removed row back", async () => {
+    const calls: unknown[][] = [];
+    const client: PieceTable = {
+      from: (t) => { calls.push(["from", t]); return { delete: () => { calls.push(["delete"]); return { eq: (c, v) => { calls.push(["eq", c, v]); return { select: (cols) => { calls.push(["select", cols]); return Promise.resolve({ data: [{ id: v }], error: null }); } }; } }; } }; },
+    };
+    await deletePieceById(client, "p1");
+    expect(calls).toEqual([["from", "pieces"], ["delete"], ["eq", "id", "p1"], ["select", "id"]]);
+  });
 });
