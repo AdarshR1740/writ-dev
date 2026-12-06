@@ -2,6 +2,7 @@
 // verification, and checking local-model endpoints.
 
 import { UserError } from "./cors.ts";
+import { isPrivateAddress } from "./ip.ts";
 
 // Sites that block automated fetching. Users paste these instead.
 export const PASTE_ONLY_DOMAINS = [
@@ -21,17 +22,6 @@ export function isPasteOnly(host: string): boolean {
   return PASTE_ONLY_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
-function isPrivateAddress(ip: string): boolean {
-  if (ip.includes(":")) {
-    const v = ip.toLowerCase();
-    return v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v === "::" ||
-      v.startsWith("::ffff:");
-  }
-  const [a, b] = ip.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-}
-
 export async function assertPublicHost(host: string): Promise<void> {
   if (/^[\d.]+$/.test(host) || host.includes(":") || host === "localhost" || !host.includes(".")) {
     throw new UserError("Use a public web address.");
@@ -43,6 +33,10 @@ export async function assertPublicHost(host: string): Promise<void> {
   if (addrs.length === 0) throw new UserError("That address doesn't resolve. Check the URL.");
   if (addrs.some(isPrivateAddress)) throw new UserError("Use a public web address.");
 }
+
+// Deno's fetch cannot be pinned to a checked address, so a hostile DNS server could answer
+// differently between the check and the connection (DNS rebinding). We check before and
+// after the request, and drop the page if the second answer is not public.
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 function decodeEntities(s: string): string {
@@ -116,6 +110,7 @@ export async function fetchPage(raw: string): Promise<PageResult> {
   if (!/text\/html|text\/plain|application\/xhtml/i.test(type)) {
     return { ok: false, paste: true, reason: "That address isn't a web page. Upload the file instead." };
   }
+  await assertPublicHost(host);
   const buf = new Uint8Array(await res.arrayBuffer());
   if (buf.byteLength > MAX_BYTES) return { ok: false, paste: true, reason: "The page is too large to fetch. Paste the part you need." };
   const html = new TextDecoder().decode(buf);
