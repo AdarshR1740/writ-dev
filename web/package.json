@@ -14,28 +14,28 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "@tiptap/extension-table": "^3.33.0",
-    "@tiptap/markdown": "^3.33.0",
-    "@tiptap/pm": "^3.33.0",
-    "@tiptap/react": "^3.33.0",
-    "@tiptap/starter-kit": "^3.33.0",
+    "@tiptap/extension-table": "^3.35.1",
+    "@tiptap/markdown": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "diff": "^8.0.2",
-    "docx": "9.9.0",
-    "mammoth": "^1.11.0",
-    "papaparse": "^5.5.3",
+    "docx": "9.16.2",
+    "mammoth": "^1.13.0",
+    "papaparse": "^5.7.1",
     "pdfjs-dist": "^5.4.296",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.4"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
-    "@types/papaparse": "^5.3.16",
-    "@types/react": "^19.2.2",
-    "@types/react-dom": "^19.2.2",
+    "@types/papaparse": "^5.5.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.1.0",
     "oxlint": "^1.96.0",
     "typescript": "^7.0.2",
     "vite": "^7.1.12",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
