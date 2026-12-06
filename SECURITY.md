@@ -25,7 +25,7 @@ This is a small project run by one person. Expect a first answer within about a 
 - **DNS rebinding.** Deno's `fetch` cannot be pinned to the address we checked. A hostile DNS server could answer differently between the check and the connection. We check twice and drop the page if the second answer is private. This lowers the risk but does not remove it.
 - **Rate limits live in memory.** They reset when the MCP service restarts. That is enough for one server.
 - **CSP is report-only.** Nothing is blocked yet.
-- **Key rotation is manual.** See the runbook for the steps once item 3.10 is merged.
+- **Key rotation is manual.** See the steps below.
 
 ## Turning the Content-Security-Policy on
 
@@ -33,3 +33,19 @@ This is a small project run by one person. Expect a first answer within about a 
 2. Visit every page and run an import, an export and an AI task.
 3. If the console shows "Content-Security-Policy-Report-Only" violations, add the missing source to the policy in `deploy/writ.caddy`, or fix the page.
 4. When the console stays quiet, rename the header from `Content-Security-Policy-Report-Only` to `Content-Security-Policy` and reload Caddy.
+
+## Rotating the encryption key
+
+Stored secrets record which key made them (`key_version`). Version 1 is `KEY_ENCRYPTION_SECRET`. Version *n* (2 or more) is `KEY_ENCRYPTION_SECRET_V<n>`.
+Do these steps in this order. Keep the old key until step 6, so a mistake can be undone.
+
+1. Apply the migration `20261208000000_secret_key_version.sql` **before** you deploy the new functions. The functions read the new column.
+2. Make a new key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+3. Set it as the next version, and keep the old one: `supabase secrets set KEY_ENCRYPTION_SECRET_V2=<new key>`.
+4. Tell the functions to use it for new secrets: `supabase secrets set KEY_ENCRYPTION_VERSION=2`.
+5. Move the existing secrets. First a dry run, then the real run (set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and both key variables in your shell):
+   `node scripts/reencrypt-keys.mjs --to 2`, then `node scripts/reencrypt-keys.mjs --to 2 --apply`.
+   The script prints counts only. It never prints a key or a secret.
+6. Check that AI settings still list a working key and that a WordPress draft still publishes. Then remove the old key: `supabase secrets unset KEY_ENCRYPTION_SECRET`.
+
+Test the script's crypto any time, with throwaway keys and no database: `node scripts/reencrypt-keys.mjs --self-test`.
