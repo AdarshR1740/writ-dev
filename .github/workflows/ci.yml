@@ -23,6 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm run lint -- --deny-warnings
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -42,6 +43,7 @@ jobs:
           cache: npm
           cache-dependency-path: mcp-server/package-lock.json
       - run: npm ci
+      - run: npm run lint -- --deny-warnings
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
 
