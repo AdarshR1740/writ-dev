@@ -3,6 +3,19 @@
 writ-v1.duckdns.org {
 	encode zstd gzip
 
+	# Security headers for every response. The Content-Security-Policy is report-only for now: the browser
+	# logs what it would block (see the console) but blocks nothing. Switch the name to
+	# Content-Security-Policy once the console is quiet on every page (SECURITY.md has the steps).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
 	# The app's settings live on the server, not in the repo or the build.
 	handle /config.js {
 		root * /etc/writ
