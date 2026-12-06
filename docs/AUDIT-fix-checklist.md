@@ -43,23 +43,31 @@ Rules for the fix pass:
   - Done: lint is clean with default rules. The two disable comments are removed. `react/exhaustive-deps` is NOT enforced: turning it on gives about 15 findings in 6 files. Fix them in a later phase (each is a possible behaviour change).
 - [x] 1.5 Add `npm audit` to CI [C4].
 - [x] 1.6 Add `.github/dependabot.yml` for `web`, `mcp-server`, and GitHub Actions [C4, maintenance rule].
-- [ ] 1.7 Turn on GitHub secret scanning. Needs you [C4].
+- [x] 1.7 Turn on GitHub secret scanning. Needs you [C4].
 - [x] 1.8 🔒 Run `npm audit fix` in `mcp-server` for the critical `cross-spawn` advisory; rerun the tests [X6].
-- [ ] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
+- [x] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
+  - Done by user. Ruleset checked with the API: deletion, non-fast-forward, pull request, required checks (web, mcp-server, edge-functions). Repo is public (private repos on GitHub Free do not enforce rulesets).
 - [ ] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
 - [ ] 1.10 Verify: push the branch, open a pull request, see CI go green.
 
 ## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
 
-- [ ] 2.1 Stop tracking `mcp-server/HANDOFF.md` (`git rm --cached`); keep the `.gitignore` entry [G9].
-- [ ] 2.2 Decide `video/` and `.claude/launch.json`: commit, ignore, or move out [G10]. Needs you.
+- [x] 2.1 Stop tracking `mcp-server/HANDOFF.md` (`git rm --cached`); keep the `.gitignore` entry [G9].
+- [x] 2.2 Decide `video/` and `.claude/launch.json`: commit, ignore, or move out [G10]. Needs you.
+  - Decision: ignore both (`video/`, `.claude/launch.json` added to `.gitignore`).
 - [ ] 2.3 Run `git worktree prune` to clear the four dead worktrees [G7].
+  - Decision: skip. agy worktrees and branches wait for the separate agy discussion.
 - [ ] 2.4 Delete merged local branches `agy/*` after 0.5 is answered [G6, G8].
-- [ ] 2.5 Write the commit format (`type: short description`) and the PR rule into the project `CLAUDE.md` [G4, G5].
-- [ ] 2.6 Pin one `typescript` major across `web` and `mcp-server`, or write down why they differ [A11]. Needs your yes (version change).
-- [ ] 2.7 Align `@supabase/supabase-js` to one version across web, mcp-server and the edge function imports [X4].
-- [ ] 2.8 Pin `npx -y supabase@2` to an exact version in `scripts/cloud-setup.*` and `scripts/dev.sh` [X5].
-- [ ] 2.9 Decide pinning for `^` ranges: exact versions in `package.json`, or keep `^` with the lockfile and write that rule down [X4]. Needs you.
+  - Decision: skip. Same reason as 2.3.
+- [x] 2.5 Write the commit format (`type: short description`) and the PR rule into the project `CLAUDE.md` [G4, G5].
+- [x] 2.6 Pin one `typescript` major across `web` and `mcp-server`, or write down why they differ [A11]. Needs your yes (version change).
+  - Done: both on TypeScript 7.0.2. Typecheck, build and tests pass.
+- [x] 2.7 Align `@supabase/supabase-js` to one version across web, mcp-server and the edge function imports [X4].
+  - Done: `@supabase/supabase-js` ^2.120.0 in web and mcp-server; edge functions import 2.120.0.
+- [x] 2.8 Pin `npx -y supabase@2` to an exact version in `scripts/cloud-setup.*` and `scripts/dev.sh` [X5].
+  - Done: `supabase@2.122.1` in scripts.
+- [x] 2.9 Decide pinning for `^` ranges: exact versions in `package.json`, or keep `^` with the lockfile and write that rule down [X4]. Needs you.
+  - Decision: keep `^` ranges, rely on the lockfile. Rule written in `CLAUDE.md`.
 
 ## Phase 3. Security fixes 🔒 (branch `fix/security`)
 
