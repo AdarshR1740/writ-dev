@@ -5,9 +5,8 @@ import { handle, json, UserError } from "../_shared/cors.ts";
 import { admin, requireRole, requireUser } from "../_shared/supabase.ts";
 import { decrypt, encrypt } from "../_shared/crypto.ts";
 import { listModels, verifyKey } from "../_shared/llm.ts";
-import type { Provider } from "../_shared/models.ts";
-
-const PROVIDERS: Provider[] = ["anthropic", "openai", "gemini", "local"];
+import { providerKeysBody } from "../_shared/schemas.ts";
+import { readBody } from "../_shared/validate.ts";
 
 function hint(key: string): string {
   return `…${key.slice(-4)}`;
@@ -15,20 +14,16 @@ function hint(key: string): string {
 
 Deno.serve(handle(async (req) => {
   const user = await requireUser(req);
-  const body = await req.json().catch(() => ({}));
-  const { action, company_id: companyId, provider } = body as {
-    action?: string;
-    company_id?: string;
-    provider?: Provider;
-  };
+  const body = await readBody(req, providerKeysBody);
+  const { action, company_id: companyId, provider } = body;
   await requireRole(user.id, companyId ?? "", "editor");
-  if (!provider || !PROVIDERS.includes(provider)) throw new UserError("Choose a provider.");
+  if (!provider) throw new UserError("Choose a provider.");
 
   if (action === "save") {
     const isLocal = provider === "local";
     // Local models often need no key; we store a placeholder so the row is uniform.
-    const apiKey = String(body.api_key ?? "").trim() || (isLocal ? "none" : "");
-    const baseUrl = isLocal ? String(body.base_url ?? "").trim().replace(/\/+$/, "") : null;
+    const apiKey = (body.api_key ?? "").trim() || (isLocal ? "none" : "");
+    const baseUrl = isLocal ? (body.base_url ?? "").trim().replace(/\/+$/, "") : null;
     if (!isLocal && apiKey.length < 20) throw new UserError("That doesn't look like a complete API key.");
     await verifyKey(provider, apiKey, baseUrl);
     const { ciphertext, iv, key_version } = await encrypt(apiKey);

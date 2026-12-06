@@ -8,6 +8,7 @@ import { type JsonSchema, recordUsage, runModel } from "../_shared/llm.ts";
 import type { TaskType } from "../_shared/models.ts";
 import { loadPiece, logEvent, sectionTexts } from "../_shared/context.ts";
 import { assemble } from "../_shared/assemble.ts";
+import type { AiBody } from "../_shared/schemas.ts";
 import type { Prepared } from "./prepared.ts";
 import { promptSet } from "../_shared/prompt-overrides.ts";
 
@@ -75,10 +76,10 @@ const askSchema: JsonSchema = {
   },
 };
 
-async function prepareAsk(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const companyId = String(body.company_id ?? "");
+async function prepareAsk(userId: string, body: AiBody): Promise<Prepared> {
+  const companyId = (body.company_id ?? "");
   await requireRole(userId, companyId, "member");
-  const question = String(body.question ?? "").trim();
+  const question = (body.question ?? "").trim();
   const estimating = body.mode === "estimate";
   if (!question && !estimating) throw new UserError("Ask a question.");
   if (question.length > 1500) throw new UserError("Keep the question under 1,500 characters.");
@@ -194,8 +195,8 @@ const memorySchema: JsonSchema = {
 
 const norm = (s: string) => s.toLowerCase().replace(/[*_`#>\[\]]/g, "").replace(/\s+/g, " ").trim();
 
-async function prepareMemoryCheck(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const piece = await loadPiece(String(body.piece_id ?? ""));
+async function prepareMemoryCheck(userId: string, body: AiBody): Promise<Prepared> {
+  const piece = await loadPiece((body.piece_id ?? ""));
   await requireRole(userId, piece.company_id, "member");
   const { data: secs } = await sectionTexts(piece.id, "heading, content");
   const text = assemble(secs ?? [], { trim: true });
@@ -242,7 +243,7 @@ async function prepareMemoryCheck(userId: string, body: Record<string, unknown>)
   };
 }
 
-export const MEMORY_TASKS: Record<string, (userId: string, body: Record<string, unknown>) => Promise<Prepared>> = {
+export const MEMORY_TASKS: Record<string, (userId: string, body: AiBody) => Promise<Prepared>> = {
   ask: prepareAsk,
   memory_check: prepareMemoryCheck,
 };

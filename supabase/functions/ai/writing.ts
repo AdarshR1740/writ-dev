@@ -28,6 +28,7 @@ import { applyOutlineChanges, BLOCK_TYPES, cleanBlocks, type FamilyRow, LEVEL_DE
 
 // Still exported from here, where the rest of the app reads them.
 export { applyOutlineChanges, BLOCK_TYPES, normaliseLevels };
+import type { AiBody } from "../_shared/schemas.ts";
 import { describeThread, type ThreadRow, wantsWeb, webBlock, webLookup } from "./chat.ts";
 
 const str = { type: "string" };
@@ -39,14 +40,14 @@ const obj = (properties: Record<string, unknown>): JsonSchema => ({
 });
 const list = (items: unknown) => ({ type: "array", items });
 
-async function pieceFor(userId: string, body: Record<string, unknown>): Promise<Piece> {
-  const piece = await loadPiece(String(body.piece_id ?? ""));
+async function pieceFor(userId: string, body: AiBody): Promise<Piece> {
+  const piece = await loadPiece((body.piece_id ?? ""));
   await requireRole(userId, piece.company_id, "member");
   return piece;
 }
 
-async function sectionFor(userId: string, body: Record<string, unknown>): Promise<{ piece: Piece; section: SectionRow }> {
-  const section = await loadSection(String(body.section_id ?? ""));
+async function sectionFor(userId: string, body: AiBody): Promise<{ piece: Piece; section: SectionRow }> {
+  const section = await loadSection((body.section_id ?? ""));
   const piece = await loadPiece(section.piece_id);
   await requireRole(userId, piece.company_id, "member");
   return { piece, section };
@@ -123,7 +124,7 @@ const analysisSchema = obj({
   contract_suggestions: list(obj({ change: str, why: str })),
 });
 
-async function prepareAnalysis(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareAnalysis(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
   if (!["outline", "writing", "done"].includes(piece.stage)) throw new UserError("Finish research first.");
@@ -239,7 +240,7 @@ function newPointId(): string {
   return crypto.randomUUID().slice(0, 8);
 }
 
-async function prepareAnalysisFix(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareAnalysisFix(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
   const { data: row } = await admin.from("pieces").select("analysis, outline_confirmed_at, stage").eq("id", piece.id).single();
@@ -385,7 +386,7 @@ const analysisVerifySchema = obj({
   results: list(obj({ ref: str, closed: { type: "boolean" }, reason: str })),
 });
 
-async function prepareAnalysisVerify(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareAnalysisVerify(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
   const { data: row } = await admin.from("pieces").select("analysis, outline_confirmed_at, stage").eq("id", piece.id).single();
@@ -528,12 +529,12 @@ async function threadId(piece: Piece, subject: "outline"): Promise<string> {
   return created.id;
 }
 
-async function prepareOutline(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareOutline(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, setting<string>(piece, "outline.mode") === "free" && on(piece, "outline.ai_thread"), "Outline suggestions");
   if (piece.stage !== "outline") throw new UserError("The outline can be suggested once research is finished.");
   const retry = body.retry === true;
-  const message = retry ? "" : String(body.message ?? "").trim();
+  const message = retry ? "" : (body.message ?? "").trim();
   const thread = await threadId(piece, "outline");
   const { data: all } = await admin.from("thread_messages").select("id, role, content, payload").eq("thread_id", thread)
     .order("created_at");
@@ -629,7 +630,7 @@ const outlineBuildSchema = obj({
   })),
 });
 
-async function prepareOutlineBuild(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareOutlineBuild(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Outline");
   const { data: row } = await admin.from("pieces").select("stage, outline_confirmed_at").eq("id", piece.id).single();
@@ -706,7 +707,7 @@ This is a short, single-section format. Write 3 to 6 bullets in exactly this ord
 
 const briefSchema = obj({ bullets: list(obj({ text: str, refs: list({ type: "integer" }) })) });
 
-async function prepareBrief(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareBrief(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   requireStep(piece, on(piece, "sections.brief"), "The section brief");
   if (section.status === "research") throw new UserError("Finish this section's research first.");
@@ -789,7 +790,7 @@ async function hasSubHeadings(piece: Piece, section: Awaited<ReturnType<typeof s
   return sectionFamily(data ?? [], section.position).children.length > 0;
 }
 
-async function prepareSectionPoints(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareSectionPoints(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   const parent = await hasSubHeadings(piece, section);
   requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Section talking points");
@@ -946,7 +947,7 @@ async function sectionGuide(piece: Piece, section: Awaited<ReturnType<typeof sec
   return { points: false, guide: `<brief>\n${(section.brief ?? []).map((b) => `- ${b.text}`).join("\n") || "(no brief: write from the section and research)"}\n</brief>` };
 }
 
-async function prepareDraft(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareDraft(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   requireStep(piece, on(piece, "writing.ai_draft"), "AI drafting");
   if (!section.points?.points?.length && !section.brief?.length && on(piece, "sections.brief")) throw new UserError("Confirm the brief first.");
@@ -1015,18 +1016,18 @@ const reviseSchema = obj({
   edits: list(obj({ original: str, replacement: str, reason: str })),
 });
 
-async function prepareRevise(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareRevise(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   requireStep(piece, on(piece, "writing.ai_draft"), "AI revision");
   if (section.status === "written") throw new UserError("This section is marked written. Reopen it to revise it.");
   // What the writer sees now (it may not be saved yet), what they want, and how far the change may reach.
-  const text = String(body.text ?? "");
-  const feedback = String(body.feedback ?? "").trim();
+  const text = (body.text ?? "");
+  const feedback = (body.feedback ?? "").trim();
   if (!text.trim()) throw new UserError("There is no text to revise yet.");
   if (!feedback) throw new UserError("Say what should change.");
   if (text.length > 60_000 || feedback.length > 4_000) throw new UserError("That is too long to revise in one go.");
   const scope = body.scope === "selection" ? "selection" : body.scope === "part" ? "part" : "section";
-  const excerpt = scope === "section" ? "" : String(body.excerpt ?? "");
+  const excerpt = scope === "section" ? "" : (body.excerpt ?? "");
   if (scope !== "section" && !excerpt.trim()) throw new UserError("Select the passage to revise first.");
   if (scope !== "section") {
     // The passage must be in the text, and only once: otherwise "inside the passage" would be ambiguous.
@@ -1109,14 +1110,14 @@ OUTPUT
 - reply: 1 or 2 sentences: how the text now reads, or why nothing needed changing.
 - edits: the list of edits. Empty when the text already fits the voice.`;
 
-async function prepareVoice(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareVoice(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   if (section.status === "written") throw new UserError("This section is marked written. Reopen it to edit it.");
-  const text = String(body.text ?? "");
+  const text = (body.text ?? "");
   if (!text.trim()) throw new UserError("There is no text to edit yet.");
   if (text.length > 60_000) throw new UserError("That section is too long to edit in one go.");
   const { data: voice } = await admin.from("leader_voices").select("name, role, profile")
-    .eq("id", String(body.voice_id ?? "")).eq("company_id", piece.company_id).maybeSingle();
+    .eq("id", (body.voice_id ?? "")).eq("company_id", piece.company_id).maybeSingle();
   if (!voice) throw new UserError("That leader voice no longer exists. Choose one again.");
   if (!String(voice.profile ?? "").trim()) throw new UserError(`${voice.name} has no description of how they write yet. Add one on the Leader voices page.`);
   const who = String(voice.role ?? "").trim() ? `${voice.name} (${String(voice.role).trim()})` : String(voice.name);
@@ -1160,7 +1161,7 @@ ${DRAFT_LINKS_NOTE}`;
 }
 
 /** Records that the writer accepted AI-suggested revisions in a section. No model call, no cost. */
-export async function logRevision(userId: string, body: Record<string, unknown>) {
+export async function logRevision(userId: string, body: AiBody) {
   const { piece, section } = await sectionFor(userId, body);
   const edits = Math.max(0, Math.min(50, Number(body.edits) || 0));
   await logEvent(piece, userId, "section_revision_accepted", { section: section.id, edits });
@@ -1197,10 +1198,10 @@ original: "their going to launch"   replacement: "they're going to launch"   rea
 
 const grammarSchema = obj({ suggestions: list(obj({ original: str, replacement: str, reason: str })) });
 
-async function prepareGrammar(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareGrammar(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   requireStep(piece, on(piece, "checks.grammar"), "The grammar check");
-  const text = String(body.text ?? section.content).trim();
+  const text = (body.text ?? section.content).trim();
   if (!text) throw new UserError("Write something first.");
   return task<{ suggestions: { original: string; replacement: string; reason: string }[] }>("grammar_check", "extract",
     piece, userId, (await promptSet(piece.company_id))("grammar", GRAMMAR_SYSTEM), `<text>\n${text}\n</text>`, grammarSchema, 800, async (data, cost, model) => {
@@ -1246,7 +1247,7 @@ const factSchema = obj({
   flags: list(obj({ sentence: str, kind: { type: "string", enum: ["unsupported", "mismatch"] }, issue: str, item: { type: "integer" } })),
 });
 
-async function prepareFacts(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareFacts(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   requireStep(piece, on(piece, "checks.fact"), "The fact check");
   if (!section.content.trim()) throw new UserError("Write the section first.");
@@ -1298,8 +1299,8 @@ const contractCheckSchema = obj({
   results: list(obj({ expectation: { type: "integer" }, status: { type: "string", enum: ["met", "partly", "missing"] }, evidence: str, gap: str })),
 });
 
-async function prepareContractCheck(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const sectionId = body.section_id ? String(body.section_id) : null;
+async function prepareContractCheck(userId: string, body: AiBody): Promise<Prepared> {
+  const sectionId = body.section_id ?? null;
   const { piece, section } = sectionId
     ? await sectionFor(userId, body)
     : { piece: await pieceFor(userId, body), section: null };
@@ -1424,7 +1425,7 @@ const checkItem = obj({
   fix: str,
 });
 
-async function prepareSeoGeo(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareSeoGeo(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   const scope = body.scope === "final" ? "final" : "outline";
   const areas = scope === "outline"
@@ -1519,8 +1520,8 @@ const repurposeSchema = obj({
   gaps: list(str),
 });
 
-async function prepareRepurpose(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const { data: plan } = await admin.from("repurpose_plans").select("*").eq("id", String(body.plan_id ?? "")).maybeSingle();
+async function prepareRepurpose(userId: string, body: AiBody): Promise<Prepared> {
+  const { data: plan } = await admin.from("repurpose_plans").select("*").eq("id", (body.plan_id ?? "")).maybeSingle();
   if (!plan) throw new UserError("Plan not found.", 404);
   await requireRole(userId, plan.company_id, "member");
   if (plan.status !== "draft") throw new UserError("This plan was already used.");
@@ -1620,7 +1621,7 @@ OUTPUT
 
 const learnSchema = obj({ rules: list(obj({ rule: str, evidence: str })) });
 
-async function prepareLearn(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareLearn(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, on(piece, "signoff.learn"), "Learning from pieces");
   const { data: sections } = await sectionTexts(piece.id, "heading, content, ai_draft");
@@ -1702,7 +1703,7 @@ function outlineText(secs: { position: number; heading: string; purpose: string;
   }).join("\n");
 }
 
-async function prepareStructure(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareStructure(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Section structure");
   if (piece.stage !== "outline") throw new UserError("Structure is planned while the outline is open.");
@@ -1850,7 +1851,7 @@ const fixFinalSchema = obj({
 
 type Gap = { check: string; label: string; evidence: string; fix: string };
 
-async function prepareSeoFix(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareSeoFix(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   const scope = body.scope === "final" ? "final" : "outline";
   requireStep(piece, scope === "outline" ? on(piece, "outline.seo_geo_check") : on(piece, "checks.seo") || on(piece, "checks.geo"),
@@ -1954,7 +1955,7 @@ OUTPUT
 
 const seoVerifySchema = obj({ results: list(obj({ check: str, closed: { type: "boolean" }, reason: str })) });
 
-async function prepareSeoVerify(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareSeoVerify(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   requireStep(piece, on(piece, "outline.seo_geo_check"), "The outline SEO/GEO check");
   if (piece.stage !== "outline") throw new UserError("The outline can be checked while it is open.");
@@ -2001,12 +2002,12 @@ async function prepareSeoVerify(userId: string, body: Record<string, unknown>): 
 }
 
 /** Applies one accepted edit to a section and records that the text now contains AI-suggested wording. No model call. */
-export async function applySeoFix(userId: string, body: Record<string, unknown>) {
+export async function applySeoFix(userId: string, body: AiBody) {
   const { piece, section } = await sectionFor(userId, body);
   if (piece.stage === "done") throw new UserError("This piece is signed off. Revise it to change the text.");
-  const where = String(body.where ?? "");
-  const original = String(body.original ?? "");
-  const replacement = String(body.replacement ?? "");
+  const where = (body.where ?? "");
+  const original = (body.original ?? "");
+  const replacement = (body.replacement ?? "");
   if (!replacement.trim()) throw new UserError("Nothing to add.");
   let content: string;
   if (where === "replace") {
@@ -2021,7 +2022,7 @@ export async function applySeoFix(userId: string, body: Record<string, unknown>)
   }
   const { error } = await admin.from("piece_sections").update({ content }).eq("id", section.id);
   if (error) throw error;
-  await logEvent(piece, userId, "seo_fix_applied", { section: section.id, where, check: String(body.check ?? "") });
+  await logEvent(piece, userId, "seo_fix_applied", { section: section.id, where, check: (body.check ?? "") });
   return { content };
 }
 
@@ -2065,7 +2066,7 @@ const imagePromptsSchema = obj({
   })),
 });
 
-async function prepareImagePrompts(userId: string, body: Record<string, unknown>): Promise<Prepared> {
+async function prepareImagePrompts(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   if (piece.stage === "done") throw new UserError("This piece is signed off. Revise it to change image prompts.");
   const { data: secs } = await admin.from("piece_sections").select("content").eq("piece_id", piece.id).order("position");
@@ -2130,7 +2131,7 @@ async function prepareImagePrompts(userId: string, body: Record<string, unknown>
   );
 }
 
-export const WRITING_TASKS: Record<string, (userId: string, body: Record<string, unknown>) => Promise<Prepared>> = {
+export const WRITING_TASKS: Record<string, (userId: string, body: AiBody) => Promise<Prepared>> = {
   analysis: prepareAnalysis,
   analysis_fix: prepareAnalysisFix,
   analysis_verify: prepareAnalysisVerify,
