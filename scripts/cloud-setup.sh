@@ -17,14 +17,14 @@ if [ -z "$REF" ]; then
   echo "Find the ref in your project's dashboard URL: supabase.com/dashboard/project/<project-ref>"
   exit 1
 fi
-SB="npx -y supabase@2"
+SB="npx -y supabase@2.122.1"
 
 echo "1/5 Checking you're signed in to Supabase (the first run downloads the Supabase CLI; this can take a minute)…"
 if ! $SB projects list >/dev/null 2>&1; then
   echo
   echo "    You're not signed in yet. When asked, press Enter to open the browser and sign in."
   echo "    No browser? Stop with Ctrl+C, create a token at https://supabase.com/dashboard/account/tokens,"
-  echo "    run: npx -y supabase@2 login --token <your-token>   then run this script again."
+  echo "    run: npx -y supabase@2.122.1 login --token <your-token>   then run this script again."
   echo
   $SB login
 fi

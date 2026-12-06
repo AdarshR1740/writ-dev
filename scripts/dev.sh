@@ -24,17 +24,17 @@ if [ -z "$secret" ]; then
 fi
 
 echo "Starting local Supabase (the first run downloads images and takes a few minutes)…"
-npx -y supabase@2 start -x studio,imgproxy,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+npx -y supabase@2.122.1 start -x studio,imgproxy,logflare,vector,supavisor,realtime,storage-api,postgres-meta
 # An existing local database keeps its data; apply any migrations added since it was created.
-npx -y supabase@2 migration up --local
+npx -y supabase@2.122.1 migration up --local
 
 # Point the web app at the local project, in local mode's own settings file (git-ignored).
-eval "$(npx -y supabase@2 status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+eval "$(npx -y supabase@2.122.1 status -o env | grep -E '^(API_URL|ANON_KEY)=')"
 printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\n' "$API_URL" "$ANON_KEY" > web/.env.localdb.local
 
 [ -d web/node_modules ] || (cd web && npm install)
 
-npx -y supabase@2 functions serve --env-file supabase/functions/.env &
+npx -y supabase@2.122.1 functions serve --env-file supabase/functions/.env &
 FUNCTIONS=$!
 trap 'kill $FUNCTIONS 2>/dev/null' EXIT
 
