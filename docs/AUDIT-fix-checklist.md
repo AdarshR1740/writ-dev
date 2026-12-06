@@ -35,15 +35,18 @@ Rules for the fix pass:
 
 ## Phase 1. Safety net: CI, lint, scans (branch `chore/ci`)
 
-- [ ] 1.1 Add `.github/workflows/ci.yml`: web typecheck, web tests, web build, mcp-server tests, with a job timeout [C1, C7, T9].
-- [ ] 1.2 Add `deno check` for the edge functions to CI [C6].
-- [ ] 1.3 Add oxlint config and an `npm run lint` script in `web/` and `mcp-server/`; add lint to CI [C2].
-- [ ] 1.4 Fix what oxlint finds. Decide the two `react-hooks/exhaustive-deps` comments: make the rule real or remove the comments [C3].
-- [ ] 1.5 Add `npm audit` to CI [C4].
-- [ ] 1.6 Add `.github/dependabot.yml` for `web`, `mcp-server`, and GitHub Actions [C4, maintenance rule].
+- [x] 1.1 Add `.github/workflows/ci.yml`: web typecheck, web tests, web build, mcp-server tests, with a job timeout [C1, C7, T9].
+- [x] 1.2 Add `deno check` for the edge functions to CI [C6].
+  - Written, not run here: Deno is not installed locally. CI runs it first time.
+- [x] 1.3 Add oxlint config and an `npm run lint` script in `web/` and `mcp-server/`; add lint to CI [C2].
+- [x] 1.4 Fix what oxlint finds. Decide the two `react-hooks/exhaustive-deps` comments: make the rule real or remove the comments [C3].
+  - Done: lint is clean with default rules. The two disable comments are removed. `react/exhaustive-deps` is NOT enforced: turning it on gives about 15 findings in 6 files. Fix them in a later phase (each is a possible behaviour change).
+- [x] 1.5 Add `npm audit` to CI [C4].
+- [x] 1.6 Add `.github/dependabot.yml` for `web`, `mcp-server`, and GitHub Actions [C4, maintenance rule].
 - [ ] 1.7 Turn on GitHub secret scanning. Needs you [C4].
-- [ ] 1.8 🔒 Run `npm audit fix` in `mcp-server` for the critical `cross-spawn` advisory; rerun the tests [X6].
+- [x] 1.8 🔒 Run `npm audit fix` in `mcp-server` for the critical `cross-spawn` advisory; rerun the tests [X6].
 - [ ] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
+- [ ] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
 - [ ] 1.10 Verify: push the branch, open a pull request, see CI go green.
 
 ## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
