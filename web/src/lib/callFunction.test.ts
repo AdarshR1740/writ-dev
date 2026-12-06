@@ -67,6 +67,7 @@ describe("warnings from a step that worked", () => {
     await callFunction("ai", { task: "outline_suggest", piece_id: "p1" });
     const [prompts, history] = seen[0];
     expect(typeof prompts.retry).toBe("function");
+    expect((prompts as { step?: string }).step).toBe("outline suggest");
     expect(history.retry).toBeUndefined();
     invoke.mockResolvedValueOnce({ data: { text: "second" }, error: null } as never);
     expect(await prompts.retry!()).toEqual({ text: "second" });

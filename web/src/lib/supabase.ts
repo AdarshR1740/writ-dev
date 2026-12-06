@@ -63,8 +63,9 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
     throw new Error(message);
   }
   // The prompts warning gets a way to run this same step again (see WarningNotice); the others are for information only.
+  const step = String(body.task ?? body.action ?? name).replace(/_/g, " ");
   const warnings = serverWarnings(data).map((w): ServerWarning =>
-    w.code === PROMPTS_WARNING ? { ...w, retry: () => callFunction(name, body) } : w);
+    w.code === PROMPTS_WARNING ? { ...w, step, retry: () => callFunction(name, body) } : w);
   if (warnings.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(WARNINGS_EVENT, { detail: warnings }));
   return data as T;
 }
@@ -78,6 +79,8 @@ export const WARNINGS_EVENT = "writ:warnings";
 export type ServerWarning = {
   code: string;
   message: string;
+  /** Which step it came from (for example "outline suggest"), so two steps with the same fault stay apart. Set with `retry`. */
+  step?: string;
   /** Runs the step that produced this warning again, with the same input. Only some warnings have it. */
   retry?: () => Promise<unknown>;
 };
