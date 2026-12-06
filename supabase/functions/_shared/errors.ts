@@ -16,7 +16,8 @@ export type ErrorCode =
   | "model_failed"
   | "upstream_failed"
   | "server_error"
-  | "edit_locked";
+  | "edit_locked"
+  | "unknown_task";
 
 /** The code to use when the thrower did not name one: it follows from the HTTP status. */
 export function codeForStatus(status: number): ErrorCode {
