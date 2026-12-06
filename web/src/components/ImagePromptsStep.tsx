@@ -48,7 +48,7 @@ export function ImagePromptsStep({
     if (!showCosts || locked) return;
     void callFunction<Estimate>("ai", { task: "image_prompts", piece_id: piece.id, format, mode: "estimate" })
       .then((est) => { if (active) setEstimate(est); })
-      .catch(() => {});
+      .catch(() => {}); // the cost estimate is only a hint: without it the step still works, and the real run reports its own errors
     return () => { active = false; };
   }, [piece.id, format, showCosts, locked]);
 

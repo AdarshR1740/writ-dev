@@ -11,6 +11,24 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
   return <p className="muted" aria-live="polite">{label}</p>;
 }
 
+/** The end of a paged list (see usePaged): a "Load more" button, or a note when the list is cut off at its limit. */
+export function LoadMore({ paged, count, what }: {
+  paged: { hasMore: boolean; busy: boolean; capped: boolean; loadMore: () => Promise<unknown> };
+  /** How many rows are on screen now. */
+  count: number;
+  /** What the rows are, in the plural ("pieces"). */
+  what: string;
+}) {
+  if (paged.capped) return <p className="small muted">Showing the newest {count.toLocaleString()} {what}. Older ones are not listed.</p>;
+  if (!paged.hasMore) return null;
+  return (
+    <div className="row" style={{ alignItems: "center", justifyContent: "center", gap: 12, padding: "12px 0" }}>
+      <button type="button" className="btn" disabled={paged.busy} aria-busy={paged.busy} onClick={() => void paged.loadMore()}>{paged.busy ? "Loading…" : "Load more"}</button>
+      <span className="small muted">Showing the newest {count} {what}.</span>
+    </div>
+  );
+}
+
 export function CopyButton({ text, label = "Copy", disabled = false, title }: { text: string; label?: string; disabled?: boolean; title?: string }) {
   const [done, setDone] = useState(false);
   return (

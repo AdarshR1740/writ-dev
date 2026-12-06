@@ -228,7 +228,8 @@ Deno.serve(handle((req) => callLockScope(async () => {
   // Records that AI-suggested revisions were accepted in a section. No model call, no cost.
   if (body.task === "section_revise_log") return json(await logRevision(user.id, body));
   const prepare = Object.hasOwn(TASKS, body.task) ? TASKS[body.task] : undefined;
-  if (!prepare) throw new UserError("Unknown task.");
+  // A page left open since before a step was renamed or removed lands here (see docs/reference/edge-functions.md, "Changing a task").
+  if (!prepare) throw new UserError("This version of Writ doesn't know that step. Reload the page to get the latest version, then try again.", 400, { code: "unknown_task" });
   const prepared = await prepare(user.id, body);
 
   if (body.mode === "estimate") {

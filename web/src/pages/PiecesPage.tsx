@@ -10,7 +10,8 @@ import { STAGES, type Format, type Piece } from "../lib/types";
 import { LONG_FORM, normalise, presetFor } from "../lib/recipes";
 import { FORMAT_TEMPLATES } from "../lib/sections";
 import { useSetupStatus } from "../components/Layout";
-import { ErrorText, Loading, Modal, CleanTextarea } from "../components/ui";
+import { ErrorText, LoadMore, Loading, Modal, CleanTextarea } from "../components/ui";
+import { useLoadAllWhile, usePaged } from "../lib/usePaged";
 import { FormatPicker } from "../components/FormatPicker";
 import { GettingStarted } from "../components/GettingStarted";
 import { escapeLike } from "../lib/like";
@@ -22,14 +23,16 @@ export function PiecesPage() {
   const company = useCompany();
   const { status } = useSetupStatus();
   const [creating, setCreating] = useState(false);
-  const { data, error } = useLoad(async () => {
-    const [pieces, formats] = await Promise.all([
-      supabase.from("pieces").select("id, code, version, title, topic, primary_keyword, stage, format_id, revised_by, review_due_at, updated_at")
-        .eq("company_id", company.id).order("updated_at", { ascending: false }).then(must<Row[]>),
-      supabase.from("formats").select("id, name").eq("company_id", company.id).order("name").then(must<{ id: string; name: string }[]>),
-    ]);
-    return { pieces, formats };
-  }, [company.id]);
+  // The newest 50 pieces, then "Load more"; a search or filter loads the rest first (see PieceList).
+  const paged = usePaged<Row>(async (from, to) => must<Row[]>(await supabase.from("pieces")
+    .select("id, code, version, title, topic, primary_keyword, stage, format_id, revised_by, review_due_at, updated_at")
+    .eq("company_id", company.id).order("updated_at", { ascending: false }).order("id").range(from, to)), [company.id]);
+  const { data: formats, error: formatsError } = useLoad(
+    async () => must<{ id: string; name: string }[]>(await supabase.from("formats").select("id, name").eq("company_id", company.id).order("name")),
+    [company.id],
+  );
+  const error = paged.error ?? formatsError;
+  const data = paged.data && formats ? { pieces: paged.data, formats } : null;
 
 
   return (
@@ -52,7 +55,7 @@ export function PiecesPage() {
         </EmptyState>
       ) : (
         <>
-          <PieceList pieces={data.pieces} formats={data.formats} />
+          <PieceList pieces={data.pieces} formats={data.formats} paged={paged} />
         </>
       )}
       {creating && <NewPiece onClose={() => setCreating(false)} />}
@@ -69,12 +72,14 @@ const NEXT_STEP: Record<Piece["stage"], string> = {
 };
 
 /** Pieces in progress, or finished. One search box; format and older versions sit behind "Filters". */
-function PieceList({ pieces, formats }: { pieces: Row[]; formats: { id: string; name: string }[] }) {
+function PieceList({ pieces, formats, paged }: { pieces: Row[]; formats: { id: string; name: string }[]; paged: ReturnType<typeof usePaged<Row>> }) {
   const company = useCompany();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"active" | "done" | null>(null);
   const [format, setFormat] = useState("");
   const [older, setOlder] = useState(false);
+  // A "+" after a count means more pieces are still to load, so the count is a floor.
+  const plus = paged.hasMore ? "+" : "";
   // Pieces whose written text matches the search (checked on the server).
   const [textHits, setTextHits] = useState<Set<string>>(new Set());
   const q = query.trim().toLowerCase();
@@ -96,6 +101,9 @@ function PieceList({ pieces, formats }: { pieces: Row[]; formats: { id: string; 
   const doneCount = base.length - activeCount;
   // Open on "In progress", or on "Done" when nothing is in progress.
   const view = tab ?? (activeCount > 0 ? "active" : "done");
+  // Tabs, counts, search and filters work over the pieces on screen, so while one is on, the rest are loaded first. So is the
+  // opening tab when the newest 50 are all done: older pieces may still be in progress.
+  useLoadAllWhile(paged, q.length > 0 || format !== "" || older || (tab === null && activeCount === 0));
   const shown = q
     ? base.filter((p) => `${p.code} ${p.title} ${p.primary_keyword} ${p.topic}`.toLowerCase().includes(q) || textHits.has(p.id))
     : base.filter((p) => (view === "active") === (p.stage !== "done"));
@@ -111,8 +119,8 @@ function PieceList({ pieces, formats }: { pieces: Row[]; formats: { id: string; 
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your pieces" aria-label="Search pieces" />
         {!q && (
           <div className="seg" role="tablist" aria-label="Show">
-            <button type="button" role="tab" aria-selected={view === "active"} className={view === "active" ? "on" : ""} onClick={() => setTab("active")}>In progress <span className="faint">{activeCount}</span></button>
-            <button type="button" role="tab" aria-selected={view === "done"} className={view === "done" ? "on" : ""} onClick={() => setTab("done")}>Done <span className="faint">{doneCount}</span></button>
+            <button type="button" role="tab" aria-selected={view === "active"} className={view === "active" ? "on" : ""} onClick={() => setTab("active")}>In progress <span className="faint">{activeCount}{plus}</span></button>
+            <button type="button" role="tab" aria-selected={view === "done"} className={view === "done" ? "on" : ""} onClick={() => setTab("done")}>Done <span className="faint">{doneCount}{plus}</span></button>
           </div>
         )}
       </div>
@@ -168,6 +176,7 @@ function PieceList({ pieces, formats }: { pieces: Row[]; formats: { id: string; 
           ))}
         </div>
       )}
+      <LoadMore paged={paged} count={pieces.length} what="pieces" />
     </div>
   );
 }

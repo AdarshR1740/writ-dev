@@ -26,12 +26,22 @@ export const supabase = createClient(url ?? "http://localhost", anonKey ?? "miss
 });
 
 /**
+ * A server function failed. `message` is the text for the writer. `code` is the server's short error word (see
+ * docs/reference/), or "unreachable" when no answer came back at all. `field` names the request field that was wrong, if any.
+ */
+export class CallError extends Error {
+  constructor(message: string, public code?: string, public field?: string) {
+    super(message);
+  }
+}
+
+/**
  * A server function refused because someone else holds the edit lock (they took it over while the AI was running), and sent back
  * what the AI had produced so the writer does not lose it.
  */
-export class UnsavedResultError extends Error {
+export class UnsavedResultError extends CallError {
   constructor(message: string, public unsaved: unknown, public task: string) {
-    super(message);
+    super(message, "edit_locked");
   }
 }
 
@@ -46,21 +56,26 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
   const { data, error } = await supabase.functions.invoke(name, { body: { ...body, client: CLIENT_ID } });
   if (error) {
     let message = error.message;
+    let code: string | undefined;
+    let field: string | undefined;
     // The browser got no response at all: offline, the function was being redeployed, or the run took too long.
     if (/failed to send a request|failed to fetch/i.test(message)) {
       message = "Couldn't reach the server, so nothing was saved by this step. This usually passes: wait a few seconds and try again. If it keeps happening on the same piece, the run may be taking too long.";
+      code = "unreachable";
     }
     const ctx = (error as { context?: Response }).context;
     if (ctx && typeof ctx.json === "function") {
       const payload = await ctx.json().catch(() => null);
       if (payload?.error) message = payload.error;
+      if (typeof payload?.code === "string") code = payload.code;
+      if (typeof payload?.field === "string") field = payload.field;
       if (payload && payload.code === "edit_locked" && payload.unsaved != null) {
         const task = String(body.task ?? body.action ?? name);
         if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(UNSAVED_EVENT, { detail: { message, unsaved: payload.unsaved, task } }));
         throw new UnsavedResultError(message, payload.unsaved, task);
       }
     }
-    throw new Error(message);
+    throw new CallError(message, code, field);
   }
   // The prompts warning gets a way to run this same step again (see WarningNotice); the others are for information only.
   const step = String(body.task ?? body.action ?? name).replace(/_/g, " ");
@@ -98,7 +113,12 @@ export function serverWarnings(data: unknown): ServerWarning[] {
 export function errorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message
     : err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message)
-    : "Something went wrong.";
+    : "The step stopped for a reason Writ could not read. Reload the page and try again.";
   // A change refused because someone else holds the edit lock: say it plainly.
-  return raw.startsWith("edit_locked:") ? `${raw.replace(/^edit_locked:\s*/, "")}. Use "Take over" in the banner to continue, or wait until they finish.` : raw;
+  if (raw.startsWith("edit_locked:")) return `${raw.replace(/^edit_locked:\s*/, "")}. Use "Take over" in the banner to continue, or wait until they finish.`;
+  // Raw database errors that a writer can act on: say what it means and what to do.
+  if (/jwt expired|invalid jwt/i.test(raw)) return "Your sign-in has expired. Reload the page and sign in again.";
+  if (/row-level security|permission denied/i.test(raw)) return "You don't have permission to do that. Ask an editor or admin of your company.";
+  if (/duplicate key|unique constraint/i.test(raw)) return "That already exists. Open the existing one, or use a different name.";
+  return raw;
 }

@@ -6,6 +6,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { admin } from "./supabase.ts";
 import { decrypt } from "./crypto.ts";
 import { UserError } from "./cors.ts";
+import { logError } from "./log.ts";
 import { costUsd, DEFAULT_MODELS, type Provider, type TaskType } from "./models.ts";
 import { assertPublicHost } from "./web.ts";
 import { safeFetch } from "./pinned-fetch.ts";
@@ -385,7 +386,7 @@ export async function verifyKey(provider: Provider, apiKey: string, baseUrl?: st
     const res = await safeFetch(localEndpoint(baseUrl, "/models"), {
       signal: AbortSignal.timeout(15_000),
       headers: apiKey && apiKey !== "none" ? { Authorization: `Bearer ${apiKey}` } : {},
-    }).catch(() => null);
+    }).catch(() => null); // not ignored: no answer is reported just below
     if (!res) throw new UserError("Couldn't reach your local model at that address. Our server needs to reach it over the internet.");
     rejectRedirect(res);
     if (res.status === 401 || res.status === 403) throw new UserError("Your local model rejected the key.");
@@ -401,6 +402,8 @@ export async function verifyKey(provider: Provider, apiKey: string, baseUrl?: st
       if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
         throw new UserError("Anthropic rejected this key.");
       }
+      // Any other fault (a rate limit, an outage) gets one message for the writer; the real cause goes to the log.
+      logError("verify_key_failed", err, { provider });
       throw new UserError("Couldn't reach Anthropic to check the key. Try again.", 502);
     }
   }
@@ -409,7 +412,7 @@ export async function verifyKey(provider: Provider, apiKey: string, baseUrl?: st
     : fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
       headers: { "x-goog-api-key": apiKey },
       signal: AbortSignal.timeout(15_000),
-    })).catch(() => null);
+    })).catch(() => null); // not ignored: no answer is reported just below
   if (!res) throw new UserError(`Couldn't reach ${provider === "openai" ? "OpenAI" : "Google"} to check the key. Check your connection and try again.`, 502);
   if (res.status === 400 || res.status === 401 || res.status === 403) {
     throw new UserError(`${provider === "openai" ? "OpenAI" : "Google"} rejected this key.`);

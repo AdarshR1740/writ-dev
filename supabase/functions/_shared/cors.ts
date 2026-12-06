@@ -1,3 +1,4 @@
+import { errorBody, unexpectedFaultMessage, UserError } from "./errors.ts";
 import { logError } from "./log.ts";
 import { allowedOrigin, parseAllowedOrigins } from "./origin.ts";
 import { attachWarnings, collectWarnings } from "./warnings.ts";
@@ -23,13 +24,8 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
-/** An error whose message is safe to show the user. */
-export class UserError extends Error {
-  /** `extra` is sent back beside the message (for example an edit-lock refusal carries the AI's unsaved result). */
-  constructor(message: string, public status = 400, public extra?: Record<string, unknown>) {
-    super(message);
-  }
-}
+// Kept here so the functions keep importing it from one place; the definition and the error format are in errors.ts.
+export { UserError };
 
 function withCors(res: Response, req: Request): Response {
   for (const [k, v] of Object.entries(corsFor(req))) res.headers.set(k, v);
@@ -39,7 +35,7 @@ function withCors(res: Response, req: Request): Response {
 export function handle(fn: (req: Request) => Promise<Response>) {
   return async (req: Request): Promise<Response> => {
     if (req.method === "OPTIONS") return withCors(new Response("ok"), req);
-    if (req.method !== "POST") return withCors(json({ error: "Use POST." }, 405), req);
+    if (req.method !== "POST") return withCors(json({ error: "Use POST.", code: "method_not_allowed" }, 405), req);
     try {
       // Warnings (see warnings.ts) are collected during the request and added to a successful JSON answer. If the step then
       // fails, the error answer is sent as it is: the writer is already told the step failed, and the log keeps the details.
@@ -47,10 +43,12 @@ export function handle(fn: (req: Request) => Promise<Response>) {
       return withCors(await attachWarnings(result, warnings), req);
     } catch (err) {
       if (err instanceof UserError) {
-        return withCors(json({ error: err.message, ...(err.extra ?? {}) }, err.status), req);
+        return withCors(json(errorBody(err), err.status), req);
       }
-      logError("unhandled_error", err);
-      return withCors(json({ error: "Something went wrong on the server. Try again." }, 500), req);
+      // The reference ties what the writer sees to this log line, so a report can be traced without logging any user text.
+      const ref = crypto.randomUUID().slice(0, 8);
+      logError("unhandled_error", err, { ref });
+      return withCors(json({ error: unexpectedFaultMessage(ref), code: "server_error", ref }, 500), req);
     }
   };
 }

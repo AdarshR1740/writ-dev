@@ -61,6 +61,8 @@ export function RevisePanel({ sectionId, text, editor, onApply, onClose }: {
     }
   }
 
+  // Only a history note about how many edits were applied: the revision itself is already saved, so a failed note is not worth
+  // interrupting the writer. (When the server cannot save the note it warns, see warnings.ts; this catch covers a lost call.)
   const log = (n: number) => { void callFunction("ai", { task: "section_revise_log", section_id: sectionId, edits: n }).catch(() => {}); };
   // An edit can be applied only while its passage is in the text exactly once: if the text has changed since, so that the
   // passage is gone or appears elsewhere too, it is left out rather than applied in the wrong place.

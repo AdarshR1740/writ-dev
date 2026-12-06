@@ -33,7 +33,7 @@ function publisherOf(item: ResearchItem): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {
-    return url;
+    return url; // not a web address: show the source as it was written
   }
 }
 

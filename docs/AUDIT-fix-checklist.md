@@ -91,20 +91,20 @@ Rules for the fix pass:
 
 ## Phase 4. Error handling and API shape (branch `fix/errors-api`)
 
-- [ ] 4.1 Define one error format `{ code, message, field? }` and use it in all edge functions, the MCP HTTP layer and `callFunction` [P1, S-5].
-- [ ] 4.2 Replace the generic "Something went wrong" messages with specific text plus a next step [P2, U11].
-- [ ] 4.3 Review each swallowed error. Handle it, or add a one-line comment saying why ignoring is safe [S-2, S-3]:
-  - [ ] `ChatPanel.tsx:81`
-  - [ ] `ImagePromptsStep.tsx:51`
-  - [ ] `Revise.tsx:64`
-  - [ ] `_shared/call-locks.ts:52`
-  - [ ] `publish/index.ts:38`
-  - [ ] `_shared/llm.ts:379` and `:402`
-  - [ ] `Links.tsx:30`, `ResearchStep.tsx:36`, `OutlineStep.tsx:1118` and `:1126`
+- [x] 4.1 Define one error format `{ code, message, field? }` and use it in all edge functions, the MCP HTTP layer and `callFunction` [P1, S-5]. (Done 6 Dec 2026 on `fix/errors-api`: edge functions answer `{ error, code, field? }`; the text stays under `error` so older readers keep working, as agreed. `callFunction` throws a `CallError` with `code` and `field`. The MCP HTTP layer keeps JSON-RPC's own error shape for protocol faults and adds `code` to its plain 404; MCP tool errors stay text. Deno tests not run locally.)
+- [x] 4.2 Replace the generic "Something went wrong" messages with specific text plus a next step [P2, U11]. (Done 6 Dec 2026: an unexpected server fault now says what to do and quotes a reference that is also in the log line; raw database errors for expired sign-in, permission and duplicates are turned into plain text; the MCP fallbacks say what to try.)
+- [x] 4.3 Review each swallowed error. Handle it, or add a one-line comment saying why ignoring is safe [S-2, S-3]. (Done 6 Dec 2026. Handled: the lock release in `call-locks.ts` now logs its failure, because `rpc` returns its error instead of throwing, so the old catch never saw it; `verifyKey` logs the real cause behind its one message. The rest were safe and now carry a one-line comment saying why: `publish` and the other `llm.ts` catch are not ignored, since a missing answer is reported just below.)
+  - [x] `ChatPanel.tsx:81`
+  - [x] `ImagePromptsStep.tsx:51`
+  - [x] `Revise.tsx:64`
+  - [x] `_shared/call-locks.ts:52`
+  - [x] `publish/index.ts:38`
+  - [x] `_shared/llm.ts:379` and `:402`
+  - [x] `Links.tsx:30`, `ResearchStep.tsx:36`, `OutlineStep.tsx:1118` and `:1126`
 - [x] 4.4 Make "usage insert failed", "event insert failed" and "prompt overrides lookup failed" visible: return a warning or record the failure [S-4]. (Done 6 Dec 2026 on `fix/warn-on-lost-records`, ahead of the rest of Phase 4: each is retried once, then logged and sent back as `warnings` that the web app shows. The WordPress export event now checks its error too. The prompts warning has a "Run again" button: it repeats the step with the same input, then reloads the page (a notice cannot hand the new result back to the screen that made the call, so anything on screen that was not saved is lost). Deno checks and tests not run locally.)
-- [ ] 4.5 Write the edge function contract (tasks, actions, inputs, outputs, error codes) in `docs/reference/` [P3].
-- [ ] 4.6 Decide a version and notice rule for the `ai` task dispatcher; write it next to the contract [P4].
-- [ ] 4.7 Add limits or paging to list queries (History, Library, Cards, pieces); only 2 `.limit`/`.range` calls exist today [P5].
+- [x] 4.5 Write the edge function contract (tasks, actions, inputs, outputs, error codes) in `docs/reference/` [P3]. (Done 6 Dec 2026: `docs/reference/edge-functions.md`. It lists the functions, actions, shared request fields, locks, answers, warnings and error codes, and a table for every `ai` task and every `research`, `publish`, `provider-keys` and `fetch-url` action with what it needs, answers and writes. The tables were read from the code by two read-only agents and spot-checked; the task's own `prepare…` function wins in a doubt.)
+- [x] 4.6 Decide a version and notice rule for the `ai` task dispatcher; write it next to the contract [P4]. (Done 6 Dec 2026: the rule is in the contract, "Changing a task": add freely; never rename or remove in one step; keep both forms for at least 7 days. A task the dispatcher does not know now answers `unknown_task` with a reload message for a stale tab.)
+- [x] 4.7 Add limits or paging to list queries (History, Library, Cards, pieces); only 2 `.limit`/`.range` calls exist today [P5]. (Done 6 Dec 2026: Pieces, History, Cards and the source Library open with the newest 50 and a "Load more" button. A search or filter loads the rest first, so results cover every row; counts show a "+" while more is unloaded; the cards CSV export loads everything. History loads, for the pieces on screen, every other version of each ID, the links that touch them and the pieces at the far end of those links, 100 ids at a time; only the company's own short `formats` list loads whole. A list is cut off at 5,000 rows with a note. Not seen in a browser: it needs a signed-in session.)
 
 ## Phase 5. Tests (branch `test/coverage`)
 

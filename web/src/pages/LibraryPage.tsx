@@ -2,18 +2,19 @@ import { useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { supabase, errorMessage } from "../lib/supabase";
 import { useCompany } from "../lib/session";
-import { must, useLoad } from "../lib/useLoad";
+import { must } from "../lib/useLoad";
+import { usePaged } from "../lib/usePaged";
 import { formatDate } from "../lib/format";
 import type { Source } from "../lib/types";
-import { ErrorText, Loading, Lede } from "../components/ui";
+import { ErrorText, LoadMore, Loading, Lede } from "../components/ui";
 
 export function LibraryPage() {
   const company = useCompany();
-  const { data, error, reload } = useLoad(
-    async () => must<Source[]>(await supabase.from("sources").select("id, url, title, published, origin, in_library, tags, last_checked, snapshot")
-      .eq("company_id", company.id).eq("in_library", true).order("created_at", { ascending: false })),
-    [company.id],
-  );
+  // The newest 50 sources, then "Load more". There is no search or filter here, so nothing needs the whole list.
+  const paged = usePaged<Source>(async (from, to) => must<Source[]>(await supabase.from("sources")
+    .select("id, url, title, published, origin, in_library, tags, last_checked, snapshot")
+    .eq("company_id", company.id).eq("in_library", true).order("created_at", { ascending: false }).order("id").range(from, to)), [company.id]);
+  const { data, error, reload } = paged;
   const [tagDraft, setTagDraft] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -67,6 +68,7 @@ export function LibraryPage() {
           ))}
         </div>
       )}
+      <LoadMore paged={paged} count={data?.length ?? 0} what="sources" />
     </div>
   );
 }
