@@ -80,6 +80,11 @@ const EFFECT_TEXT: Record<Effect, string> = {
   "moves the piece on": "Ends a step and moves the piece on.",
 };
 
+/** Make text safe inside one cell of a Markdown table: escape the backslash first, then the pipe, and join lines. */
+export function escapeCell(text: string): string {
+  return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n\u2028\u2029]+/g, " ");
+}
+
 export function toMarkdown(ref: Reference): string {
   const out: string[] = [
     "# Writ in Claude: what each tool does",
@@ -95,7 +100,7 @@ export function toMarkdown(ref: Reference): string {
       out.push(`### \`${t.name}\``, "", t.summary, "", `- **Used:** ${t.when}`, `- **Effect:** ${EFFECT_TEXT[t.effect]}${t.needsApproval ? " Needs your go-ahead first." : ""}`);
       if (t.params.length) {
         out.push("", "| Parameter | Type | Required | What it is |", "|---|---|---|---|");
-        for (const p of t.params) out.push(`| \`${p.name}\` | ${p.type.replace(/\|/g, "\\|")} | ${p.required ? "yes" : "no"} | ${p.description.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ")} |`);
+        for (const p of t.params) out.push(`| \`${p.name}\` | ${escapeCell(p.type)} | ${p.required ? "yes" : "no"} | ${escapeCell(p.description)} |`);
       }
       out.push("");
     }
