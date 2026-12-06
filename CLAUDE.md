@@ -11,10 +11,13 @@
 ## Git and pull requests
 - Never commit to `main`. Work on a branch named `type/short-name` (for example `chore/ci`, `fix/search-escape`).
 - Commit message format: `type: short description`. Types: `feat`, `fix`, `docs`, `chore`, `ci`, `build`, `test`, `refactor`.
-- One commit per thing. Merge only through a pull request with CI green (`web`, `mcp-server`, `edge-functions`).
+- One branch and one pull request for related work done together (several features, fixes or docs in one session or for one goal). Do not make a branch per feature. Name the branch after the main goal.
+- One commit per thing inside that branch. Merge only through a pull request with CI green (`web`, `mcp-server`, `edge-functions`).
+- Use a separate branch only for unrelated work, or for a part that must ship or roll back alone (for example a database migration).
+- Do not push a minor change (a rule tweak, a small docs fix) as its own branch or pull request. Keep it uncommitted and commit it with the next real branch.
 
 ## Work delegated to agy
-- Give each agy task its own branch named `type/short-name` (for example `feat/delete-piece`), never `agy/...`.
+- Give each agy task a branch named `type/short-name` (for example `feat/delete-piece`), never `agy/...`. If the task belongs with related work already on a branch, use that branch.
 - Agy must commit its work on that branch before the task ends. Uncommitted edits in a worktree can be lost.
 - Run `test-runner` and `diff-reviewer` on the branch, then merge only through a pull request with CI green.
 - Remove the worktree (`git worktree prune`) and the branch only after the pull request is merged.

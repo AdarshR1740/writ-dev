@@ -3,10 +3,10 @@
 
 import { admin } from "./supabase.ts";
 import { UserError } from "./cors.ts";
+import { insertEvent } from "./records.ts";
 import { OUTLINE_LEGEND, outlinePrefix } from "./assemble.ts";
 import { familyNote, sectionFamily, type FamilyRow } from "./outline.ts";
 
-import { logError } from "./log.ts";
 export type Block =
   | "brief"
   | "contract"
@@ -248,6 +248,5 @@ ${owed.map((e) => `- ${e.text}`).join("\n") || "(none assigned)"}${
 }
 
 export async function logEvent(piece: Piece, actor: string, action: string, detail: Record<string, unknown> = {}) {
-  const { error } = await admin.from("piece_events").insert({ company_id: piece.company_id, piece_id: piece.id, actor, action, detail });
-  if (error) logError("event_insert_failed", error);
+  await insertEvent({ company_id: piece.company_id, piece_id: piece.id, actor, action, detail });
 }

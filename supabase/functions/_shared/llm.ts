@@ -9,8 +9,8 @@ import { UserError } from "./cors.ts";
 import { costUsd, DEFAULT_MODELS, type Provider, type TaskType } from "./models.ts";
 import { assertPublicHost } from "./web.ts";
 import { safeFetch } from "./pinned-fetch.ts";
+import { insertUsage } from "./records.ts";
 
-import { logError } from "./log.ts";
 export type JsonSchema = Record<string, unknown>;
 
 export interface ModelCall {
@@ -107,7 +107,7 @@ export async function recordUsage(
   r: ModelResult<unknown>,
   pieceId: string | null = null,
 ): Promise<void> {
-  const { error } = await admin.from("usage_events").insert({
+  await insertUsage({
     company_id: companyId,
     piece_id: pieceId,
     user_id: userId,
@@ -119,7 +119,6 @@ export async function recordUsage(
     output_tokens: r.outputTokens,
     cost_usd: r.costUsd,
   });
-  if (error) logError("usage_insert_failed", error);
 }
 
 interface RawOut {

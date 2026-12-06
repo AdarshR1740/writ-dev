@@ -62,7 +62,37 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
     }
     throw new Error(message);
   }
+  // The prompts warning gets a way to run this same step again (see WarningNotice); the others are for information only.
+  const step = String(body.task ?? body.action ?? name).replace(/_/g, " ");
+  const warnings = serverWarnings(data).map((w): ServerWarning =>
+    w.code === PROMPTS_WARNING ? { ...w, step, retry: () => callFunction(name, body) } : w);
+  if (warnings.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(WARNINGS_EVENT, { detail: warnings }));
   return data as T;
+}
+
+/** The code the server uses when the company's own prompts could not be loaded and the built-in ones were used. */
+export const PROMPTS_WARNING = "prompts_default_used";
+
+/** Tells the page to show what went wrong in a step that still worked (see WarningNotice). */
+export const WARNINGS_EVENT = "writ:warnings";
+
+export type ServerWarning = {
+  code: string;
+  message: string;
+  /** Which step it came from (for example "outline suggest"), so two steps with the same fault stay apart. Set with `retry`. */
+  step?: string;
+  /** Runs the step that produced this warning again, with the same input. Only some warnings have it. */
+  retry?: () => Promise<unknown>;
+};
+
+/** The `warnings` a function added to a successful answer: only entries with a text message, cut down to code and message. */
+export function serverWarnings(data: unknown): ServerWarning[] {
+  const list = data && typeof data === "object" ? (data as { warnings?: unknown }).warnings : null;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((w) => {
+    const { code, message } = (w ?? {}) as { code?: unknown; message?: unknown };
+    return typeof message === "string" && message ? [{ code: typeof code === "string" ? code : "warning", message }] : [];
+  });
 }
 
 export function errorMessage(err: unknown): string {
