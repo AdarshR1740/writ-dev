@@ -209,6 +209,13 @@ export function localEndpoint(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, "")}${path}`;
 }
 
+/** Local-model requests never follow redirects: a redirect could point the request (and the key) at a private address. */
+function rejectRedirect(res: Response): void {
+  if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+    throw new UserError("Your local model address redirects. Use the final address in AI settings.", 502);
+  }
+}
+
 async function callLocal(conn: Connection, call: ModelCall): Promise<RawOut> {
   if (!conn.baseUrl) throw new UserError("The local model has no address. Add it again in AI settings.");
   await assertPublicHost(new URL(conn.baseUrl).hostname);
@@ -216,6 +223,7 @@ async function callLocal(conn: Connection, call: ModelCall): Promise<RawOut> {
   try {
     res = await fetch(localEndpoint(conn.baseUrl, "/chat/completions"), {
       method: "POST",
+      redirect: "manual",
       signal: AbortSignal.timeout(140_000),
       headers: {
         "Content-Type": "application/json",
@@ -234,6 +242,7 @@ async function callLocal(conn: Connection, call: ModelCall): Promise<RawOut> {
   } catch {
     throw new UserError("Couldn't reach your local model. Check it's running and reachable at the address in AI settings.", 502);
   }
+  rejectRedirect(res);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new UserError(`Your local model returned an error (${res.status}): ${body?.error?.message ?? body?.error ?? ""}`, 502);
   const text = body.choices?.[0]?.message?.content ?? "";
@@ -375,10 +384,12 @@ export async function verifyKey(provider: Provider, apiKey: string, baseUrl?: st
     }
     await assertPublicHost(host);
     const res = await fetch(localEndpoint(baseUrl, "/models"), {
+      redirect: "manual",
       signal: AbortSignal.timeout(15_000),
       headers: apiKey && apiKey !== "none" ? { Authorization: `Bearer ${apiKey}` } : {},
     }).catch(() => null);
     if (!res) throw new UserError("Couldn't reach your local model at that address. Our server needs to reach it over the internet.");
+    rejectRedirect(res);
     if (res.status === 401 || res.status === 403) throw new UserError("Your local model rejected the key.");
     if (!res.ok) throw new UserError(`Your local model answered ${res.status} at /models. Check the address ends with /v1.`);
     return;
@@ -440,9 +451,11 @@ export async function listModels(provider: Provider, apiKey: string, baseUrl?: s
   if (!baseUrl) throw new UserError("The local model has no address. Add it again in AI settings.");
   await assertPublicHost(new URL(baseUrl).hostname);
   const res = await fetch(localEndpoint(baseUrl, "/models"), {
+    redirect: "manual",
     signal: timeout,
     headers: apiKey && apiKey !== "none" ? { Authorization: `Bearer ${apiKey}` } : {},
   });
+  rejectRedirect(res);
   if (!res.ok) throw new UserError(`Your local model answered ${res.status} when listing models.`, 502);
   const body = await res.json() as { data?: { id: string }[] };
   return (body.data ?? []).map((m) => m.id).sort();
