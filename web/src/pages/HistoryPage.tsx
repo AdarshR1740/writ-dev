@@ -10,6 +10,9 @@ import { STAGES, type Piece, type PieceLink, type Section } from "../lib/types";
 import { Redline } from "../components/Redline";
 import { ErrorText, LoadMore, Loading, Modal, Tabs, Lede } from "../components/ui";
 import { useLoadAllWhile, usePaged } from "../lib/usePaged";
+import { inChunks, mergeRows } from "../lib/paging";
+
+const PIECE_COLUMNS = "id, code, version, title, stage, revised_by, review_due_at, updated_at, format_id";
 
 type Row = Pick<Piece, "id" | "code" | "version" | "title" | "stage" | "revised_by" | "review_due_at" | "updated_at" | "format_id">;
 type Filter = "all" | "due" | "progress";
@@ -17,24 +20,41 @@ type Filter = "all" | "due" | "progress";
 /** All content by ID: versions, where it came from, what was made from it, and what's due for review. */
 export function HistoryPage() {
   const company = useCompany();
-  // The newest 50 pieces, then "Load more". A filter or search loads the rest first (below), and so does Compare, so a piece's
-  // versions are all there. The links and formats are small and load whole.
+  // The newest 50 pieces, then "Load more". A filter or search loads the rest first (below).
   const paged = usePaged<Row>(async (from, to) => must<Row[]>(await supabase.from("pieces")
-    .select("id, code, version, title, stage, revised_by, review_due_at, updated_at, format_id")
+    .select(PIECE_COLUMNS)
     .eq("company_id", company.id).order("updated_at", { ascending: false }).order("id").range(from, to)), [company.id]);
+  // For the pieces on screen it also loads: every other version of the same ID (so a version list is whole), the links that touch
+  // them, and the pieces at the other end of those links (so "came from / made into" is whole). Formats are the company's own
+  // short list and load whole.
+  const loaded = paged.data;
+  const loadedKey = loaded ? loaded.map((p) => p.id).join(",") : "";
   const { data: rest, error: restError } = useLoad(async () => {
-    const [links, formats] = await Promise.all([
-      supabase.from("piece_links").select("from_piece, to_piece, kind, created_at").eq("company_id", company.id).then(must<PieceLink[]>),
-      supabase.from("formats").select("id, name").eq("company_id", company.id).then(must<{ id: string; name: string }[]>),
-    ]);
-    return { links, formats };
-  }, [company.id]);
+    const formats = must<{ id: string; name: string }[]>(await supabase.from("formats").select("id, name").eq("company_id", company.id));
+    const shown = loaded ?? [];
+    if (!shown.length) return { pieces: shown, known: shown, links: [] as PieceLink[], formats };
+    const siblings = await inChunks([...new Set(shown.map((p) => p.code))], 100, async (codes) =>
+      must<Row[]>(await supabase.from("pieces").select(PIECE_COLUMNS).eq("company_id", company.id).in("code", codes)));
+    const pieces = mergeRows(shown, siblings);
+    const found = await inChunks(pieces.map((p) => p.id), 100, async (ids) => {
+      const list = ids.join(",");
+      return must<PieceLink[]>(await supabase.from("piece_links").select("from_piece, to_piece, kind, created_at")
+        .eq("company_id", company.id).or(`from_piece.in.(${list}),to_piece.in.(${list})`));
+    });
+    // A link between two pieces on screen comes back from both of their groups: keep it once.
+    const links = [...new Map(found.map((l) => [`${l.from_piece}|${l.to_piece}|${l.kind}`, l])).values()];
+    const have = new Set(pieces.map((p) => p.id));
+    const missing = [...new Set(links.flatMap((l) => [l.from_piece, l.to_piece]))].filter((id) => !have.has(id));
+    const others = await inChunks(missing, 100, async (ids) => must<Row[]>(await supabase.from("pieces").select(PIECE_COLUMNS).in("id", ids)));
+    return { pieces, known: mergeRows(pieces, others), links, formats };
+  }, [company.id, loadedKey]);
   const error = paged.error ?? restError;
-  const data = useMemo(() => (paged.data && rest ? { pieces: paged.data, ...rest } : null), [paged.data, rest]);
+  // `pieces` are the rows of the table; `known` also holds the pieces at the far end of a link, for the Related column only.
+  const data = useMemo(() => (paged.data && rest ? rest : null), [paged.data, rest]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [compare, setCompare] = useState<string | null>(null);
-  useLoadAllWhile(paged, filter !== "all" || query.trim().length > 0 || compare !== null);
+  useLoadAllWhile(paged, filter !== "all" || query.trim().length > 0);
 
   const groups = useMemo(() => {
     const byCode = new Map<string, Row[]>();
@@ -87,7 +107,7 @@ export function HistoryPage() {
               const from = data.links.filter((l) => ids.includes(l.to_piece) && l.kind !== "revision");
               const into = data.links.filter((l) => ids.includes(l.from_piece) && l.kind !== "revision");
               // Made from a version that has since been revised.
-              const sourceUpdated = !g.latest.revised_by && from.some((l) => data.pieces.find((p) => p.id === l.from_piece)?.revised_by);
+              const sourceUpdated = !g.latest.revised_by && from.some((l) => data.known.find((p) => p.id === l.from_piece)?.revised_by);
               return (
                 <tr key={g.code}>
                   <td className="id cell-id">{g.code}</td>
@@ -106,8 +126,8 @@ export function HistoryPage() {
                   </td>
                   <td className="small" data-label="Came from / made into">
                     <div className="stack" style={{ gap: 4 }}>
-                    <Related links={from} dir="from" pieces={data.pieces} />
-                    <Related links={into} dir="into" pieces={data.pieces} />
+                    <Related links={from} dir="from" pieces={data.known} />
+                    <Related links={into} dir="into" pieces={data.known} />
                     {!from.length && !into.length && <span className="faint">—</span>}
                     {sourceUpdated && <span className="tag flag" title="A source of this piece has a newer version">source updated</span>}
                     </div>
@@ -122,8 +142,8 @@ export function HistoryPage() {
           </tbody>
         </table>
       )}
-      {paged.hasMore && <p className="small muted">Older pieces are not loaded yet, so a version list, a "source updated" mark or a review count can be incomplete until you load more.</p>}
-      <LoadMore paged={paged} count={data.pieces.length} what="pieces" />
+      {paged.hasMore && <p className="small muted">Older pieces are not loaded yet, so the "Review due" count can be low until you load more.</p>}
+      <LoadMore paged={paged} count={paged.data?.length ?? 0} what="pieces" />
       {compare && <CompareVersions versions={data.pieces.filter((p) => p.code === compare).sort((a, b) => a.version - b.version)} onClose={() => setCompare(null)} />}
     </div>
   );

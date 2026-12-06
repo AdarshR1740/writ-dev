@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CHUNK, fetchRows, mergeRows, type FetchRange } from "./paging";
+import { CHUNK, fetchRows, inChunks, mergeRows, type FetchRange } from "./paging";
 
 /** A table of `total` rows with ids "r0", "r1", …, answering like `.range(from, to)` (both ends included). */
 const table = (total: number): FetchRange<{ id: string }> => async (from, to) =>
@@ -56,5 +56,24 @@ describe("mergeRows", () => {
 
   it("keeps a row once when it comes back on a later page", () => {
     expect(mergeRows([{ id: "a" }, { id: "b" }], [{ id: "b" }, { id: "c" }]).map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("inChunks", () => {
+  it("runs the lookup a group at a time and joins the answers in order", async () => {
+    const seen: number[][] = [];
+    const out = await inChunks([1, 2, 3, 4, 5], 2, async (c) => { seen.push(c); return c.map((n) => n * 10); });
+    expect(seen).toEqual([[1, 2], [3, 4], [5]]);
+    expect(out).toEqual([10, 20, 30, 40, 50]);
+  });
+
+  it("makes no request for an empty list", async () => {
+    const run = vi.fn(async () => [1]);
+    expect(await inChunks([], 100, run)).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("passes a failure on", async () => {
+    await expect(inChunks([1], 1, async () => { throw new Error("down"); })).rejects.toThrow("down");
   });
 });

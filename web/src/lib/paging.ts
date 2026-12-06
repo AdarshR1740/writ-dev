@@ -30,6 +30,16 @@ export async function fetchRows<T>(fetchRange: FetchRange<T>, from: number, coun
   return { rows, more };
 }
 
+/**
+ * Runs `run` over `values` in groups of `size` and joins the answers. A request that names many ids in its address would be too long,
+ * so a lookup "where id is one of these" is made a group at a time.
+ */
+export async function inChunks<V, R>(values: V[], size: number, run: (chunk: V[]) => Promise<R[]>): Promise<R[]> {
+  const groups: V[][] = [];
+  for (let i = 0; i < values.length; i += size) groups.push(values.slice(i, i + size));
+  return (await Promise.all(groups.map(run))).flat();
+}
+
 /** The rows already shown, then the new ones. A row edited while the list was open can come back on a later page: it is kept once. */
 export function mergeRows<T extends { id: string }>(have: T[], incoming: T[]): T[] {
   const seen = new Set(have.map((r) => r.id));
