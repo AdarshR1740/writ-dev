@@ -13,6 +13,12 @@
 - Commit message format: `type: short description`. Types: `feat`, `fix`, `docs`, `chore`, `ci`, `build`, `test`, `refactor`.
 - One commit per thing. Merge only through a pull request with CI green (`web`, `mcp-server`, `edge-functions`).
 
+## Work delegated to agy
+- Give each agy task its own branch named `type/short-name` (for example `feat/delete-piece`), never `agy/...`.
+- Agy must commit its work on that branch before the task ends. Uncommitted edits in a worktree can be lost.
+- Run `test-runner` and `diff-reviewer` on the branch, then merge only through a pull request with CI green.
+- Remove the worktree (`git worktree prune`) and the branch only after the pull request is merged.
+
 ## Dependencies
 - `package.json` keeps `^` ranges. The lockfile fixes exact versions, and CI uses `npm ci`.
 - Keep one version of `typescript` and `@supabase/supabase-js` across `web`, `mcp-server` and the edge functions.
