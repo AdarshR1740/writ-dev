@@ -22,14 +22,14 @@
     "diff": "^8.0.2",
     "docx": "9.9.0",
     "mammoth": "^1.11.0",
-    "papaparse": "^5.5.3",
+    "papaparse": "^5.7.1",
     "pdfjs-dist": "^5.4.296",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.4"
   },
   "devDependencies": {
-    "@types/papaparse": "^5.3.16",
+    "@types/papaparse": "^5.5.2",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.1.0",
