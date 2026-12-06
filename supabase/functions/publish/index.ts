@@ -6,6 +6,9 @@ import { handle, json, UserError } from "../_shared/cors.ts";
 import { admin, requireRole, requireUser } from "../_shared/supabase.ts";
 import { decrypt, encrypt } from "../_shared/crypto.ts";
 import { assertPublicHost } from "../_shared/web.ts";
+import { safeFetch } from "../_shared/pinned-fetch.ts";
+import { publishBody } from "../_shared/schemas.ts";
+import { readBody } from "../_shared/validate.ts";
 
 const TIMEOUT_MS = 20_000;
 
@@ -30,9 +33,9 @@ function basicAuth(username: string, password: string): string {
 
 async function wp(site: string, path: string, auth: string, init: RequestInit = {}): Promise<Response> {
   await assertPublicHost(new URL(site).hostname);
-  const res = await fetch(`${site}/wp-json/wp/v2${path}`, {
-    ...init,
-    redirect: "manual",
+  const res = await safeFetch(`${site}/wp-json/wp/v2${path}`, {
+    method: init.method,
+    body: typeof init.body === "string" ? init.body : null,
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { Authorization: auth, "Content-Type": "application/json", Accept: "application/json", ...(init.headers ?? {}) },
   }).catch(() => null);
@@ -45,14 +48,14 @@ async function wp(site: string, path: string, auth: string, init: RequestInit = 
 
 Deno.serve(handle(async (req) => {
   const user = await requireUser(req);
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readBody(req, publishBody);
 
   if (body.action === "save_target") {
-    const companyId = String(body.company_id ?? "");
+    const companyId = body.company_id ?? "";
     await requireRole(user.id, companyId, "editor");
-    const site = normaliseSite(String(body.site_url ?? ""));
-    const username = String(body.username ?? "").trim();
-    const password = String(body.app_password ?? "").trim();
+    const site = normaliseSite(body.site_url ?? "");
+    const username = (body.username ?? "").trim();
+    const password = (body.app_password ?? "").trim();
     if (!username || password.replace(/\s+/g, "").length < 16) {
       throw new UserError("Enter the WordPress username and an application password (Users → Profile → Application Passwords).");
     }
@@ -64,19 +67,19 @@ Deno.serve(handle(async (req) => {
     const caps = (me?.capabilities ?? {}) as Record<string, boolean>;
     if (!caps.edit_posts) throw new UserError("That WordPress user can't create posts. Use an author, editor or administrator account.");
 
-    const { ciphertext, iv } = await encrypt(password);
+    const { ciphertext, iv, key_version } = await encrypt(password);
     const { data: row, error } = await admin.from("publishing_targets").upsert({
       company_id: companyId, kind: "wordpress", site_url: site, username,
       key_hint: `…${password.replace(/\s+/g, "").slice(-4)}`, created_by: user.id,
     }, { onConflict: "company_id,kind" }).select("id").single();
     if (error) throw error;
-    const { error: secretError } = await admin.from("publishing_target_secrets").upsert({ target_id: row.id, ciphertext, iv });
+    const { error: secretError } = await admin.from("publishing_target_secrets").upsert({ target_id: row.id, ciphertext, iv, key_version });
     if (secretError) throw secretError;
     return json({ ok: true, site_url: site });
   }
 
   if (body.action === "remove_target") {
-    const companyId = String(body.company_id ?? "");
+    const companyId = body.company_id ?? "";
     await requireRole(user.id, companyId, "editor");
     const { error } = await admin.from("publishing_targets").delete().eq("company_id", companyId).eq("kind", "wordpress");
     if (error) throw error;
@@ -85,27 +88,27 @@ Deno.serve(handle(async (req) => {
 
   if (body.action === "wordpress_draft") {
     const { data: piece } = await admin.from("pieces").select("id, company_id, title, stage, code, version")
-      .eq("id", String(body.piece_id ?? "")).maybeSingle();
+      .eq("id", body.piece_id ?? "").maybeSingle();
     if (!piece) throw new UserError("Piece not found.", 404);
     await requireRole(user.id, piece.company_id, "member");
     if (piece.stage !== "done") throw new UserError("Finish and sign off the piece before sending it to WordPress.");
-    const html = String(body.html ?? "");
+    const html = body.html ?? "";
     if (!html.trim()) throw new UserError("The piece has no text to send.");
 
     const { data: target } = await admin.from("publishing_targets")
-      .select("id, site_url, username, publishing_target_secrets(ciphertext, iv)")
+      .select("id, site_url, username, publishing_target_secrets(ciphertext, iv, key_version)")
       .eq("company_id", piece.company_id).eq("kind", "wordpress").maybeSingle();
     if (!target) throw new UserError("Connect a WordPress site in Team & settings first.");
     const secret = Array.isArray(target.publishing_target_secrets) ? target.publishing_target_secrets[0] : target.publishing_target_secrets;
     if (!secret) throw new UserError("The WordPress connection is incomplete. Connect the site again.");
-    const password = await decrypt(secret.ciphertext, secret.iv);
+    const password = await decrypt(secret.ciphertext, secret.iv, secret.key_version);
 
     const res = await wp(target.site_url, "/posts", basicAuth(target.username, password), {
       method: "POST",
       body: JSON.stringify({
-        title: String(body.title ?? piece.title).slice(0, 300),
+        title: (body.title ?? piece.title).slice(0, 300),
         content: html,
-        excerpt: String(body.excerpt ?? "").slice(0, 500),
+        excerpt: (body.excerpt ?? "").slice(0, 500),
         status: "draft",
       }),
     });

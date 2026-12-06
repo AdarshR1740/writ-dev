@@ -2,6 +2,7 @@
 // verification, and checking local-model endpoints.
 
 import { UserError } from "./cors.ts";
+import { resolvePublic, safeFetch } from "./pinned-fetch.ts";
 
 // Sites that block automated fetching. Users paste these instead.
 export const PASTE_ONLY_DOMAINS = [
@@ -21,27 +22,9 @@ export function isPasteOnly(host: string): boolean {
   return PASTE_ONLY_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
-function isPrivateAddress(ip: string): boolean {
-  if (ip.includes(":")) {
-    const v = ip.toLowerCase();
-    return v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v === "::" ||
-      v.startsWith("::ffff:");
-  }
-  const [a, b] = ip.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-}
-
+/** Refuse a host that does not resolve or has any private address. `safeFetch` repeats this and then connects to the checked address. */
 export async function assertPublicHost(host: string): Promise<void> {
-  if (/^[\d.]+$/.test(host) || host.includes(":") || host === "localhost" || !host.includes(".")) {
-    throw new UserError("Use a public web address.");
-  }
-  const addrs = [
-    ...(await Deno.resolveDns(host, "A").catch(() => [] as string[])),
-    ...(await Deno.resolveDns(host, "AAAA").catch(() => [] as string[])),
-  ];
-  if (addrs.length === 0) throw new UserError("That address doesn't resolve. Check the URL.");
-  if (addrs.some(isPrivateAddress)) throw new UserError("Use a public web address.");
+  await resolvePublic(host);
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -95,12 +78,12 @@ export async function fetchPage(raw: string): Promise<PageResult> {
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new UserError("Use an http or https address.");
   const host = url.hostname.toLowerCase();
   if (isPasteOnly(host)) return { ok: false, paste: true, reason: `${host} blocks automated fetching. Paste the text instead.` };
-  await assertPublicHost(host);
+  await assertPublicHost(host); // a refusal here is shown as it is, not as "didn't respond"
 
   let res: Response;
   try {
-    res = await fetch(url, {
-      redirect: "manual",
+    res = await safeFetch(url, {
+      maxBytes: MAX_BYTES,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; WriterBot/1.0)", Accept: "text/html,text/plain" },
     });

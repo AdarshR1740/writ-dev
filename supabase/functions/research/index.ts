@@ -27,9 +27,12 @@ import {
   parseQuotedFindings,
   SOURCE_TYPES,
 } from "../_shared/citations.ts";
+import { researchBody } from "../_shared/schemas.ts";
+import { readBody } from "../_shared/validate.ts";
 import { EXTRACT_QUOTED, extractSystem, searchSystem } from "../_shared/research-prompts.ts";
 import { promptSet } from "../_shared/prompt-overrides.ts";
 
+import { logError } from "../_shared/log.ts";
 const DEFAULT_MAX_SEARCHES = 6;
 const MAX_SOURCE_CHARS = 300_000;
 
@@ -199,18 +202,18 @@ async function recordUsage(piece: Piece, userId: string, task: string, model: st
     output_tokens: r.outputTokens,
     cost_usd: cost,
   });
-  if (error) console.error("usage insert failed", error);
+  if (error) logError("usage_insert_failed", error);
   return cost;
 }
 
 Deno.serve(handle((req) => callLockScope(async () => {
   const user = await requireUser(req);
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readBody(req, researchBody);
 
   // Library: keep a source with its saved text so later pieces can use it even
   // if the page changes. Search results have no text yet, so fetch it now.
   if (body.action === "library") {
-    const { data: src } = await admin.from("sources").select("id, company_id, url, snapshot").eq("id", String(body.source_id ?? ""))
+    const { data: src } = await admin.from("sources").select("id, company_id, url, snapshot").eq("id", body.source_id ?? "")
       .maybeSingle();
     if (!src) throw new UserError("Source not found.", 404);
     await requireRole(user.id, src.company_id, "member");
@@ -235,10 +238,10 @@ Deno.serve(handle((req) => callLockScope(async () => {
     return json({ ok: true, in_library: true, saved_text: saved });
   }
 
-  const section = body.section_id ? await loadSection(String(body.section_id)) : null;
-  const piece = await loadPiece(section ? section.piece_id : String(body.piece_id ?? ""));
+  const section = body.section_id ? await loadSection(body.section_id) : null;
+  const piece = await loadPiece(section ? section.piece_id : body.piece_id ?? "");
   // Set only for a search about one gap (piece level, search action).
-  const focus = !section && body.action === "search" ? String(body.focus ?? "").trim().slice(0, 600) : "";
+  const focus = !section && body.action === "search" ? (body.focus ?? "").trim().slice(0, 600) : "";
   // A section search run by the Writing step's prepare run: fewer, better sources, stored as approved.
   const auto = Boolean(section) && body.action === "search" && body.auto === true;
   await requireRole(user.id, piece.company_id, "member");
@@ -346,10 +349,10 @@ Deno.serve(handle((req) => callLockScope(async () => {
     requireStep(piece, body.source_id ? on(piece, "research.library") : on(piece, "research.manual"),
       body.source_id ? "The source library" : "Adding your own sources");
     // Either an existing (library) source, or new material from a URL fetch or paste.
-    let sourceId = body.source_id ? String(body.source_id) : null;
-    let title = String(body.title ?? "").trim();
-    let text = String(body.text ?? "").trim();
-    let url = body.url ? String(body.url) : null;
+    let sourceId = body.source_id ?? null;
+    let title = (body.title ?? "").trim();
+    let text = (body.text ?? "").trim();
+    let url = body.url || null;
     if (sourceId) {
       const { data: src } = await admin.from("sources").select("*").eq("id", sourceId).eq("company_id", piece.company_id)
         .maybeSingle();
@@ -384,7 +387,7 @@ Deno.serve(handle((req) => callLockScope(async () => {
           company_id: piece.company_id,
           url,
           title: title || url || "Pasted source",
-          published: String(body.published ?? ""),
+          published: (body.published ?? ""),
           snapshot: text,
           origin,
           created_by: user.id,

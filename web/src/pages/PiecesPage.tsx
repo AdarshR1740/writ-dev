@@ -13,6 +13,7 @@ import { useSetupStatus } from "../components/Layout";
 import { ErrorText, Loading, Modal, CleanTextarea } from "../components/ui";
 import { FormatPicker } from "../components/FormatPicker";
 import { GettingStarted } from "../components/GettingStarted";
+import { escapeLike } from "../lib/like";
 
 type Row = Pick<Piece, "id" | "code" | "version" | "title" | "topic" | "primary_keyword" | "stage" | "format_id" | "revised_by" | "review_due_at" | "updated_at">;
 const stageLabel = (s: Piece["stage"]) => (s === "done" ? "Done" : STAGES.find((x) => x.key === s)?.label ?? s);
@@ -83,7 +84,7 @@ function PieceList({ pieces, formats }: { pieces: Row[]; formats: { id: string; 
     let live = true;
     const t = setTimeout(async () => {
       const { data } = await supabase.from("piece_sections").select("piece_id")
-        .eq("company_id", company.id).ilike("content", `%${q.replace(/[%_]/g, "$&")}%`).limit(500);
+        .eq("company_id", company.id).ilike("content", `%${escapeLike(q)}%`).limit(500);
       if (live) setTextHits(new Set((data ?? []).map((r: { piece_id: string }) => r.piece_id)));
     }, 300);
     return () => { live = false; clearTimeout(t); };

@@ -11,8 +11,14 @@ import {
 } from "./writ.js";
 
 // stdout carries the protocol, so anything for a human goes to stderr.
-export const log = (m: string) => process.stderr.write(`[writ-mcp] ${m}
-`);
+/** One JSON line per event on stderr (stdout is the protocol channel). Never pass user text, emails or tokens. */
+export const log = (event: string, fields: Record<string, unknown> = {}) =>
+  process.stderr.write(`${JSON.stringify({ t: new Date().toISOString(), svc: "writ-mcp", event, ...fields })}\n`);
+
+/** A short, safe description of an error for the log. */
+export const errorFields = (e: unknown) => ({
+  error: { name: e instanceof Error ? e.name : "Error", message: (e instanceof Error ? e.message : String(e)).slice(0, 200) },
+});
 
 /** Who is calling: a way to reach Writ's database as that person, and the id this connection uses for edit locks. */
 export type Ctx = { db: () => Promise<SupabaseClient>; clientId: string };

@@ -47,7 +47,7 @@ Rules for the fix pass:
 - [x] 1.8 🔒 Run `npm audit fix` in `mcp-server` for the critical `cross-spawn` advisory; rerun the tests [X6].
 - [x] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
   - Done by user. Ruleset checked with the API: deletion, non-fast-forward, pull request, required checks (web, mcp-server, edge-functions). Repo is public (private repos on GitHub Free do not enforce rulesets).
-- [ ] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
+- [x] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
 - [ ] 1.10 Verify: push the branch, open a pull request, see CI go green.
 
 ## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
@@ -74,19 +74,19 @@ Rules for the fix pass:
 
 ## Phase 3. Security fixes 🔒 (branch `fix/security`)
 
-- [ ] 3.1 Add schema validation (Zod) at the start of every edge function and every `ai` task; replace the 53 `String(body.x ?? "")` casts [X1, X2]. Needs 0.6.
-- [ ] 3.2 Make `requireRole` reject a company id that is not a UUID [X3].
-- [ ] 3.3 Close the DNS gap in `assertPublicHost`: connect to the checked address, or recheck after resolving; cover all private IPv6 ranges and IPv4-mapped forms [X10]. Add tests for each range.
-- [ ] 3.4 Limit CORS to the app's own origin, or write down why `*` stays [X7].
-- [ ] 3.5 Stop logging whole error objects in `_shared/cors.ts`; log a short code and message only [X8].
-- [ ] 3.6 Move edge-function logs to one JSON line per event with no personal data; same for the MCP `log()` [X9].
-- [ ] 3.7 Add a per-user and per-IP rate limit on the hosted MCP `/mcp` endpoint [X12].
-- [ ] 3.8 Replace the string-built filter in `PieceHistory.tsx:23` with two queries or a typed filter [P6].
-- [ ] 3.9 Add security headers (HSTS, CSP, `X-Content-Type-Options`, frame options) to `deploy/writ.caddy` [O11].
-- [ ] 3.10 Add a key version to stored provider keys and a re-encrypt script for key rotation (new migration, number > `20261207000000`) [O13, O14]. Write the rotation steps in the runbook (7.3).
-- [ ] 3.11 If 0.2 says drop it: remove stdio password mode and `WRIT_PASSWORD` from `.env.example` [X13].
-- [ ] 3.12 Write `SECURITY.md` (how to report, what is protected) [X15].
-- [ ] 3.13 Run `secure-reviewer` on the whole phase [X16].
+- [x] 3.1 Add schema validation (Zod) at the start of every edge function and every `ai` task; replace the 53 `String(body.x ?? "")` casts [X1, X2]. Needs 0.6.
+- [x] 3.2 Make `requireRole` reject a company id that is not a UUID [X3].
+- [x] 3.3 Close the DNS gap in `assertPublicHost`: connect to the checked address, or recheck after resolving; cover all private IPv6 ranges and IPv4-mapped forms [X10]. Add tests for each range.
+- [x] 3.4 Limit CORS to the app's own origin, or write down why `*` stays [X7].
+- [x] 3.5 Stop logging whole error objects in `_shared/cors.ts`; log a short code and message only [X8].
+- [x] 3.6 Move edge-function logs to one JSON line per event with no personal data; same for the MCP `log()` [X9].
+- [x] 3.7 Add a per-user and per-IP rate limit on the hosted MCP `/mcp` endpoint [X12].
+- [x] 3.8 Replace the string-built filter in `PieceHistory.tsx:23` with two queries or a typed filter [P6].
+- [x] 3.9 Add security headers (HSTS, CSP, `X-Content-Type-Options`, frame options) to `deploy/writ.caddy` [O11].
+- [x] 3.10 Add a key version to stored provider keys and a re-encrypt script for key rotation (new migration, number > `20261207000000`) [O13, O14]. Write the rotation steps in the runbook (7.3).
+- [ ] 3.11 If 0.2 says drop it: remove stdio password mode and `WRIT_PASSWORD` from `.env.example` [X13]. **Deferred (2026-12-06): keep stdio password mode for now.**
+- [x] 3.12 Write `SECURITY.md` (how to report, what is protected) [X15].
+- [x] 3.13 Run `secure-reviewer` on the whole phase [X16].
 
 ## Phase 4. Error handling and API shape (branch `fix/errors-api`)
 

@@ -3,7 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signedInClient } from "./client.js";
 import { CLIENT_ID } from "./client-id.js";
-import { buildServer, log } from "./server.js";
+import { buildServer, errorFields, log } from "./server.js";
 
 async function main() {
   // Hosted: `node dist/index.js --http` (see docs/hosting.md). Anything else is the local stdio server.
@@ -18,4 +18,4 @@ async function main() {
   await buildServer({ db, clientId: CLIENT_ID }).connect(new StdioServerTransport());
   log("ready");
 }
-main().catch((e) => { log(e instanceof Error ? e.message : String(e)); process.exit(1); });
+main().catch((e) => { log("fatal", errorFields(e)); process.exit(1); });

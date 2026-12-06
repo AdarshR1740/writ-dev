@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { buildServer, log } from "./server.js";
+import { buildServer, errorFields, log } from "./server.js";
+import { clientIp, RateLimiter } from "./rate-limit.js";
 
 /** The hosted server: one endpoint, /mcp, where each writer signs in through Supabase's OAuth server (no passwords are stored here). */
 export type HttpConfig = {
@@ -15,6 +16,9 @@ export type HttpConfig = {
   anonKey: string;
   /** Only tokens issued to these OAuth apps are accepted. */
   allowedClients: string[];
+  /** Requests a minute allowed per signed-in user (default 60) and per address (default 120). */
+  rateLimitUser?: number;
+  rateLimitIp?: number;
 };
 
 export function configFromEnv(env: NodeJS.ProcessEnv): HttpConfig {
@@ -27,6 +31,8 @@ export function configFromEnv(env: NodeJS.ProcessEnv): HttpConfig {
     supabaseUrl: need("WRIT_SUPABASE_URL").replace(/\/+$/, ""),
     anonKey: need("WRIT_SUPABASE_ANON_KEY"),
     allowedClients,
+    rateLimitUser: Number(env.WRIT_RATE_LIMIT_USER) || undefined,
+    rateLimitIp: Number(env.WRIT_RATE_LIMIT_IP) || undefined,
   };
 }
 
@@ -76,6 +82,12 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
     return caller;
   }
 
+  // Per address first (before any call to Supabase), then per user once signed in.
+  const ipLimiter = new RateLimiter(cfg.rateLimitIp ?? 120, 60_000);
+  const userLimiter = new RateLimiter(cfg.rateLimitUser ?? 60, 60_000);
+  const tooMany = (res: ServerResponse, retryAfterSec: number) =>
+    rpcError(res, 429, "Too many requests. Wait a moment and try again.", { "retry-after": String(retryAfterSec) });
+
   const metadataUrl = `${cfg.publicUrl}/.well-known/oauth-protected-resource/mcp`;
   const sessions = new Map<string, Session>();
 
@@ -98,11 +110,15 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
   }
 
   async function handleMcp(req: IncomingMessage, res: ServerResponse) {
+    const ip = ipLimiter.hit(clientIp(req.headers["x-forwarded-for"], req.socket.remoteAddress));
+    if (!ip.ok) return tooMany(res, ip.retryAfterSec);
     const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
     const caller = bearer ? await authenticate(bearer) : null;
     if (!bearer || !caller) {
       return rpcError(res, 401, "Sign in to Writ to use this server.", { "www-authenticate": `Bearer resource_metadata="${metadataUrl}"` });
     }
+    const user = userLimiter.hit(caller.userId);
+    if (!user.ok) return tooMany(res, user.retryAfterSec);
     // Only tokens issued to an approved OAuth app: the web app's own sign-in token has no client and is refused.
     if (!caller.clientId || !cfg.allowedClients.includes(caller.clientId)) {
       return rpcError(res, 403, "This app is not allowed to use Writ.");
@@ -156,7 +172,7 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
       if (path === "/mcp") return handleMcp(req, res);
       return json(res, 404, { error: "Not found" });
     })().catch((e) => {
-      log(`request failed: ${e instanceof Error ? e.message : String(e)}`);
+      log("request_failed", errorFields(e));
       if (!res.headersSent) rpcError(res, 500, "Something went wrong."); else res.end();
     });
   });
@@ -168,6 +184,6 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
   server.on("close", () => clearInterval(sweep));
 
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(cfg.port, cfg.host, resolve); });
-  log(`listening on ${cfg.host}:${cfg.port}`);
+  log("listening", { host: cfg.host, port: cfg.port });
   return server;
 }

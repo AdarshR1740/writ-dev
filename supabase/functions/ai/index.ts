@@ -24,6 +24,9 @@ import {
   extractUser,
 } from "./prompts.ts";
 
+import { aiBody, type AiBody } from "../_shared/schemas.ts";
+import { readBody } from "../_shared/validate.ts";
+
 const MAX_INPUT_CHARS = 400_000;
 
 import type { Prepared } from "./prepared.ts";
@@ -33,8 +36,8 @@ import { promptCatalog } from "./catalog.ts";
 import { promptSet } from "../_shared/prompt-overrides.ts";
 import { describeThread, type ThreadRow, wantsWeb, webBlock, webLookup } from "./chat.ts";
 
-async function prepareConsolidate(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const documentId = String(body.document_id ?? "");
+async function prepareConsolidate(userId: string, body: AiBody): Promise<Prepared> {
+  const documentId = (body.document_id ?? "");
   const { data: doc, error } = await admin
     .from("context_documents")
     .select("id, company_id, kind, content, version, format_id, formats(name, description)")
@@ -99,16 +102,16 @@ async function prepareConsolidate(userId: string, body: Record<string, unknown>)
   };
 }
 
-async function prepareExtract(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const companyId = String(body.company_id ?? "");
+async function prepareExtract(userId: string, body: AiBody): Promise<Prepared> {
+  const companyId = (body.company_id ?? "");
   await requireRole(userId, companyId, "member");
-  const text = String(body.text ?? "").trim();
+  const text = (body.text ?? "").trim();
   if (text.length < 200) throw new UserError("Paste the full transcript or notes. This is too short to extract from.");
   if (text.length > MAX_INPUT_CHARS) throw new UserError("That transcript is too long. Split it into parts.");
   const user = extractUser(text, {
-    who: String(body.source_who ?? ""),
-    where: String(body.source_where ?? ""),
-    date: String(body.source_date ?? ""),
+    who: (body.source_who ?? ""),
+    where: (body.source_where ?? ""),
+    date: (body.source_date ?? ""),
   });
   const taskType: TaskType = "extract";
   const system = (await promptSet(companyId))("extract_cards", EXTRACT_SYSTEM);
@@ -133,13 +136,13 @@ async function prepareExtract(userId: string, body: Record<string, unknown>): Pr
   };
 }
 
-async function prepareContract(userId: string, body: Record<string, unknown>): Promise<Prepared> {
-  const piece = await loadPiece(String(body.piece_id ?? ""));
+async function prepareContract(userId: string, body: AiBody): Promise<Prepared> {
+  const piece = await loadPiece((body.piece_id ?? ""));
   await requireRole(userId, piece.company_id, "member");
   const mode = setting<string>(piece, "contract.mode");
   requireStep(piece, mode !== "off" && setting<boolean>(piece, "contract.ai_thread"), "The contract conversation");
   const retry = body.retry === true;
-  const message = retry ? "" : String(body.message ?? "").trim();
+  const message = retry ? "" : (body.message ?? "").trim();
   const { data: thread } = await admin.from("threads").select("id").eq("piece_id", piece.id).eq("subject", "contract")
     .single();
   const { data: all } = await admin.from("thread_messages").select("id, role, content, payload").eq("thread_id", thread!.id)
@@ -198,7 +201,7 @@ async function prepareContract(userId: string, body: Record<string, unknown>): P
   };
 }
 
-const TASKS: Record<string, (userId: string, body: Record<string, unknown>) => Promise<Prepared>> = {
+const TASKS: Record<string, (userId: string, body: AiBody) => Promise<Prepared>> = {
   consolidate: prepareConsolidate,
   extract_cards: prepareExtract,
   contract_suggest: prepareContract,
@@ -208,23 +211,23 @@ const TASKS: Record<string, (userId: string, body: Record<string, unknown>) => P
 
 Deno.serve(handle((req) => callLockScope(async () => {
   const user = await requireUser(req);
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readBody(req, aiBody);
   // Read-only list of every prompt, for the prompt viewer in Settings. No model call, no cost.
   if (body.task === "prompts") {
-    await requireRole(user.id, String(body.company_id ?? ""), "member");
-    return json({ prompts: await promptCatalog(String(body.company_id)) });
+    await requireRole(user.id, (body.company_id ?? ""), "member");
+    return json({ prompts: await promptCatalog(body.company_id ?? "") });
   }
   // A task that writes takes the edit lock first, as the person who asked and from their tab, before it spends anything on the AI.
   // An estimate writes nothing, so it takes none.
   if (body.mode !== "estimate") {
-    const plan = await aiLockPlan(String(body.task ?? ""), body);
+    const plan = await aiLockPlan(body.task, body);
     if (plan) await takeCallLocks(user.id, clientOf(body), plan.pieceId, plan.needs);
   }
   // Applies one accepted SEO/GEO edit to a section. No model call, no cost.
   if (body.task === "seo_fix_apply") return json(await applySeoFix(user.id, body));
   // Records that AI-suggested revisions were accepted in a section. No model call, no cost.
   if (body.task === "section_revise_log") return json(await logRevision(user.id, body));
-  const prepare = TASKS[String(body.task ?? "")];
+  const prepare = Object.hasOwn(TASKS, body.task) ? TASKS[body.task] : undefined;
   if (!prepare) throw new UserError("Unknown task.");
   const prepared = await prepare(user.id, body);
 
