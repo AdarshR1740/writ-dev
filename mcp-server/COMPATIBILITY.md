@@ -50,7 +50,7 @@ It also reads and writes these tables directly, so their columns and row-level s
 
 ## 3. Settings and install
 
-`WRIT_SUPABASE_URL`, `WRIT_SUPABASE_ANON_KEY`, `WRIT_EMAIL` and `WRIT_PASSWORD` stay valid. A new sign-in method (browser sign-in, a hosted connector) is added **beside** them, not instead. The entry point stays `dist/index.js`, and the server name stays `writ`, since users' Claude config and the `/writ:` prompt names depend on both.
+The password sign-in over stdio (`WRIT_EMAIL`, `WRIT_PASSWORD`) was **removed** (audit item 3.11). The only sign-in is the hosted server's OAuth (`--http`, see `docs/hosting.md`). Over stdio every tool call answers "Sign-in over stdio was removed"; stdio stays only so tests and the contract and docs scripts can list the tools. The entry point stays `dist/index.js`, and the server name stays `writ`, since users' Claude config and the `/writ:` prompt names depend on both.
 
 ## Before every release
 

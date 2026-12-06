@@ -75,7 +75,7 @@ Rule: validate all outside input at the edge with a schema.
 - X10. `assertPublicHost` resolves DNS first, then `fetch` resolves again. A hostile DNS answer between the two steps could point at a private address (DNS rebinding). Applies to `fetch-url`, `publish` and local-model checks. IPv6 private ranges are only partly covered (`::ffff:` is blocked by prefix; other mapped or special ranges are not listed).
 - X11. (Checked, no issue.) The `local` AI provider takes a user-given `base_url`. Both `verifyKey` and the model call in `_shared/llm.ts` run `assertPublicHost` first. The DNS gap in X10 still applies to it. This also means a local model on the user's own machine cannot be used through the hosted app (by design).
 - X12. MCP server (`http.ts`): the token cache keeps tokens in memory in a Map keyed by the raw token. There is no rate limit per IP or per user on requests. There is only a 10-session cap per user.
-- X13. MCP stdio mode needs `WRIT_EMAIL` and `WRIT_PASSWORD` in the environment (`mcp-server/.env.example`). A real password is held in an env file on the writer's machine. The philosophy allows env vars but prefers hosted auth. The hosted OAuth mode exists, so the password mode could be dropped.
+- X13. MCP stdio mode needs `WRIT_EMAIL` and `WRIT_PASSWORD` in the environment (`mcp-server/.env.example`). A real password is held in an env file on the writer's machine. The philosophy allows env vars but prefers hosted auth. The hosted OAuth mode exists, so the password mode could be dropped. **Resolved: dropped in checklist item 3.11.**
 - X14. `claimsOf` reads JWT claims with no signature check. It runs only after Supabase accepts the token, as the comment says, but the order is enforced only by code layout.
 - X15. `SECURITY.md` is missing. The philosophy wants it for products with users (`architecture.md`).
 - X16. No `secure-reviewer` record. No evidence the auth, shell, file-path and input code was reviewed by that subagent before commit.
@@ -197,7 +197,7 @@ Rule: validate all outside input at the edge with a schema.
 
 ## Open questions for you (for the fix pass)
 
-1. Should the MCP stdio mode that uses `WRIT_EMAIL` and `WRIT_PASSWORD` stay, or should only the hosted OAuth mode remain? (X13)
+1. Should the MCP stdio mode that uses `WRIT_EMAIL` and `WRIT_PASSWORD` stay, or should only the hosted OAuth mode remain? (X13) Answered: only hosted OAuth remains (3.11).
 2. Are the History page IDs meant for users? (U8)
 3. Were `diff-reviewer`, `secure-reviewer` or plan reviews ever run on past work? (S2, S3)
 4. Is `main` protected on GitHub? (G3)

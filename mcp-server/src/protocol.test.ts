@@ -13,7 +13,7 @@ const promptText = async (client: Client, name: string, args: Record<string, str
   ((await client.getPrompt({ name, arguments: args })).messages[0].content as { text: string }).text;
 
 describe("MCP server over stdio", () => {
-  it("lists its tools and prompts, and reports missing settings clearly", async () => {
+  it("lists its tools and prompts, and says clearly that stdio has no sign-in", async () => {
     const client = await connect();
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
@@ -26,7 +26,7 @@ describe("MCP server over stdio", () => {
     expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["new_piece", "onboarding", "write_image_prompts", "write_section"]);
     const r = await client.callTool({ name: "writ_list_pieces", arguments: {} });
     expect(r.isError).toBe(true);
-    expect(JSON.stringify(r.content)).toMatch(/Missing settings/);
+    expect(JSON.stringify(r.content)).toMatch(/Sign-in over stdio was removed/);
     await client.close();
   }, 20000);
 
