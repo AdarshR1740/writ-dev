@@ -10,7 +10,7 @@ export function parseRules(raw: string, existing: string[] = []): string[] {
   const out: string[] = [];
   for (const line of raw.split(/\r?\n/)) {
     const rule = line.replace(/^\s*(?:[-*•–—]|\d+[.)])\s+/, "").replace(/\*\*/g, "").trim();
-    if (rule.length < MIN || rule.length > MAX || /^#{1,6}\s/.test(rule) || /:$/.test(rule)) continue;
+    if (rule.length < MIN || rule.length > MAX || /^#{1,6}\s/.test(rule) || rule.endsWith(":")) continue;
     const key = rule.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

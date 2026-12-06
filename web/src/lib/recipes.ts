@@ -206,7 +206,7 @@ function normaliseRaw(raw: unknown): Recipe {
   const base = (raw as Recipe | null)?.base ?? "long_form";
   const preset = BASES[base]?.recipe ?? LONG_FORM;
   const r = (raw ?? {}) as Partial<Recipe>;
-  const merge = <K extends keyof Recipe>(k: K) => ({ ...(preset[k] as object), ...((r[k] as object) ?? {}) }) as Recipe[K];
+  const merge = <K extends keyof Recipe>(k: K) => ({ ...(preset[k] as object), ...(r[k] as object) }) as Recipe[K];
   return {
     base,
     brief: merge("brief"),

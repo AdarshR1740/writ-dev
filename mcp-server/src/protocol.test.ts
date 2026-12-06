@@ -39,7 +39,7 @@ describe("MCP server over stdio", () => {
       const mentioned = [...new Set(text.match(/writ_[a-z_]+/g) ?? [])];
       expect(mentioned.filter((m) => !tools.has(m))).toEqual([]);
     }
-    expect([...new Set(newPiece.match(/writ_[a-z_]+/g) ?? [])].length).toBeGreaterThan(10);
+    expect(new Set(newPiece.match(/writ_[a-z_]+/g) ?? []).size).toBeGreaterThan(10);
     expect(newPiece).toContain("The writer's idea: x");
     for (const step of ["STEP 3B. THE GAP ANALYSIS", "STEP 4. OUTLINE", "STEP 6. FINAL CHECKS, THEN REVIEW", "writ_save_analysis", "writ_save_outline_checks", "writ_save_section_checks", "writ_save_final_checks", "workflow.gap_analysis.on", "workflow.checks.fact"]) {
       expect(newPiece).toContain(step);
