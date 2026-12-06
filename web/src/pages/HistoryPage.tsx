@@ -8,7 +8,8 @@ import { formatDate } from "../lib/format";
 import { assemble } from "../lib/assemble";
 import { STAGES, type Piece, type PieceLink, type Section } from "../lib/types";
 import { Redline } from "../components/Redline";
-import { ErrorText, Loading, Modal, Tabs, Lede } from "../components/ui";
+import { ErrorText, LoadMore, Loading, Modal, Tabs, Lede } from "../components/ui";
+import { useLoadAllWhile, usePaged } from "../lib/usePaged";
 
 type Row = Pick<Piece, "id" | "code" | "version" | "title" | "stage" | "revised_by" | "review_due_at" | "updated_at" | "format_id">;
 type Filter = "all" | "due" | "progress";
@@ -16,18 +17,24 @@ type Filter = "all" | "due" | "progress";
 /** All content by ID: versions, where it came from, what was made from it, and what's due for review. */
 export function HistoryPage() {
   const company = useCompany();
-  const { data, error } = useLoad(async () => {
-    const [pieces, links, formats] = await Promise.all([
-      supabase.from("pieces").select("id, code, version, title, stage, revised_by, review_due_at, updated_at, format_id")
-        .eq("company_id", company.id).order("updated_at", { ascending: false }).then(must<Row[]>),
+  // The newest 50 pieces, then "Load more". A filter or search loads the rest first (below), and so does Compare, so a piece's
+  // versions are all there. The links and formats are small and load whole.
+  const paged = usePaged<Row>(async (from, to) => must<Row[]>(await supabase.from("pieces")
+    .select("id, code, version, title, stage, revised_by, review_due_at, updated_at, format_id")
+    .eq("company_id", company.id).order("updated_at", { ascending: false }).order("id").range(from, to)), [company.id]);
+  const { data: rest, error: restError } = useLoad(async () => {
+    const [links, formats] = await Promise.all([
       supabase.from("piece_links").select("from_piece, to_piece, kind, created_at").eq("company_id", company.id).then(must<PieceLink[]>),
       supabase.from("formats").select("id, name").eq("company_id", company.id).then(must<{ id: string; name: string }[]>),
     ]);
-    return { pieces, links, formats };
+    return { links, formats };
   }, [company.id]);
+  const error = paged.error ?? restError;
+  const data = useMemo(() => (paged.data && rest ? { pieces: paged.data, ...rest } : null), [paged.data, rest]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [compare, setCompare] = useState<string | null>(null);
+  useLoadAllWhile(paged, filter !== "all" || query.trim().length > 0 || compare !== null);
 
   const groups = useMemo(() => {
     const byCode = new Map<string, Row[]>();
@@ -113,6 +120,7 @@ export function HistoryPage() {
           </tbody>
         </table>
       )}
+      <LoadMore paged={paged} count={data.pieces.length} what="pieces" />
       {compare && <CompareVersions versions={data.pieces.filter((p) => p.code === compare).sort((a, b) => a.version - b.version)} onClose={() => setCompare(null)} />}
     </div>
   );

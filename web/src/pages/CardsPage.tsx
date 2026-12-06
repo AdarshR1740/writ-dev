@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { errorMessage, supabase } from "../lib/supabase";
 import { useCompany } from "../lib/session";
-import { must, useLoad } from "../lib/useLoad";
+import { must } from "../lib/useLoad";
+import { useLoadAllWhile, usePaged } from "../lib/usePaged";
 import { cardsToCsv, CARD_TYPES, parseCards, type CheckedRow } from "../lib/cards";
 import { readFileText } from "../lib/files";
 import { DATA_PROMPT, INSIGHT_PROMPT } from "../lib/sections";
@@ -12,7 +13,7 @@ import { useShowCosts } from "../lib/showCosts";
 import { CARD_TYPE_LABELS, type Card, type CardFields, type CardType } from "../lib/types";
 import { useSetupStatus } from "../components/Layout";
 import { CardForm, emptyCard } from "../components/CardForm";
-import { AiAction, ErrorText, Loading, Modal, PromptHelper, Tabs, CleanTextarea } from "../components/ui";
+import { AiAction, ErrorText, LoadMore, Loading, Modal, PromptHelper, Tabs, CleanTextarea } from "../components/ui";
 import { StepNav } from "../components/StepNav";
 
 type Mode = "insights" | "data";
@@ -33,11 +34,13 @@ const COPY: Record<Mode, { title: string; lede: string; empty: string }> = {
 export function CardsPage({ mode }: { mode: Mode }) {
   const company = useCompany();
   const { refresh } = useSetupStatus();
-  const { data: cards, error, loading, reload } = useLoad(async () => {
-    let q = supabase.from("cards").select("*").eq("company_id", company.id).order("created_at", { ascending: false });
+  // The newest 50 cards, then "Load more"; a search or filter loads the rest first.
+  const paged = usePaged<Card>(async (from, to) => {
+    let q = supabase.from("cards").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).order("id");
     q = mode === "data" ? q.eq("type", "data_point") : q.neq("type", "data_point");
-    return must<Card[]>(await q);
+    return must<Card[]>(await q.range(from, to));
   }, [company.id, mode]);
+  const { data: cards, error, loading, reload } = paged;
 
   const [query, setQuery] = useState("");
   const [type, setType] = useState<CardType | "">("");
@@ -47,16 +50,19 @@ export function CardsPage({ mode }: { mode: Mode }) {
   const [editing, setEditing] = useState<Card | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Search and filters work over the cards on screen, so while one is on, the rest are loaded first.
+  useLoadAllWhile(paged, query.trim() !== "" || type !== "" || citation !== "" || tag !== "");
   const allTags = useMemo(() => [...new Set((cards ?? []).flatMap((c) => c.tags))].sort(), [cards]);
-  const shown = useMemo(() => {
+  const matching = (list: Card[]) => {
     const q = query.trim().toLowerCase();
-    return (cards ?? []).filter((c) =>
+    return list.filter((c) =>
       (!type || c.type === type) &&
       (!citation || c.citation === citation) &&
       (!tag || c.tags.includes(tag)) &&
       (!q || `${c.claim} ${c.detail} ${c.source_who} ${c.source_where}`.toLowerCase().includes(q))
     );
-  }, [cards, query, type, citation, tag]);
+  };
+  const shown = useMemo(() => matching(cards ?? []), [cards, query, type, citation, tag]);
 
   const changed = () => { reload(); refresh(); };
 
@@ -91,8 +97,10 @@ export function CardsPage({ mode }: { mode: Mode }) {
     }
   }
 
-  function exportCsv() {
-    const blob = new Blob([cardsToCsv(shown)], { type: "text/csv" });
+  async function exportCsv() {
+    // The file covers every card that matches, not only the ones loaded so far.
+    const everything = paged.hasMore ? await paged.loadAll() : (cards ?? []);
+    const blob = new Blob([cardsToCsv(matching(everything))], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${company.name}-${mode}.csv`.replace(/\s+/g, "-").toLowerCase();
@@ -126,7 +134,7 @@ export function CardsPage({ mode }: { mode: Mode }) {
         {mode === "insights" && <button type="button" className="btn" onClick={() => setModal("extract")}>Extract from a transcript</button>}
         <button type="button" className="btn" onClick={() => setModal("add")}>Add by hand</button>
         <span className="spacer" />
-        {shown.length > 0 && <button type="button" className="btn btn-quiet" onClick={exportCsv}>Export CSV</button>}
+        {shown.length > 0 && <button type="button" className="btn btn-quiet" disabled={paged.busy} onClick={() => void exportCsv()}>Export CSV</button>}
       </div>
 
       {(cards?.length ?? 0) > 0 && (
@@ -169,6 +177,7 @@ export function CardsPage({ mode }: { mode: Mode }) {
           ))}
         </div>
       )}
+      <LoadMore paged={paged} count={cards?.length ?? 0} what="cards" />
 
       <StepNav />
       {modal === "add" && (
