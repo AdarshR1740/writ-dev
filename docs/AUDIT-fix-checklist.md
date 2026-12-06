@@ -47,7 +47,7 @@ Rules for the fix pass:
 - [x] 1.8 🔒 Run `npm audit fix` in `mcp-server` for the critical `cross-spawn` advisory; rerun the tests [X6].
 - [x] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
   - Done by user. Ruleset checked with the API: deletion, non-fast-forward, pull request, required checks (web, mcp-server, edge-functions). Repo is public (private repos on GitHub Free do not enforce rulesets).
-- [ ] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
+- [x] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
 - [ ] 1.10 Verify: push the branch, open a pull request, see CI go green.
 
 ## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
