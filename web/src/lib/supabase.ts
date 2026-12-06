@@ -62,15 +62,25 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
     }
     throw new Error(message);
   }
-  const warnings = serverWarnings(data);
+  // The prompts warning gets a way to run this same step again (see WarningNotice); the others are for information only.
+  const warnings = serverWarnings(data).map((w): ServerWarning =>
+    w.code === PROMPTS_WARNING ? { ...w, retry: () => callFunction(name, body) } : w);
   if (warnings.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(WARNINGS_EVENT, { detail: warnings }));
   return data as T;
 }
 
+/** The code the server uses when the company's own prompts could not be loaded and the built-in ones were used. */
+export const PROMPTS_WARNING = "prompts_default_used";
+
 /** Tells the page to show what went wrong in a step that still worked (see WarningNotice). */
 export const WARNINGS_EVENT = "writ:warnings";
 
-export type ServerWarning = { code: string; message: string };
+export type ServerWarning = {
+  code: string;
+  message: string;
+  /** Runs the step that produced this warning again, with the same input. Only some warnings have it. */
+  retry?: () => Promise<unknown>;
+};
 
 /** The `warnings` a function added to a successful answer: only entries with a text message, cut down to code and message. */
 export function serverWarnings(data: unknown): ServerWarning[] {

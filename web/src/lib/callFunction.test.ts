@@ -54,6 +54,26 @@ describe("warnings from a step that worked", () => {
     expect(seen).toEqual([[{ code: "history_not_saved", message: "The history has a gap." }]]);
   });
 
+  it("lets the writer run the step again, with the same input, only when the prompts could not be loaded", async () => {
+    const warnings = [
+      { code: "prompts_default_used", message: "Your custom prompts could not be loaded." },
+      { code: "history_not_saved", message: "The history has a gap." },
+    ];
+    invoke.mockResolvedValueOnce({ data: { text: "first", warnings }, error: null } as never);
+    const page = new EventTarget();
+    vi.stubGlobal("window", page);
+    const seen: { code: string; retry?: () => Promise<unknown> }[][] = [];
+    page.addEventListener(WARNINGS_EVENT, (e) => seen.push((e as CustomEvent).detail));
+    await callFunction("ai", { task: "outline_suggest", piece_id: "p1" });
+    const [prompts, history] = seen[0];
+    expect(typeof prompts.retry).toBe("function");
+    expect(history.retry).toBeUndefined();
+    invoke.mockResolvedValueOnce({ data: { text: "second" }, error: null } as never);
+    expect(await prompts.retry!()).toEqual({ text: "second" });
+    vi.unstubAllGlobals();
+    expect(invoke).toHaveBeenLastCalledWith("ai", { body: { task: "outline_suggest", piece_id: "p1", client: CLIENT_ID } });
+  });
+
   it("says nothing when there are no warnings", () => {
     expect(serverWarnings({ text: "done" })).toEqual([]);
     expect(serverWarnings(null)).toEqual([]);

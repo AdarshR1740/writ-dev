@@ -101,7 +101,7 @@ Rules for the fix pass:
   - [ ] `publish/index.ts:38`
   - [ ] `_shared/llm.ts:379` and `:402`
   - [ ] `Links.tsx:30`, `ResearchStep.tsx:36`, `OutlineStep.tsx:1118` and `:1126`
-- [x] 4.4 Make "usage insert failed", "event insert failed" and "prompt overrides lookup failed" visible: return a warning or record the failure [S-4]. (Done 6 Dec 2026 on `fix/warn-on-lost-records`, ahead of the rest of Phase 4: each is retried once, then logged and sent back as `warnings` that the web app shows. The WordPress export event now checks its error too. No "Run again" button yet: a notice cannot hand a new result back to the screen that made the call. Deno checks and tests not run locally.)
+- [x] 4.4 Make "usage insert failed", "event insert failed" and "prompt overrides lookup failed" visible: return a warning or record the failure [S-4]. (Done 6 Dec 2026 on `fix/warn-on-lost-records`, ahead of the rest of Phase 4: each is retried once, then logged and sent back as `warnings` that the web app shows. The WordPress export event now checks its error too. The prompts warning has a "Run again" button: it repeats the step with the same input, then reloads the page (a notice cannot hand the new result back to the screen that made the call, so anything on screen that was not saved is lost). Deno checks and tests not run locally.)
 - [ ] 4.5 Write the edge function contract (tasks, actions, inputs, outputs, error codes) in `docs/reference/` [P3].
 - [ ] 4.6 Decide a version and notice rule for the `ai` task dispatcher; write it next to the contract [P4].
 - [ ] 4.7 Add limits or paging to list queries (History, Library, Cards, pieces); only 2 `.limit`/`.range` calls exist today [P5].
