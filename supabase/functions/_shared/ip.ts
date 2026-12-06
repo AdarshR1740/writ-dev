@@ -50,6 +50,8 @@ function isPrivateIPv4(a: number, b: number, c: number): boolean {
     (a === 172 && b >= 16 && b <= 31) || // private
     (a === 192 && b === 0 && c === 0) || // IETF protocol assignments
     (a === 192 && b === 0 && c === 2) || // documentation
+    (a === 192 && b === 88 && c === 99) || // 6to4 relay anycast (deprecated)
+    (a === 192 && b === 31 && c === 196) || // AS112-v4
     (a === 192 && b === 168) || // private
     (a === 198 && (b === 18 || b === 19)) || // benchmarking
     (a === 198 && b === 51 && c === 100) || // documentation
