@@ -33,7 +33,7 @@ export function parseBody<S extends z.ZodType>(schema: S, raw: unknown): z.infer
   if (result.success) return result.data;
   const issue = result.error.issues[0];
   const field = issue.path.map(String).join(".");
-  throw new UserError(field ? `The request field "${field}" ${describe(issue)}.` : "The request body is not valid.");
+  throw new UserError(field ? `The request field "${field}" ${describe(issue)}.` : "The request body is not valid.", 400, field ? { field } : undefined);
 }
 
 /** Read a request's JSON body and check it against a schema. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLIENT_ID } from "./clientId";
-import { callFunction, serverWarnings, supabase, UNSAVED_EVENT, UnsavedResultError, WARNINGS_EVENT } from "./supabase";
+import { CallError, callFunction, serverWarnings, supabase, UNSAVED_EVENT, UnsavedResultError, WARNINGS_EVENT } from "./supabase";
 import { unsavedText } from "../components/UnsavedResult";
 
 // `supabase.functions` makes a new client on each read, so the stand-in replaces the property itself.
@@ -37,6 +37,39 @@ describe("calling a server function", () => {
     const err = await callFunction("ai", { task: "section_draft" }).catch((e) => e);
     expect(err).not.toBeInstanceOf(UnsavedResultError);
     expect((err as Error).message).toMatch(/Priya is editing this section/);
+  });
+});
+
+describe("the error a failed step throws", () => {
+  afterEach(() => invoke.mockReset());
+  const refuse = (payload: unknown) => invoke.mockResolvedValueOnce({ data: null, error: { message: "x", context: { json: async () => payload } } } as never);
+
+  it("carries the server's code and the field that was wrong", async () => {
+    refuse({ error: 'The request field "task" is missing.', code: "invalid_input", field: "task" });
+    const err = await callFunction("ai", {}).catch((e) => e);
+    expect(err).toBeInstanceOf(CallError);
+    expect(err).toMatchObject({ message: 'The request field "task" is missing.', code: "invalid_input", field: "task" });
+  });
+
+  it("has no code when an older server sends only the text", async () => {
+    refuse({ error: "Nope." });
+    const err = await callFunction("ai", {}).catch((e) => e);
+    expect(err).toBeInstanceOf(CallError);
+    expect((err as CallError).code).toBeUndefined();
+  });
+
+  it("says 'unreachable' when no answer came back at all", async () => {
+    invoke.mockResolvedValueOnce({ data: null, error: { message: "Failed to send a request to the Edge Function" } } as never);
+    const err = await callFunction("ai", {}).catch((e) => e);
+    expect(err).toMatchObject({ code: "unreachable" });
+  });
+
+  it("marks an edit-lock refusal with its code", async () => {
+    refuse({ error: "Priya took over.", code: "edit_locked", unsaved: { text: "x" } });
+    const err = await callFunction("ai", { task: "t" }).catch((e) => e);
+    expect(err).toBeInstanceOf(UnsavedResultError);
+    expect(err).toBeInstanceOf(CallError);
+    expect((err as CallError).code).toBe("edit_locked");
   });
 });
 

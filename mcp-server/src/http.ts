@@ -170,7 +170,7 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
         return json(res, 200, { resource: `${cfg.publicUrl}/mcp`, authorization_servers: [`${cfg.supabaseUrl}/auth/v1`], bearer_methods_supported: ["header"] });
       }
       if (path === "/mcp") return handleMcp(req, res);
-      return json(res, 404, { error: "Not found" });
+      return json(res, 404, { error: "Not found", code: "not_found" });
     })().catch((e) => {
       log("request_failed", errorFields(e));
       if (!res.headersSent) rpcError(res, 500, "Something went wrong."); else res.end();
