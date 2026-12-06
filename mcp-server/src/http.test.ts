@@ -16,9 +16,9 @@ const people: Record<string, Caller> = {
 let server: Server | null = null;
 afterEach(async () => { await new Promise((r) => (server ? server.close(r) : r(null))); server = null; });
 
-async function start(makeClient?: (token: string, lockId: string) => SupabaseClient) {
+async function start(makeClient?: (token: string, lockId: string) => SupabaseClient, extra: { rateLimitUser?: number; rateLimitIp?: number } = {}) {
   server = await startHttp(
-    { port: 0, host: "127.0.0.1", publicUrl: "https://writ.example", supabaseUrl: "https://x.supabase.co", anonKey: "anon", allowedClients: [APP] },
+    { port: 0, host: "127.0.0.1", publicUrl: "https://writ.example", supabaseUrl: "https://x.supabase.co", anonKey: "anon", allowedClients: [APP], ...extra },
     { verify: async (t) => people[t] ?? null, makeClient },
   );
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -39,6 +39,24 @@ describe("hosted MCP server", () => {
     expect(r.status).toBe(401);
     expect(r.headers.get("www-authenticate")).toBe('Bearer resource_metadata="https://writ.example/.well-known/oauth-protected-resource/mcp"');
     expect((await post(base, { Authorization: "Bearer nope" })).status).toBe(401);
+  });
+
+  it("answers 429 with Retry-After once a user is over the limit, and other users are not affected", async () => {
+    const base = await start(undefined, { rateLimitUser: 2, rateLimitIp: 100 });
+    const ann = { Authorization: "Bearer tok-ann" };
+    expect((await post(base, ann)).status).not.toBe(429);
+    expect((await post(base, ann)).status).not.toBe(429);
+    const blocked = await post(base, ann);
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect((await post(base, { Authorization: "Bearer tok-bob" })).status).not.toBe(429);
+  });
+
+  it("limits by address before it checks the token", async () => {
+    const base = await start(undefined, { rateLimitUser: 100, rateLimitIp: 2 });
+    expect((await post(base, { Authorization: "Bearer nope" })).status).toBe(401);
+    expect((await post(base, { Authorization: "Bearer nope" })).status).toBe(401);
+    expect((await post(base, { Authorization: "Bearer nope" })).status).toBe(429);
   });
 
   it("publishes where the sign-in server is", async () => {
