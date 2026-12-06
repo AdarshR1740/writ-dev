@@ -48,7 +48,7 @@ Rules for the fix pass:
 - [x] 1.9 Turn on branch protection for `main` with CI required, once CI passes. Needs you [G2, G3].
   - Done by user. Ruleset checked with the API: deletion, non-fast-forward, pull request, required checks (web, mcp-server, edge-functions). Repo is public (private repos on GitHub Free do not enforce rulesets).
 - [x] 1.7b Found in review: `web/src/pages/PiecesPage.tsx:86` search uses `"$&"` so `%` and `_` are not escaped before `ilike` (over-matches). Fix with `"\\$&"` and add a test. Separate commit.
-- [ ] 1.10 Verify: push the branch, open a pull request, see CI go green.
+- [x] 1.10 Verify: push the branch, open a pull request, see CI go green. (Done on PR 17: `web`, `mcp-server`, `edge-functions` and CodeQL all passed.)
 
 ## Phase 2. Git and repo hygiene (branch `chore/repo-hygiene`)
 
@@ -56,10 +56,10 @@ Rules for the fix pass:
   - Done by user (commit 02e498d). The commit-guard hook blocked my commit of the deletion, so the user committed it.
 - [x] 2.2 Decide `video/` and `.claude/launch.json`: commit, ignore, or move out [G10]. Needs you.
   - Decision: ignore both (`video/`, `.claude/launch.json` added to `.gitignore`).
-- [ ] 2.3 Run `git worktree prune` to clear the four dead worktrees [G7].
-  - Decision: skip. agy worktrees and branches wait for the separate agy discussion.
-- [ ] 2.4 Delete merged local branches `agy/*` after 0.5 is answered [G6, G8].
-  - Decision: skip. Same reason as 2.3.
+- [x] 2.3 Run `git worktree prune` to clear the four dead worktrees [G7]. (Done: the four `D:/projects/writ-dev.agy/*` entries were removed.)
+  - Earlier decision was to skip until the agy discussion. Changed on 6 Dec 2026: the user asked for all open Phase 1 and 2 items to be fixed.
+- [x] 2.4 Delete merged local branches `agy/*` after 0.5 is answered [G6, G8]. (All four were merged into `main`; deleted with `git branch -d`.)
+  - Earlier decision was to skip, same reason as 2.3. Changed on 6 Dec 2026 for the same reason.
 - [x] 2.5 Write the commit format (`type: short description`) and the PR rule into the project `CLAUDE.md` [G4, G5].
 - [x] 2.6 Pin one `typescript` major across `web` and `mcp-server`, or write down why they differ [A11]. Needs your yes (version change).
   - Done: both on TypeScript 7.0.2. Typecheck, build and tests pass.
@@ -69,7 +69,7 @@ Rules for the fix pass:
   - Done: `supabase@2.122.1` in scripts.
 - [x] 2.9 Decide pinning for `^` ranges: exact versions in `package.json`, or keep `^` with the lockfile and write that rule down [X4]. Needs you.
   - Decision: keep `^` ranges, rely on the lockfile. Rule written in `CLAUDE.md`.
-- [ ] 2.10 Move `vite` 7 to 8 together with `@vitejs/plugin-react` 5 to 6 (Dependabot PR 15 fails at `npm ci`: plugin-react 5.1.0 does not allow Vite 8). Vite 8 uses a new build engine (Rolldown), so check `npm run dev` and `npm run build` by hand and read the migration notes first. Needs your yes (major versions) [X4].
+- [x] 2.10 Move `vite` 7 to 8 together with `@vitejs/plugin-react` 5 to 6 (Dependabot PR 15 fails at `npm ci`: plugin-react 5.1.0 does not allow Vite 8). Vite 8 uses a new build engine (Rolldown), so check `npm run dev` and `npm run build` by hand and read the migration notes first. Needs your yes (major versions) [X4]. (Done: vite 8.4.1, plugin-react 6.3.1. Clean `npm ci`, build, 183 tests, tsc and lint pass; the dev server starts and serves pages. Hot reload not checked in a browser.)
   - Source: Dependabot PR 15 (closed or left open). Do it on its own branch, with one PR.
 
 ## Phase 3. Security fixes 🔒 (branch `fix/security`)
