@@ -38,3 +38,13 @@ describe("clientIp", () => {
     expect(clientIp(" , ", "10.0.0.5")).toBe("10.0.0.5");
   });
 });
+
+describe("RateLimiter map size", () => {
+  it("never holds more than maxKeys keys, and still limits a key it keeps", () => {
+    const rl = new RateLimiter(2, 60_000, 3);
+    for (let i = 0; i < 20; i++) rl.hit(`ip-${i}`, 1000 + i);
+    expect((rl as unknown as { hits: Map<string, unknown> }).hits.size).toBeLessThanOrEqual(3);
+    expect(rl.hit("ip-19", 1100).ok).toBe(true);
+    expect(rl.hit("ip-19", 1101).ok).toBe(false);
+  });
+});
