@@ -18,3 +18,7 @@ supabase/functions/.env
 
 # Local session handoff notes
 HANDOFF.md
+
+# Local tools and recordings
+video/
+.claude/launch.json

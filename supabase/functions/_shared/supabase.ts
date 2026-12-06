@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.118.0";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { UserError } from "./cors.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;

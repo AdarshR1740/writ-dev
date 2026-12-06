@@ -23,7 +23,7 @@ function Supabase {
   # Explicit parameter: in Windows PowerShell 5.1, splatting @args to npx passed nothing,
   # so every command ran as a bare "supabase" and printed its help.
   param([Parameter(ValueFromRemainingArguments = $true)][string[]]$CliArgs)
-  & npx -y supabase@2 $CliArgs
+  & npx -y supabase@2.122.1 $CliArgs
   if ($LASTEXITCODE -ne 0) {
     Write-Host "supabase $($CliArgs -join ' ') failed (exit $LASTEXITCODE). See the message above." -ForegroundColor Red
     exit 1
@@ -31,12 +31,12 @@ function Supabase {
 }
 
 Write-Host "1/5 Checking you're signed in to Supabase (the first run downloads the Supabase CLI; this can take a minute)..."
-& npx -y supabase@2 projects list *> $null
+& npx -y supabase@2.122.1 projects list *> $null
 if ($LASTEXITCODE -ne 0) {
   Write-Host ""
   Write-Host "    You're not signed in yet. When asked, press Enter to open the browser and sign in."
   Write-Host "    No browser? Stop with Ctrl+C, create a token at https://supabase.com/dashboard/account/tokens,"
-  Write-Host "    run: npx -y supabase@2 login --token <your-token>   then run this script again."
+  Write-Host "    run: npx -y supabase@2.122.1 login --token <your-token>   then run this script again."
   Write-Host ""
   Supabase login
 }
@@ -68,7 +68,7 @@ Write-Host "3/5 Applying the database migrations..."
 Supabase db push
 
 Write-Host "4/5 Setting the key-encryption secret (once) and deploying the functions..."
-$secrets = (& npx -y supabase@2 secrets list --project-ref $Ref 2>$null) -join "`n"
+$secrets = (& npx -y supabase@2.122.1 secrets list --project-ref $Ref 2>$null) -join "`n"
 if ($secrets -match "KEY_ENCRYPTION_SECRET") {
   Write-Host "    KEY_ENCRYPTION_SECRET is already set; keeping it."
 } else {
@@ -83,7 +83,7 @@ Supabase functions deploy @functions --project-ref $Ref --use-api
 Write-Host "5/5 Pointing the web app at the project (web\.env.local, git-ignored)..."
 $anon = $null
 try {
-  $keys = (& npx -y supabase@2 projects api-keys --project-ref $Ref -o json 2>$null) -join "" | ConvertFrom-Json
+  $keys = (& npx -y supabase@2.122.1 projects api-keys --project-ref $Ref -o json 2>$null) -join "" | ConvertFrom-Json
   $key = $keys | Where-Object { $_.name -eq "anon" } | Select-Object -First 1
   if (-not $key) { $key = $keys | Where-Object { $_.type -eq "publishable" } | Select-Object -First 1 }
   if ($key) { $anon = $key.api_key }

@@ -13,7 +13,7 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@tiptap/extension-table": "^3.33.0",
     "@tiptap/markdown": "^3.33.0",
     "@tiptap/pm": "^3.33.0",
@@ -34,7 +34,7 @@
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.1.0",
     "oxlint": "^1.96.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vite": "^7.1.12",
     "vitest": "^5.1.0"
   }

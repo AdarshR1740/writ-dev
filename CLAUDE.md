@@ -7,3 +7,13 @@
 - Only a migration that has never been applied anywhere may be changed.
 - When a tool reports "migration not applied" and the database was migrated, check the object itself first (for example the
   function's signature in `pg_proc`): it may exist in an older form.
+
+## Git and pull requests
+- Never commit to `main`. Work on a branch named `type/short-name` (for example `chore/ci`, `fix/search-escape`).
+- Commit message format: `type: short description`. Types: `feat`, `fix`, `docs`, `chore`, `ci`, `build`, `test`, `refactor`.
+- One commit per thing. Merge only through a pull request with CI green (`web`, `mcp-server`, `edge-functions`).
+
+## Dependencies
+- `package.json` keeps `^` ranges. The lockfile fixes exact versions, and CI uses `npm ci`.
+- Keep one version of `typescript` and `@supabase/supabase-js` across `web`, `mcp-server` and the edge functions.
+- Pin the Supabase CLI to an exact version in scripts (never `supabase@2` or `latest`).
