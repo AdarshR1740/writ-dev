@@ -45,44 +45,16 @@ Three prompts:
 - `onboarding` (type `/writ:onboarding`; older Claude Code versions list it as `/mcp__writ__onboarding`): start here if you're new. It shows a skimmable guide to what you can do with Writ in Claude, then checks where you stand and takes you through what is left: create your company, then build your house file (ICP, core voice, positioning, optional strategy notes) from material you share, a link to your website or blog, or a short interview, saving each document only when you approve it. It ends by pointing you to `new_piece`. It mirrors the four-step setup in the web app, minus the AI key, which drafting in Claude doesn't need.
 - `write_section` carries Writ's drafting rules (approved research only, sources linked in line, H3/H4 headings, the company's voice).
 
-## Set up (Claude Desktop or Claude Code)
+## Set up
 
 ```bash
 npm install
 npm run build
 ```
 
-Settings, the same project and login as the Writ web app (the anon key is in the web app's `.env.local` as `VITE_SUPABASE_ANON_KEY`; never use the service-role key):
+The server runs hosted. Setup, the OAuth app and the settings file are in [../docs/hosting.md](../docs/hosting.md). Add `https://<your host>/mcp` as a custom connector in claude.ai (Settings, Connectors), enter the OAuth app's client ID and secret under advanced settings, then sign in with your Writ account. No password is stored on your machine.
 
-- `WRIT_SUPABASE_URL`
-- `WRIT_SUPABASE_ANON_KEY`
-- `WRIT_EMAIL`
-- `WRIT_PASSWORD`
-
-**Claude Code**
-
-```bash
-claude mcp add-json writ --scope user '{"command":"node","args":["D:/projects/writ-dev/mcp-server/dist/index.js"],"env":{"WRIT_SUPABASE_URL":"...","WRIT_SUPABASE_ANON_KEY":"...","WRIT_EMAIL":"...","WRIT_PASSWORD":"..."}}'
-```
-
-**Claude Desktop** (`claude_desktop_config.json`)
-
-```json
-{
-  "mcpServers": {
-    "writ": {
-      "command": "node",
-      "args": ["D:/projects/writ-dev/mcp-server/dist/index.js"],
-      "env": {
-        "WRIT_SUPABASE_URL": "...",
-        "WRIT_SUPABASE_ANON_KEY": "...",
-        "WRIT_EMAIL": "...",
-        "WRIT_PASSWORD": "..."
-      }
-    }
-  }
-}
-```
+The local stdio server (`node dist/index.js`) has no sign-in and its tools answer with an error. It stays only so the tests and the contract and docs scripts can list the tools.
 
 Then run the `onboarding` prompt for a guided tour, or ask Claude, for example: *"Use the write_section prompt for section … of SI-0012"*, or *"Show my Writ pieces."*
 
@@ -94,10 +66,9 @@ Every format gets the full blog workflow, with every step switched on: scope, re
 
 - A piece can go from idea to a first draft in chat (`new_piece`), or you can start from a piece that already exists and draft a prepared section with `write_section`. Sign-off, review, the alignment and SEO checks, and publishing stay in the web app.
 - Research Claude finds is saved as unreviewed, with quotes that are **not** checked against the pages (the web app's own search verifies them). The writer approves each item, and Writ's rules still apply. Saving research needs the `add_research_findings` migration applied in Writ.
-- The `new_piece` walkthrough works in the Claude Code terminal. The Claude desktop app currently fails to run MCP prompts from local servers (a reported app bug), so use it there only once that is fixed.
+- Use the hosted connector. The old note that the Claude desktop app fails to run MCP prompts from local servers no longer matters, because there is no local sign-in. Check that the `new_piece` prompt runs from the hosted connector in the app you use.
 - Saved drafts are marked as AI drafts, so sign-off still says the section started from one. The separate editorial-record event Writ writes for its own AI drafts (`section_ai_drafted`) is **not** written yet: clients can't insert those rows. Adding it means one small edge function in Writ.
-- The password sits in the client's config file on the writer's machine. Fine for a trial with friends; a real release should use a browser sign-in (OAuth) instead.
-- Local (stdio) only. A hosted version for Claude's web connector comes later.
+- Sign-in is the hosted server's browser sign-in (OAuth). No password is stored on the writer's machine. The old local password mode was removed.
 
 ## Develop
 

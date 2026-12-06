@@ -20,6 +20,7 @@ Rules for the fix pass:
   - Answer: GitHub ruleset exists. CI does not yet (Phase 1).
 - [x] 0.2 Decide: keep or drop the stdio password mode (`WRIT_EMAIL`, `WRIT_PASSWORD`) in `mcp-server` [X13]. Needs you.
   - Decision: drop stdio password mode. Keep hosted OAuth only.
+  - Reopened and confirmed on 6 Dec 2026: drop it now, so the same feature is not worked on twice. Done in 3.11.
 - [x] 0.3 Decide: should the History page show piece IDs to users? [U8]. Needs you.
   - Decision: keep piece IDs on the History page (helps tracing).
 - [x] 0.4 Say whether `diff-reviewer`, `secure-reviewer` or plan reviews were ever run on past work [S2, S3]. Needs you.
@@ -84,7 +85,7 @@ Rules for the fix pass:
 - [x] 3.8 Replace the string-built filter in `PieceHistory.tsx:23` with two queries or a typed filter [P6].
 - [x] 3.9 Add security headers (HSTS, CSP, `X-Content-Type-Options`, frame options) to `deploy/writ.caddy` [O11].
 - [x] 3.10 Add a key version to stored provider keys and a re-encrypt script for key rotation (new migration, number > `20261207000000`) [O13, O14]. Write the rotation steps in the runbook (7.3).
-- [ ] 3.11 If 0.2 says drop it: remove stdio password mode and `WRIT_PASSWORD` from `.env.example` [X13]. **Deferred (2026-12-06): keep stdio password mode for now.**
+- [x] 3.11 If 0.2 says drop it: remove stdio password mode and `WRIT_PASSWORD` from `.env.example` [X13]. (Done 6 Dec 2026: `client.ts` removed, `.env.example` now lists the hosted settings, README and COMPATIBILITY updated. The stdio transport stays for tests and the contract and docs scripts; its tool calls answer "Sign-in over stdio was removed". The hosted server redeployed at `108d8e1` and has all 32 tools.)
 - [x] 3.12 Write `SECURITY.md` (how to report, what is protected) [X15].
 - [x] 3.13 Run `secure-reviewer` on the whole phase [X16].
 
