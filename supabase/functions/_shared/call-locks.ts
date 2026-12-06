@@ -13,6 +13,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { admin } from "./supabase.ts";
 import { UserError } from "./cors.ts";
+import { logError } from "./log.ts";
 
 export type LockScope = "scope" | "research" | "outline" | "section" | "final";
 export type Need = { scope: LockScope; sectionId?: string | null };
@@ -46,10 +47,15 @@ export async function callLockScope<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await store.run(s, fn);
   } finally {
+    // A lock that cannot be released is not worth failing the step for (the work is done, and the lock runs out with its lease),
+    // but the failure is logged: `rpc` returns its error instead of throwing, so it has to be looked at.
     await Promise.all(s.held.filter((h) => h.token).map((h) =>
       Promise.resolve(admin.rpc("call_lock_release", {
         target_piece: h.pieceId, lock_scope: h.scope, target_section: h.sectionId, client: h.client, lock_token: h.token,
-      })).catch(() => undefined)));
+      })).then(
+        (r) => { if (r.error) logError("call_lock_release_failed", r.error, { piece_id: h.pieceId, scope: h.scope }); },
+        (err) => logError("call_lock_release_failed", err, { piece_id: h.pieceId, scope: h.scope }),
+      )));
   }
 }
 

@@ -39,7 +39,7 @@ async function wp(site: string, path: string, auth: string, init: RequestInit = 
     body: typeof init.body === "string" ? init.body : null,
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { Authorization: auth, "Content-Type": "application/json", Accept: "application/json", ...(init.headers ?? {}) },
-  }).catch(() => null);
+  }).catch(() => null); // not ignored: no answer is reported just below
   if (!res) throw new UserError("Couldn't reach the site. Check the address and that it's online.", 502);
   if (res.status >= 300 && res.status < 400) {
     throw new UserError("The site redirected. Use its final address (for example with or without www).");

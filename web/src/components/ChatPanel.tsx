@@ -77,7 +77,8 @@ export function ChatPanel({ kind, pieceId, messages, placeholder, beforeSend, on
     } catch (err) {
       if (message) setText((current) => current || message);
       setError(errorMessage(err));
-      // A send that failed part-way may still have saved the writer's message.
+      // A send that failed part-way may still have saved the writer's message. If this reload fails too, the writer already
+      // sees the send error above, so a second message would only repeat it.
       await onSent().catch(() => undefined);
     } finally {
       setSending(null);

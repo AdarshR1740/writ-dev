@@ -1115,7 +1115,7 @@ function FixPanel({ piece, includeGaps, quiet, analysisSig, actionable, stateSig
     try {
       return JSON.parse(sessionStorage.getItem(storeKey) ?? "[]") as unknown[];
     } catch {
-      return [];
+      return []; // storage unavailable or the saved Undo list is unreadable: start with none (Undo only lasts for this tab anyway)
     }
   });
   const setSnapshots = (update: (s: unknown[]) => unknown[]) => setSnapshotList((s) => {
