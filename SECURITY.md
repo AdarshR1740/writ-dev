@@ -22,7 +22,7 @@ This is a small project run by one person. Expect a first answer within about a 
 
 ## Known limits
 
-- **DNS rebinding.** Deno's `fetch` cannot be pinned to the address we checked. A hostile DNS server could answer differently between the check and the connection. We check twice and drop the page if the second answer is private. This lowers the risk but does not remove it.
+- **DNS rebinding.** Fetches of addresses people type (URL sources, local-model addresses, WordPress sites) look the name up once, refuse any private answer, and connect to the checked address (`_shared/pinned-fetch.ts`). The https certificate is still checked against the real host name. If the runtime cannot make raw connections, these fetches fail closed. Setting `PINNED_FETCH=off` is an explicit opt-in to the plain `fetch` with a second check after the answer (weaker: it lowers the risk but does not remove it). Calls to the AI providers' own fixed addresses are not covered, because people do not choose those addresses.
 - **Rate limits live in memory.** They reset when the MCP service restarts. That is enough for one server.
 - **CSP is report-only.** Nothing is blocked yet.
 - **Key rotation is manual.** See the steps below.

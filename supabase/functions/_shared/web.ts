@@ -2,7 +2,7 @@
 // verification, and checking local-model endpoints.
 
 import { UserError } from "./cors.ts";
-import { isPrivateAddress } from "./ip.ts";
+import { resolvePublic, safeFetch } from "./pinned-fetch.ts";
 
 // Sites that block automated fetching. Users paste these instead.
 export const PASTE_ONLY_DOMAINS = [
@@ -22,21 +22,10 @@ export function isPasteOnly(host: string): boolean {
   return PASTE_ONLY_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+/** Refuse a host that does not resolve or has any private address. `safeFetch` repeats this and then connects to the checked address. */
 export async function assertPublicHost(host: string): Promise<void> {
-  if (/^[\d.]+$/.test(host) || host.includes(":") || host === "localhost" || !host.includes(".")) {
-    throw new UserError("Use a public web address.");
-  }
-  const addrs = [
-    ...(await Deno.resolveDns(host, "A").catch(() => [] as string[])),
-    ...(await Deno.resolveDns(host, "AAAA").catch(() => [] as string[])),
-  ];
-  if (addrs.length === 0) throw new UserError("That address doesn't resolve. Check the URL.");
-  if (addrs.some(isPrivateAddress)) throw new UserError("Use a public web address.");
+  await resolvePublic(host);
 }
-
-// Deno's fetch cannot be pinned to a checked address, so a hostile DNS server could answer
-// differently between the check and the connection (DNS rebinding). We check before and
-// after the request, and drop the page if the second answer is not public.
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 function decodeEntities(s: string): string {
@@ -89,12 +78,12 @@ export async function fetchPage(raw: string): Promise<PageResult> {
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new UserError("Use an http or https address.");
   const host = url.hostname.toLowerCase();
   if (isPasteOnly(host)) return { ok: false, paste: true, reason: `${host} blocks automated fetching. Paste the text instead.` };
-  await assertPublicHost(host);
+  await assertPublicHost(host); // a refusal here is shown as it is, not as "didn't respond"
 
   let res: Response;
   try {
-    res = await fetch(url, {
-      redirect: "manual",
+    res = await safeFetch(url, {
+      maxBytes: MAX_BYTES,
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; WriterBot/1.0)", Accept: "text/html,text/plain" },
     });
@@ -110,9 +99,6 @@ export async function fetchPage(raw: string): Promise<PageResult> {
   if (!/text\/html|text\/plain|application\/xhtml/i.test(type)) {
     return { ok: false, paste: true, reason: "That address isn't a web page. Upload the file instead." };
   }
-  // Defence in depth only: this check runs after the request was sent, so it cannot stop the first request.
-  // The check before the fetch is the real guard.
-  await assertPublicHost(host);
   const buf = new Uint8Array(await res.arrayBuffer());
   if (buf.byteLength > MAX_BYTES) return { ok: false, paste: true, reason: "The page is too large to fetch. Paste the part you need." };
   const html = new TextDecoder().decode(buf);

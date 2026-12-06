@@ -6,6 +6,7 @@ import { handle, json, UserError } from "../_shared/cors.ts";
 import { admin, requireRole, requireUser } from "../_shared/supabase.ts";
 import { decrypt, encrypt } from "../_shared/crypto.ts";
 import { assertPublicHost } from "../_shared/web.ts";
+import { safeFetch } from "../_shared/pinned-fetch.ts";
 import { publishBody } from "../_shared/schemas.ts";
 import { readBody } from "../_shared/validate.ts";
 
@@ -32,9 +33,9 @@ function basicAuth(username: string, password: string): string {
 
 async function wp(site: string, path: string, auth: string, init: RequestInit = {}): Promise<Response> {
   await assertPublicHost(new URL(site).hostname);
-  const res = await fetch(`${site}/wp-json/wp/v2${path}`, {
-    ...init,
-    redirect: "manual",
+  const res = await safeFetch(`${site}/wp-json/wp/v2${path}`, {
+    method: init.method,
+    body: typeof init.body === "string" ? init.body : null,
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { Authorization: auth, "Content-Type": "application/json", Accept: "application/json", ...(init.headers ?? {}) },
   }).catch(() => null);

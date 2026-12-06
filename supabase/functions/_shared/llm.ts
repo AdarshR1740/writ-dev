@@ -8,6 +8,7 @@ import { decrypt } from "./crypto.ts";
 import { UserError } from "./cors.ts";
 import { costUsd, DEFAULT_MODELS, type Provider, type TaskType } from "./models.ts";
 import { assertPublicHost } from "./web.ts";
+import { safeFetch } from "./pinned-fetch.ts";
 
 import { logError } from "./log.ts";
 export type JsonSchema = Record<string, unknown>;
@@ -221,9 +222,8 @@ async function callLocal(conn: Connection, call: ModelCall): Promise<RawOut> {
   await assertPublicHost(new URL(conn.baseUrl).hostname);
   let res: Response;
   try {
-    res = await fetch(localEndpoint(conn.baseUrl, "/chat/completions"), {
+    res = await safeFetch(localEndpoint(conn.baseUrl, "/chat/completions"), {
       method: "POST",
-      redirect: "manual",
       signal: AbortSignal.timeout(140_000),
       headers: {
         "Content-Type": "application/json",
@@ -383,8 +383,7 @@ export async function verifyKey(provider: Provider, apiKey: string, baseUrl?: st
       throw new UserError("That address isn't valid. It should look like https://my-tunnel.example.com/v1");
     }
     await assertPublicHost(host);
-    const res = await fetch(localEndpoint(baseUrl, "/models"), {
-      redirect: "manual",
+    const res = await safeFetch(localEndpoint(baseUrl, "/models"), {
       signal: AbortSignal.timeout(15_000),
       headers: apiKey && apiKey !== "none" ? { Authorization: `Bearer ${apiKey}` } : {},
     }).catch(() => null);
@@ -450,8 +449,7 @@ export async function listModels(provider: Provider, apiKey: string, baseUrl?: s
   }
   if (!baseUrl) throw new UserError("The local model has no address. Add it again in AI settings.");
   await assertPublicHost(new URL(baseUrl).hostname);
-  const res = await fetch(localEndpoint(baseUrl, "/models"), {
-    redirect: "manual",
+  const res = await safeFetch(localEndpoint(baseUrl, "/models"), {
     signal: timeout,
     headers: apiKey && apiKey !== "none" ? { Authorization: `Bearer ${apiKey}` } : {},
   });
