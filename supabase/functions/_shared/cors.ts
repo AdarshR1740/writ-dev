@@ -1,13 +1,24 @@
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { logError } from "./log.ts";
+import { allowedOrigin, parseAllowedOrigins } from "./origin.ts";
+
+// Only the app's own origins may call these functions from a browser (see origin.ts).
+// Set ALLOWED_ORIGINS (comma-separated) to change the list.
+const ALLOWED = parseAllowedOrigins(Deno.env.get("ALLOWED_ORIGINS"));
+
+function corsFor(req: Request): Record<string, string> {
+  const origin = allowedOrigin(req.headers.get("Origin"), ALLOWED);
+  return {
+    ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
@@ -19,16 +30,23 @@ export class UserError extends Error {
   }
 }
 
+function withCors(res: Response, req: Request): Response {
+  for (const [k, v] of Object.entries(corsFor(req))) res.headers.set(k, v);
+  return res;
+}
+
 export function handle(fn: (req: Request) => Promise<Response>) {
   return async (req: Request): Promise<Response> => {
-    if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-    if (req.method !== "POST") return json({ error: "Use POST." }, 405);
+    if (req.method === "OPTIONS") return withCors(new Response("ok"), req);
+    if (req.method !== "POST") return withCors(json({ error: "Use POST." }, 405), req);
     try {
-      return await fn(req);
+      return withCors(await fn(req), req);
     } catch (err) {
-      if (err instanceof UserError) return json({ error: err.message, ...(err.extra ?? {}) }, err.status);
-      console.error(err);
-      return json({ error: "Something went wrong on the server. Try again." }, 500);
+      if (err instanceof UserError) {
+        return withCors(json({ error: err.message, ...(err.extra ?? {}) }, err.status), req);
+      }
+      logError("unhandled_error", err);
+      return withCors(json({ error: "Something went wrong on the server. Try again." }, 500), req);
     }
   };
 }

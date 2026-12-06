@@ -30,6 +30,7 @@ import {
 import { EXTRACT_QUOTED, extractSystem, searchSystem } from "../_shared/research-prompts.ts";
 import { promptSet } from "../_shared/prompt-overrides.ts";
 
+import { logError } from "../_shared/log.ts";
 const DEFAULT_MAX_SEARCHES = 6;
 const MAX_SOURCE_CHARS = 300_000;
 
@@ -199,7 +200,7 @@ async function recordUsage(piece: Piece, userId: string, task: string, model: st
     output_tokens: r.outputTokens,
     cost_usd: cost,
   });
-  if (error) console.error("usage insert failed", error);
+  if (error) logError("usage_insert_failed", error);
   return cost;
 }
 

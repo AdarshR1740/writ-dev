@@ -2,6 +2,7 @@
 // by key and gets the company's version if it has one, otherwise the built-in text.
 
 import { admin } from "./supabase.ts";
+import { logError } from "./log.ts";
 
 export type PromptSet = (key: string, builtIn: string) => string;
 
@@ -11,7 +12,7 @@ export const BUILT_IN: PromptSet = (_key, builtIn) => builtIn;
 export async function promptSet(companyId: string): Promise<PromptSet> {
   const { data, error } = await admin.from("prompt_overrides").select("prompt_key, text").eq("company_id", companyId);
   // If the lookup fails, fall back to the built-in prompts rather than stopping the writer's work.
-  if (error) console.error("prompt overrides lookup failed", error);
+  if (error) logError("prompt_overrides_lookup_failed", error);
   const mine = new Map((data ?? []).map((r) => [r.prompt_key as string, r.text as string]));
   return (key, builtIn) => mine.get(key) ?? builtIn;
 }

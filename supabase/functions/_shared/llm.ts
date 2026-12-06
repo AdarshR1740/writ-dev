@@ -9,6 +9,7 @@ import { UserError } from "./cors.ts";
 import { costUsd, DEFAULT_MODELS, type Provider, type TaskType } from "./models.ts";
 import { assertPublicHost } from "./web.ts";
 
+import { logError } from "./log.ts";
 export type JsonSchema = Record<string, unknown>;
 
 export interface ModelCall {
@@ -117,7 +118,7 @@ export async function recordUsage(
     output_tokens: r.outputTokens,
     cost_usd: r.costUsd,
   });
-  if (error) console.error("usage insert failed", error);
+  if (error) logError("usage_insert_failed", error);
 }
 
 interface RawOut {
