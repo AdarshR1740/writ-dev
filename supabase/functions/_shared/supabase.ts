@@ -17,12 +17,14 @@ export async function requireUser(req: Request): Promise<{ id: string; email: st
   return { id: data.user.id, email: data.user.email ?? "" };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function requireRole(
   userId: string,
   companyId: string,
   role: "member" | "editor",
 ): Promise<void> {
-  if (typeof companyId !== "string" || !companyId) throw new UserError("Missing company.");
+  if (typeof companyId !== "string" || !UUID.test(companyId)) throw new UserError("Missing or invalid company.");
   const { data, error } = await admin
     .from("memberships")
     .select("role")
