@@ -18,7 +18,7 @@
     "@tiptap/markdown": "^3.33.0",
     "@tiptap/pm": "^3.33.0",
     "@tiptap/react": "^3.33.0",
-    "@tiptap/starter-kit": "^3.33.0",
+    "@tiptap/starter-kit": "^3.35.1",
     "diff": "^8.0.2",
     "docx": "9.9.0",
     "mammoth": "^1.11.0",
