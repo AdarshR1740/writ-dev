@@ -14,6 +14,7 @@ import { normalise } from "../lib/recipes";
 import { asDepth, blankMainWithSubs, DEPTH_LABELS, groupEnd, moveGroup, moveSub, setLevel, type Draft } from "../lib/outlineRows";
 import { outlineView } from "../lib/stepViews";
 import { useEditLock, withShortLock } from "../lib/locks";
+import { isDeleting } from "../lib/deleting";
 import { LockBanner } from "./LockBanner";
 
 /** The piece's working title and primary keyword, editable on the outline. Each is saved when you leave its box. */
@@ -185,8 +186,10 @@ export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; on
     if (sig === outlineSig(data.sections)) forceSave.current = false;
     if (sig === outlineSig(data.sections) || sig === failedSig.current) return;
     const t = window.setTimeout(async () => {
+      if (isDeleting(piece.id)) return;
       // Someone else may have taken the outline since the last edit: then nothing is saved, and the banner says why.
       if (!(await lock.ensure())) { forceSave.current = false; return; }
+      if (isDeleting(piece.id)) return;
       // Is what is saved still what this tab loaded? If not, someone saved in between and this tab must not overwrite it unasked.
       if (!forceSave.current) {
         const saved = await savedOutlineSig(piece.id);
@@ -202,6 +205,7 @@ export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; on
         setSaveState("idle");
       } catch (e) {
         failedSig.current = sig;
+        if (isDeleting(piece.id)) { setSaveState("idle"); return; }
         setActionError(errorMessage(e));
         setSaveState("error");
       }

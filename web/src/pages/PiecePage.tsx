@@ -14,6 +14,7 @@ import { WritingStep } from "../components/WritingStep";
 import { ImagePromptsStep } from "../components/ImagePromptsStep";
 import { SignOffStep } from "../components/SignOffStep";
 import { LockBanner } from "../components/LockBanner";
+import { PieceMenu } from "../components/PieceMenu";
 import { useEditLock, withShortLock } from "../lib/locks";
 
 export function PiecePage() {
@@ -55,12 +56,15 @@ export function PiecePage() {
         <span className="eyebrow"><Link to="/pieces">Write</Link> · <span className="id">{piece.code} v{piece.version}</span></span>
         <div className="row" style={{ alignItems: "flex-start" }}>
           <h1 style={{ flex: 1 }}>{piece.title}</h1>
-          {piece.stage === "done" && (
-            <div className="row" style={{ gap: 6 }}>
-              <button type="button" className="btn" onClick={() => setRevising(true)}>Revise</button>
-              <Link to={`/repurpose/new?from=${piece.id}`} className="btn">Repurpose</Link>
-            </div>
-          )}
+          <div className="row" style={{ gap: 6 }}>
+            {piece.stage === "done" && (
+              <>
+                <button type="button" className="btn" onClick={() => setRevising(true)}>Revise</button>
+                <Link to={`/repurpose/new?from=${piece.id}`} className="btn">Repurpose</Link>
+              </>
+            )}
+            <PieceMenu piece={piece} />
+          </div>
         </div>
         <p className="muted small">
           {piece.primary_keyword && <><span>{piece.primary_keyword}</span> · </>}
