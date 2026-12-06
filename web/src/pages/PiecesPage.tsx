@@ -78,8 +78,6 @@ function PieceList({ pieces, formats, paged }: { pieces: Row[]; formats: { id: s
   const [tab, setTab] = useState<"active" | "done" | null>(null);
   const [format, setFormat] = useState("");
   const [older, setOlder] = useState(false);
-  // Tabs, counts, search and filters work over the pieces on screen, so while one is on, the rest are loaded first.
-  useLoadAllWhile(paged, query.trim().length > 0 || format !== "" || older);
   // A "+" after a count means more pieces are still to load, so the count is a floor.
   const plus = paged.hasMore ? "+" : "";
   // Pieces whose written text matches the search (checked on the server).
@@ -103,6 +101,9 @@ function PieceList({ pieces, formats, paged }: { pieces: Row[]; formats: { id: s
   const doneCount = base.length - activeCount;
   // Open on "In progress", or on "Done" when nothing is in progress.
   const view = tab ?? (activeCount > 0 ? "active" : "done");
+  // Tabs, counts, search and filters work over the pieces on screen, so while one is on, the rest are loaded first. So is the
+  // opening tab when the newest 50 are all done: older pieces may still be in progress.
+  useLoadAllWhile(paged, q.length > 0 || format !== "" || older || (tab === null && activeCount === 0));
   const shown = q
     ? base.filter((p) => `${p.code} ${p.title} ${p.primary_keyword} ${p.topic}`.toLowerCase().includes(q) || textHits.has(p.id))
     : base.filter((p) => (view === "active") === (p.stage !== "done"));

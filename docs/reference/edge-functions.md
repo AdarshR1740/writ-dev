@@ -79,13 +79,13 @@ A failed answer is a non-2xx status with `{ error, code, field?, ... }`:
 | `forbidden` | 403 | Not a member, or not an editor | Show `error` |
 | `not_found` | 404 | The piece, document or item is not there or not visible | Reload the list |
 | `method_not_allowed` | 405 | Not a POST | A bug in the caller |
-| `conflict` | 409 | The default for a 409 that names no more exact code. Nothing sends it today (the only 409 is `edit_locked`) | Reload and try again |
+| `conflict` | 409 | The default for a 409 that names no more exact code. Nothing sends it today (both 409s are `edit_locked`) | Reload and try again |
 | `too_large` | 413 | The request body is over the cap | Send less |
 | `model_failed` | 422 | The model declined, or its answer was cut off | Show `error`; rephrase or send less |
 | `rate_limited` | 429 | Too many requests | Wait and try again |
 | `server_error` | 500 | A fault nobody planned for. Carries `ref`, also in the log | Run again; quote `ref` if it repeats |
 | `upstream_failed` | 502 | The AI provider or a site we call did not answer | Try again later |
-| `edit_locked` | 409 | Someone else holds the lock. May carry `unsaved` | Show `error`; offer the unsaved result |
+| `edit_locked` | 409 | Someone else holds the lock (before the step, nothing was spent), or took it over while the step ran (then it carries `unsaved`) | Show `error`; offer the unsaved result |
 | `unknown_task` | 400 | The `task` is not known to this version | Reload the page |
 
 When no answer comes back at all (offline, a redeploy, a timeout), `callFunction` throws a `CallError` with code `unreachable`.

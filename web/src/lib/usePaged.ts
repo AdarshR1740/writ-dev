@@ -16,18 +16,27 @@ export function usePaged<T extends { id: string }>(fetchRange: FetchRange<T>, de
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
   const rowsRef = useRef<T[]>([]);
+  const moreRef = useRef(false);
   const busyRef = useRef(false);
   const fetchRef = useRef(fetchRange);
   fetchRef.current = fetchRange;
 
-  const show = (next: T[], more: boolean) => { rowsRef.current = next; setRows(next); setHasMore(more); setError(null); };
+  const show = (next: T[], more: boolean) => {
+    rowsRef.current = next;
+    moreRef.current = more;
+    setRows(next);
+    setHasMore(more);
+    // Cut off: the list holds MAX_ROWS rows and still has more, so no further request is made.
+    setCapped(more && next.length >= MAX_ROWS);
+    setError(null);
+  };
 
   const first = useCallback(async (count: number) => {
     const id = ++seq.current;
     setLoading(true);
     try {
       const r = await fetchRows(fetchRef.current, 0, count);
-      if (id === seq.current) { show(r.rows, r.more); setCapped(false); }
+      if (id === seq.current) show(r.rows, r.more);
     } catch (err) {
       if (id === seq.current) setError(errorMessage(err));
     } finally {
@@ -35,7 +44,16 @@ export function usePaged<T extends { id: string }>(fetchRange: FetchRange<T>, de
     }
   }, deps);
 
-  useEffect(() => { rowsRef.current = []; void first(PAGE_SIZE); }, [first]);
+  // A new list (another company, another mode): drop the old one at once, so nothing of it stays on screen or drives a request.
+  useEffect(() => {
+    rowsRef.current = [];
+    moreRef.current = false;
+    setRows(null);
+    setHasMore(false);
+    setCapped(false);
+    setError(null);
+    void first(PAGE_SIZE);
+  }, [first]);
 
   /** Loads up to `count` more rows; answers with every row on screen afterwards (the export needs them all). */
   const more = useCallback(async (count: number): Promise<T[]> => {
@@ -45,7 +63,7 @@ export function usePaged<T extends { id: string }>(fetchRange: FetchRange<T>, de
     const id = seq.current;
     try {
       const r = await fetchRows(fetchRef.current, rowsRef.current.length, count);
-      if (id === seq.current) { show(mergeRows(rowsRef.current, r.rows), r.more); setCapped(r.more && count > PAGE_SIZE); }
+      if (id === seq.current) show(mergeRows(rowsRef.current, r.rows), r.more);
     } catch (err) {
       if (id === seq.current) setError(errorMessage(err));
     } finally {
@@ -64,7 +82,11 @@ export function usePaged<T extends { id: string }>(fetchRange: FetchRange<T>, de
     /** True when every row was asked for and the list still has more: it is cut off at MAX_ROWS. */
     capped,
     loadMore: () => more(PAGE_SIZE),
-    loadAll: () => more(MAX_ROWS - rowsRef.current.length),
+    /** Loads the rest. `complete` is false when something failed or the list is cut off: the rows are then only part of it. */
+    loadAll: async () => {
+      const all = await more(MAX_ROWS - rowsRef.current.length);
+      return { rows: all, complete: !moreRef.current };
+    },
     reload: () => first(Math.max(PAGE_SIZE, rowsRef.current.length)),
   };
 }

@@ -99,7 +99,11 @@ export function CardsPage({ mode }: { mode: Mode }) {
 
   async function exportCsv() {
     // The file covers every card that matches, not only the ones loaded so far.
-    const everything = paged.hasMore ? await paged.loadAll() : (cards ?? []);
+    const { rows: everything, complete } = paged.hasMore ? await paged.loadAll() : { rows: cards ?? [], complete: true };
+    if (!complete) {
+      setActionError("Couldn't load all of your cards, so nothing was exported. Try again. A list over 5,000 cards cannot be exported yet.");
+      return;
+    }
     const blob = new Blob([cardsToCsv(matching(everything))], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -152,7 +156,8 @@ export function CardsPage({ mode }: { mode: Mode }) {
             <option value="internal">Internal only</option>
           </select>
           {allTags.length > 0 && (
-            <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filter by tag">
+            // The tags come from the cards on screen, so opening the list loads the rest first.
+            <select value={tag} onChange={(e) => setTag(e.target.value)} onFocus={() => { if (paged.hasMore) void paged.loadAll(); }} aria-label="Filter by tag">
               <option value="">All tags</option>
               {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>

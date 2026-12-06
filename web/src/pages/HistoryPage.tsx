@@ -49,7 +49,8 @@ export function HistoryPage() {
       .filter((g) => !query.trim() || `${g.code} ${g.latest.title}`.toLowerCase().includes(query.trim().toLowerCase()));
   }, [data, filter, query]);
 
-  if (error) return <ErrorText>{error}</ErrorText>;
+  // A failed "Load more" keeps the list on screen and shows the error above it; only a failed first load replaces the page.
+  if (error && !data) return <ErrorText>{error}</ErrorText>;
   if (!data) return <Loading />;
   const dueCount = groups.filter((g) => g.due).length;
 
@@ -58,12 +59,13 @@ export function HistoryPage() {
       <div className="page-head">
         <span className="eyebrow">{company.name}</span>
         <h1>History</h1>
+        <ErrorText>{error}</ErrorText>
         <Lede more={<>Finished pieces come up for review on a schedule; revise them or confirm they're still accurate.</>}>Every piece by its ID, with its versions and what was made from it.</Lede>
       </div>
       {data.pieces.length > 0 && <div className="toolbar">
         <Tabs value={filter} onChange={setFilter} options={[
           { value: "all", label: "All" },
-          { value: "due", label: `Review due${filter !== "due" && dueCount ? ` (${dueCount})` : ""}` },
+          { value: "due", label: `Review due${filter !== "due" && dueCount ? ` (${dueCount}${paged.hasMore ? "+" : ""})` : ""}` },
           { value: "progress", label: "In progress" },
         ]} />
         <span className="spacer" />
@@ -120,6 +122,7 @@ export function HistoryPage() {
           </tbody>
         </table>
       )}
+      {paged.hasMore && <p className="small muted">Older pieces are not loaded yet, so a version list, a "source updated" mark or a review count can be incomplete until you load more.</p>}
       <LoadMore paged={paged} count={data.pieces.length} what="pieces" />
       {compare && <CompareVersions versions={data.pieces.filter((p) => p.code === compare).sort((a, b) => a.version - b.version)} onClose={() => setCompare(null)} />}
     </div>

@@ -78,6 +78,7 @@ export async function takeCallLocks(userId: string, client: string, pieceId: str
       throw new UserError(
         `${r?.holder_label ?? "Someone"} is editing ${WORDS[n.scope]} in Writ${when(r?.since)}. Nothing was changed. Wait until they finish, or use "Take over" in the banner there.`,
         409,
+        { code: "edit_locked" },
       );
     }
     // Every call is counted, whether it took the lock or the tab already held it; the database lets go only after the last one.
