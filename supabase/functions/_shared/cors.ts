@@ -1,5 +1,6 @@
 import { logError } from "./log.ts";
 import { allowedOrigin, parseAllowedOrigins } from "./origin.ts";
+import { attachWarnings, collectWarnings } from "./warnings.ts";
 
 // Only the app's own origins may call these functions from a browser (see origin.ts).
 // Set ALLOWED_ORIGINS (comma-separated) to change the list.
@@ -40,7 +41,10 @@ export function handle(fn: (req: Request) => Promise<Response>) {
     if (req.method === "OPTIONS") return withCors(new Response("ok"), req);
     if (req.method !== "POST") return withCors(json({ error: "Use POST." }, 405), req);
     try {
-      return withCors(await fn(req), req);
+      // Warnings (see warnings.ts) are collected during the request and added to a successful JSON answer. If the step then
+      // fails, the error answer is sent as it is: the writer is already told the step failed, and the log keeps the details.
+      const { result, warnings } = await collectWarnings(() => fn(req));
+      return withCors(await attachWarnings(result, warnings), req);
     } catch (err) {
       if (err instanceof UserError) {
         return withCors(json({ error: err.message, ...(err.extra ?? {}) }, err.status), req);

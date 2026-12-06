@@ -2,11 +2,11 @@
 // answer, and looking things up on the web when the writer asks.
 
 import type Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
-import { admin } from "../_shared/supabase.ts";
 import { callAnthropicCited, callOpenAISearch, connect } from "../_shared/llm.ts";
 import { costUsd, SEARCH_COST_USD } from "../_shared/models.ts";
 import type { Piece } from "../_shared/context.ts";
 import { promptSet } from "../_shared/prompt-overrides.ts";
+import { insertUsage } from "../_shared/records.ts";
 
 export interface ThreadRow {
   id: string;
@@ -111,7 +111,7 @@ export async function webLookup(piece: Piece, userId: string, request: string, s
     ({ inputTokens, outputTokens, searches } = r);
   }
   const tokenCost = costUsd(conn.model, inputTokens, outputTokens);
-  await admin.from("usage_events").insert({
+  await insertUsage({
     company_id: piece.company_id,
     piece_id: piece.id,
     user_id: userId,

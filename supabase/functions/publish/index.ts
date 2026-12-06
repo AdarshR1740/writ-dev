@@ -7,6 +7,7 @@ import { admin, requireRole, requireUser } from "../_shared/supabase.ts";
 import { decrypt, encrypt } from "../_shared/crypto.ts";
 import { assertPublicHost } from "../_shared/web.ts";
 import { safeFetch } from "../_shared/pinned-fetch.ts";
+import { insertEvent } from "../_shared/records.ts";
 import { publishBody } from "../_shared/schemas.ts";
 import { readBody } from "../_shared/validate.ts";
 
@@ -118,7 +119,8 @@ Deno.serve(handle(async (req) => {
     if (!post.id) throw new UserError("WordPress didn't return the new post.", 502);
     const editUrl = `${target.site_url}/wp-admin/post.php?post=${post.id}&action=edit`;
 
-    await admin.from("piece_events").insert({
+    // The draft post exists now, so a lost history entry must not turn this into an error: it is retried, logged and reported.
+    await insertEvent({
       company_id: piece.company_id, piece_id: piece.id, actor: user.id, action: "exported",
       detail: { kind: "wordpress", post_id: post.id, edit_url: editUrl, site: target.site_url },
     });

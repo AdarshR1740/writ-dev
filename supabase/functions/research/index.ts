@@ -31,8 +31,8 @@ import { researchBody } from "../_shared/schemas.ts";
 import { readBody } from "../_shared/validate.ts";
 import { EXTRACT_QUOTED, extractSystem, searchSystem } from "../_shared/research-prompts.ts";
 import { promptSet } from "../_shared/prompt-overrides.ts";
+import { insertUsage } from "../_shared/records.ts";
 
-import { logError } from "../_shared/log.ts";
 const DEFAULT_MAX_SEARCHES = 6;
 const MAX_SOURCE_CHARS = 300_000;
 
@@ -190,7 +190,7 @@ async function recordUsage(piece: Piece, userId: string, task: string, model: st
   const tokenCost = costUsd(model, r.inputTokens, r.outputTokens);
   // Search pricing is known for Anthropic only; other providers record tokens alone.
   const cost = tokenCost === null ? null : provider === "anthropic" ? tokenCost + r.searches * SEARCH_COST_USD : tokenCost;
-  const { error } = await admin.from("usage_events").insert({
+  await insertUsage({
     company_id: piece.company_id,
     piece_id: piece.id,
     user_id: userId,
@@ -202,7 +202,6 @@ async function recordUsage(piece: Piece, userId: string, task: string, model: st
     output_tokens: r.outputTokens,
     cost_usd: cost,
   });
-  if (error) logError("usage_insert_failed", error);
   return cost;
 }
 
