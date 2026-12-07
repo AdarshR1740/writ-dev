@@ -17,6 +17,8 @@ export function FormatsPage() {
   const company = useCompany();
   const { status, refresh } = useSetupStatus();
   const [adding, setAdding] = useState(false);
+  // Only editors add formats (the database enforces it too).
+  const isEditor = company.role === "editor";
   if (!status) return <Loading />;
   const taken = new Set(status.formats.map((f) => f.name.toLowerCase()));
   const ready = status.formats.filter((f) => f.filled && !f.pending).length;
@@ -39,16 +41,18 @@ export function FormatsPage() {
 
       {status.formats.length === 0 ? (
         <EmptyState icon="shapes" title="No formats yet"
-          actions={<button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>Add formats</button>}>
+          actions={isEditor ? <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>Add formats</button> : undefined}>
           <p>Start from the templates (blog, LinkedIn post, case study, newsletter, video script and more) or define your own. Each gets its own workflow and style profile.</p>
-          <p className="small">You can also pick a template when you start a piece.</p>
+          {isEditor
+            ? <p className="small">You can also pick a template when you start a piece.</p>
+            : <p className="small">Only an editor can add formats. Ask one to add the format you need.</p>}
         </EmptyState>
       ) : (
         <>
           <div className="row">
             <strong>{ready} of {status.formats.length} formats ready</strong>
             <span className="spacer" />
-            <button type="button" className="btn" onClick={() => setAdding(true)}>Add formats</button>
+            {isEditor && <button type="button" className="btn" onClick={() => setAdding(true)}>Add formats</button>}
           </div>
           {next && (
             <div className="notice info row" style={{ gap: 12 }}>
@@ -82,7 +86,7 @@ export function FormatsPage() {
         </>
       )}
       <StepNav />
-      {adding && (
+      {adding && isEditor && (
         <AddFormat
           companyId={company.id}
           taken={taken}

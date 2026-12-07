@@ -202,7 +202,8 @@ function NewPiece({ onClose }: { onClose: () => void }) {
   const chosen = formats?.find((f) => f.id === format);
   // Templates not added yet can be picked straight away; the format is created with the piece.
   const template = format.startsWith("tpl:") ? FORMAT_TEMPLATES.find((t) => t.key === format.slice(4)) : undefined;
-  const unused = FORMAT_TEMPLATES.filter((t) => !(formats ?? []).some((f) => f.template_key === t.key));
+  // A template not added yet creates a format, which only an editor may do.
+  const unused = company.role === "editor" ? FORMAT_TEMPLATES.filter((t) => !(formats ?? []).some((f) => f.template_key === t.key)) : [];
   const recipe = template ? presetFor(template.key) : chosen ? normalise(chosen.recipe) : LONG_FORM;
   const hasSections = recipe.outline.mode !== "off" && recipe.sections.research;
   const [busy, setBusy] = useState(false);
