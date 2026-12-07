@@ -53,17 +53,17 @@ export async function world(opts: WorldOptions = {}) {
   const writes: Write[] = [];
 
   const answer = (q: Query): Reply | void => {
+    const op = writeOf(q);
+    if (op) writes.push({ table: q.table, op, row: arg(q, op)?.[0], query: q });
     const override = opts.tables?.[q.table];
     if (typeof override === "function") {
       const r = override(q);
       if (r) return r;
-    } else if (override !== undefined) return { data: override };
+    } else if (override !== undefined && !op) return { data: override };
 
-    const op = writeOf(q);
     if (op) {
-      const rowArg = arg(q, op)?.[0];
-      writes.push({ table: q.table, op, row: rowArg, query: q });
       if (op === "insert" && asked(q, "select")) {
+        const rowArg = arg(q, op)?.[0];
         const rows = Array.isArray(rowArg) ? rowArg : [rowArg];
         return { data: q.single ? { id: `${q.table}-new` } : rows.map((_r, i) => ({ id: `${q.table}-${i + 1}` })) };
       }
