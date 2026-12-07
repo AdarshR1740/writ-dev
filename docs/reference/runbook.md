@@ -17,6 +17,7 @@ What to do when something is wrong with the live site (`https://writ-v1.duckdns.
 ## Is it up?
 
 - Site: `curl https://writ-v1.duckdns.org/healthz` prints the commit being served. `deploy/deploy.sh` checks this after every deploy.
+- `/healthz` answers 404 if the release has no such file (releases built before 7 Dec 2026). After a rollback the script checks the front page instead, so those releases pass too.
 - MCP server: on the VM, `curl http://127.0.0.1:3100/healthz` prints `{"ok":true}`.
 - UptimeRobot watches the site URL and emails you (set it up once, checklist 7.1).
 
