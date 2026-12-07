@@ -57,3 +57,16 @@ jobs:
           deno-version: v2.x
       - run: deno check supabase/functions/*/index.ts
       - run: deno test --allow-env --allow-net=127.0.0.1,192.0.2.1 --allow-read=supabase/functions supabase/functions/
+
+  # Builds a fresh database from every migration and runs the pgTAP tests in supabase/tests/database/.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # `start` applies every file in supabase/migrations to a new database, so a migration that does not apply fails here.
+      - run: npx -y supabase@2.122.1 start
+      - run: npx -y supabase@2.122.1 test db
