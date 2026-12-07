@@ -66,7 +66,7 @@ For anything that hurt users or data (outage over 15 minutes, data lost or expos
 
 ## Who to tell
 
-- The owner (Adarsh) for every incident.
-- If a workspace's data was exposed or lost: that workspace's owner, in plain words, with what happened and what was affected. Do this the same day.
+- You, the owner. The project has no other people, so nobody else is told today.
+- If a workspace's data was exposed or lost, and the workspace is not yours: its owner, in plain words, with what happened and what was affected. Do this the same day.
 - Supabase support, for a platform fault (paused or unreachable project).
-- Owner to confirm or add contacts here (a second person, a legal contact) before the first outside user.
+- Add a second person or a legal contact here before the first outside user.
