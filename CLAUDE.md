@@ -5,6 +5,8 @@
   skips it from then on, so an edit never reaches it. Always add a new migration with a new, later number (for example one that
   drops and recreates a function).
 - Only a migration that has never been applied anywhere may be changed.
+- Name a new migration with a number later than the highest one in `supabase/migrations/`, not today's date. Check with
+  `ls supabase/migrations | tail -1`. A date-based name that sorts earlier applies in the wrong order on a fresh database.
 - When a tool reports "migration not applied" and the database was migrated, check the object itself first (for example the
   function's signature in `pg_proc`): it may exist in an older form.
 

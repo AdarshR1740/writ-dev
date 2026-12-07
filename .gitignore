@@ -26,3 +26,6 @@ video/
 # Browser test output
 web/playwright-report
 web/test-results
+
+# Pre-migration safety copies (contain real data)
+backups/

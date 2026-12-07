@@ -283,6 +283,22 @@ and `test-world.ts` replace them. They show what the code does with the answers 
 To reset local development data (needs the local stack running): `./scripts/reset-dev-data.sh`. It rebuilds the local database from the
 migrations and `supabase/seed.sql`, then the script prints the development account to sign in with.
 
+## Monthly cost and limit check
+
+Writ runs on free tiers, so a limit hit is the risk. Once a month (first Monday) check each line and write the date in the table. The limits below were written in Dec 2026; compare them with each provider's pricing page, since they change.
+
+| Where | Look at | Free limit | Last checked |
+|---|---|---|---|
+| Supabase dashboard, Usage | database size, egress, function calls, auth users | 500 MB database, 5 GB egress, 500K function calls, 50K users | |
+| Supabase dashboard | project not paused | pauses after 7 days of no activity | |
+| Oracle console, Billing | cost shows $0; budget alert at $1 still set; instance says "Always Free-eligible" | Always Free shape | |
+| The VM | `df -h /` and `free -m` | disk and memory left for jobdeck too | |
+| GitHub, Actions | minutes used this month | 2,000 minutes (private repo, free plan) | |
+| AI providers, in Writ | spend per workspace against its budget | your own budgets | |
+
+If a number is above 70% of its limit, write the date and the plan (trim data, change tier, or move) in `docs/decisions/`.
+Set a repeating monthly reminder in your calendar for this check.
+
 ## Known limits of this slice
 
 - The OpenAI, Gemini and local adapters follow each provider's REST structured-output
