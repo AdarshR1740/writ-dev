@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
-import { callFunction, errorMessage } from "../lib/supabase";
+import { callFunction, errorMessage, StoppedError } from "../lib/supabase";
 import { cleanPaste } from "../lib/paste";
 import { useDialogs } from "./Dialogs";
 
@@ -217,28 +217,43 @@ export function AiAction<T>({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
   const batch = payloads && payloads.length > 1 && merge ? payloads : null;
 
   async function run() {
+    const ctl = new AbortController();
+    abort.current = ctl;
+    let finished = 0;
     setBusy(true);
     onBusyChange?.(true);
     setError(null);
+    setStopped(null);
     try {
       let result: T;
       if (batch) {
         const results: T[] = [];
         for (const [i, p] of batch.entries()) {
           setProgress(`${i + 1} of ${batch.length}`);
-          results.push(await callFunction<T>(fn, p));
+          results.push(await callFunction<T>(fn, p, { signal: ctl.signal }));
+          finished++;
         }
         result = merge!(results);
       } else {
-        result = await callFunction<T>(fn, payloads?.[0] ?? payload);
+        result = await callFunction<T>(fn, payloads?.[0] ?? payload, { signal: ctl.signal });
       }
       onDone(result);
     } catch (err) {
-      setError(errorMessage(err));
+      if (err instanceof StoppedError) {
+        // Stopping ends the wait here. The server may still finish and save what it was doing, so say how to check.
+        setStopped(batch
+          ? `Stopped "${label}" after ${finished} of ${batch.length}. This screen was not updated. The server may have saved the steps it finished: reload the page to check.`
+          : `Stopped "${label}". This screen was not updated. If the server had already started, it may still save its result: reload the page to check.`);
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
+      abort.current = null;
       setBusy(false);
       setProgress(null);
       onBusyChange?.(false);
@@ -252,9 +267,12 @@ export function AiAction<T>({
           title={disabled && reason && reasonAsTitle ? reason : undefined}>
           {busy ? `Working…${progress ? ` ${progress}` : ""}` : label}
         </button>
+        {busy && <button type="button" className={`btn${small ? " btn-small" : ""}`} onClick={() => abort.current?.abort()}>Stop</button>}
         {disabled && reason && !reasonAsTitle && <span className="small muted disabled-reason">{reason}</span>}
       </div>
       <ErrorText>{error}</ErrorText>
+      {stopped && <p className="notice small" role="status">{stopped}</p>}
+      <span className="sr-only" role="status">{busy ? `Running: ${label}` : ""}</span>
     </div>
   );
 }

@@ -29,6 +29,13 @@ export const supabase = createClient(url ?? "http://localhost", anonKey ?? "miss
  * A server function failed. `message` is the text for the writer. `code` is the server's short error word (see
  * docs/reference/), or "unreachable" when no answer came back at all. `field` names the request field that was wrong, if any.
  */
+/** The writer pressed Stop. Not a failure: callers show a stop notice, not an error. */
+export class StoppedError extends Error {
+  constructor() {
+    super("Stopped.");
+  }
+}
+
 export class CallError extends Error {
   constructor(message: string, public code?: string, public field?: string) {
     super(message);
@@ -52,8 +59,15 @@ export const UNSAVED_EVENT = "writ:unsaved";
  * Call one of our edge functions; throws an Error with the server's message. The body carries this tab's client id: the
  * function takes the edit lock as this tab, so it can tell this tab from another one and from Claude.
  */
-export async function callFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(name, { body: { ...body, client: CLIENT_ID } });
+/**
+ * Calls a server function. Pass `signal` to let the writer stop the wait: the call then throws StoppedError. Stopping only
+ * ends the wait on screen; the server may still finish the step and save its result, so a stop notice must say that.
+ */
+export async function callFunction<T>(name: string, body: Record<string, unknown>, opts: { signal?: AbortSignal } = {}): Promise<T> {
+  const { signal } = opts;
+  if (signal?.aborted) throw new StoppedError();
+  const { data, error } = await supabase.functions.invoke(name, { body: { ...body, client: CLIENT_ID }, signal });
+  if (signal?.aborted) throw new StoppedError();
   if (error) {
     let message = error.message;
     let code: string | undefined;

@@ -1299,3 +1299,6 @@ ol.points-list p { margin: 0; }
 }
 .writing-wrap .rich-toolbar { top: 56px; }
 .writing-wrap .section-nav { top: 72px; }
+
+/* Text for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
