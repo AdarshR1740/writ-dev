@@ -36,5 +36,5 @@ Each company is an isolated workspace. People join by invite as an editor or a m
     Test: none.
 
 ## Out of scope
-- Account and data deletion (checklist 9.9, needs its own spec).
+- Account and data deletion and the `owner` role: see [account-deletion](account-deletion.md).
 - Sending invite emails.
