@@ -1,4 +1,4 @@
-import { callFunction, errorMessage, supabase } from "./supabase";
+import { callFunction, errorMessage, StoppedError, supabase } from "./supabase";
 import { type Block, type Contract } from "./types";
 import { asDepth, type Draft } from "./outlineRows";
 import { key } from "./outlineDraft";
@@ -67,6 +67,14 @@ export function readyNote(planned: Draft[]): string {
 export const structureFailedNote = (e: unknown) =>
   `The sections are ready, but planning what goes in each one didn't finish (${errorMessage(e)}). Use Plan section contents to try again.`;
 
+export const structureStoppedNote =
+  "Stopped. The sections are saved; planning what goes in each one was not finished. Use Plan section contents to run it again.";
+
+export const seoStoppedNote = (fixed: number) =>
+  fixed > 0
+    ? "Stopped. The outline is ready, and the AI's small changes from the checks are in. The final check did not finish: use Run SEO & GEO Checks to see where it stands."
+    : "Stopped. The outline is ready, but the search and answer-engine checks did not finish. Use Run SEO & GEO Checks to run them.";
+
 export const seoPassedNote = "The outline is ready, and it passed the search and answer-engine checks. Edit it as you like, then run the checks again yourself.";
 
 export const seoFixedNote = (improve: number, v: { closed: number; open: number }) =>
@@ -122,6 +130,8 @@ export interface CreateOutlineDeps {
   openSeo: () => void;
   onChanged: () => void;
   setNote: (note: string) => void;
+  /** Lets the writer stop the run. Stopping before the sections are planned changes nothing. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -131,7 +141,7 @@ export interface CreateOutlineDeps {
 export async function createOutlineFlow(d: CreateOutlineDeps): Promise<void> {
   const { pieceId, draft: before, expectations } = d;
   d.progress("Planning the sections…");
-  const built = await callFunction<BuiltOutline>("ai", { task: "outline_build", piece_id: pieceId });
+  const built = await callFunction<BuiltOutline>("ai", { task: "outline_build", piece_id: pieceId }, { signal: d.signal });
   const planned = draftFromBuilt(built, expectations, d.canNest, claimKeys(before));
   await d.save(planned);
   if (before.some((s) => s.heading.trim())) d.setUndo(before);
@@ -140,12 +150,12 @@ export async function createOutlineFlow(d: CreateOutlineDeps): Promise<void> {
   let note = readyNote(planned);
   let structured = true;
   try {
-    const st = await callFunction<{ sections: { position: number; blocks: Block[] }[] }>("ai", { task: "outline_structure", piece_id: pieceId });
+    const st = await callFunction<{ sections: { position: number; blocks: Block[] }[] }>("ai", { task: "outline_structure", piece_id: pieceId }, { signal: d.signal });
     await d.save(withStructure(planned, st.sections));
   } catch (e) {
     // The sections are saved; only the planning inside them is missing.
     structured = false;
-    note = structureFailedNote(e);
+    note = e instanceof StoppedError ? structureStoppedNote : structureFailedNote(e);
   }
   // The search and answer-engine checks run here, once, and what they find is fixed. After this the writer edits the
   // outline and runs the checks again themselves, from the button at the top.
@@ -153,17 +163,17 @@ export async function createOutlineFlow(d: CreateOutlineDeps): Promise<void> {
     let fixed = 0;
     try {
       d.progress("Checking the outline for search and answer engines…");
-      await callFunction("ai", { task: "seo_geo_check", piece_id: pieceId, scope: "outline" });
+      await callFunction("ai", { task: "seo_geo_check", piece_id: pieceId, scope: "outline" }, { signal: d.signal });
       const { data: row } = await supabase.from("pieces").select("seo_geo_outline").eq("id", pieceId).single();
       const improve = ((row?.seo_geo_outline as SeoGeoResult | null)?.checks ?? []).filter((c) => c.status === "improve").length;
       if (improve > 0) {
         d.progress(`Fixing ${plural(improve, "thing", "things")} the checks found…`);
-        const fix = await callFunction<OutlineFix>("ai", { task: "seo_fix", piece_id: pieceId, scope: "outline" });
+        const fix = await callFunction<OutlineFix>("ai", { task: "seo_fix", piece_id: pieceId, scope: "outline" }, { signal: d.signal });
         await d.save(draftFromFix(fix, expectations, claimKeys(before)));
         fixed = improve;
         // Only the issues that were flagged are checked again, not the whole outline.
         d.progress("Checking the fixed issues again…");
-        const v = await callFunction<{ closed: number; open: number }>("ai", { task: "seo_geo_verify", piece_id: pieceId });
+        const v = await callFunction<{ closed: number; open: number }>("ai", { task: "seo_geo_verify", piece_id: pieceId }, { signal: d.signal });
         note = seoFixedNote(improve, v);
         if (v.open > 0) d.openSeo();
       } else {
@@ -172,7 +182,7 @@ export async function createOutlineFlow(d: CreateOutlineDeps): Promise<void> {
     } catch (e) {
       // The fix is in but the check on it didn't finish: show the panel so the writer can see where things stand.
       if (fixed > 0) d.openSeo();
-      note = seoFailedNote(fixed, e);
+      note = e instanceof StoppedError ? seoStoppedNote(fixed) : seoFailedNote(fixed, e);
     }
   }
   d.onChanged();

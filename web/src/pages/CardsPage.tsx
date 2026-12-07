@@ -15,6 +15,7 @@ import { useSetupStatus } from "../components/Layout";
 import { CardForm, emptyCard } from "../components/CardForm";
 import { AiAction, ErrorText, LoadMore, Loading, Modal, PromptHelper, Tabs, CleanTextarea } from "../components/ui";
 import { StepNav } from "../components/StepNav";
+import { useDialogs } from "../components/Dialogs";
 
 type Mode = "insights" | "data";
 
@@ -32,6 +33,7 @@ const COPY: Record<Mode, { title: string; lede: string; empty: string }> = {
 };
 
 export function CardsPage({ mode }: { mode: Mode }) {
+  const { confirm } = useDialogs();
   const company = useCompany();
   const { refresh } = useSetupStatus();
   // The newest 50 cards, then "Load more"; a search or filter loads the rest first.
@@ -88,7 +90,7 @@ export function CardsPage({ mode }: { mode: Mode }) {
   }
 
   async function remove(card: Card) {
-    if (!window.confirm(`Delete "${card.claim}"?`)) return;
+    if (!(await confirm({ title: "Delete this card?", message: card.claim, confirmLabel: "Delete", danger: true }))) return;
     try {
       must(await supabase.from("cards").delete().eq("id", card.id).select("id"));
       changed();

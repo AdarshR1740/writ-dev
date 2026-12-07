@@ -122,7 +122,7 @@ Compare the counts with the app. Then write the date in the table below.
 
 | Date | Backup file | Result |
 |---|---|---|
-| _not run yet_ | | |
+| 2026-12-07 | writ-20261207T112046Z.dump.gpg | Restored on a throwaway Postgres 17. 22 pieces, 63 sections, 2 users. No unexpected errors. |
 
 ## If a backup fails
 - Look: `systemctl --user status writ-backup` and `journalctl --user -u writ-backup -n 50`.

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { callFunction, errorMessage } from "../../lib/supabase";
+import { callFunction, errorMessage, StoppedError } from "../../lib/supabase";
+import { useStoppable } from "../../lib/useStoppable";
 import { plural } from "../../lib/format";
 import { type Piece } from "../../lib/types";
-import { AiAction, ErrorText, Tabs, CleanTextarea } from "../ui";
+import { AiAction, ErrorText, Tabs, CleanTextarea, StopButton, StopNotice } from "../ui";
 import { MAX_LINKS, parseLinks } from "../../lib/links";
 
 export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Record<string, string>; onAdded: (n: number) => void }) {
@@ -13,6 +14,7 @@ export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Reco
   const [fetched, setFetched] = useState<FetchedPage[]>([]);
   const [failed, setFailed] = useState<{ url: string; reason: string }[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
+  const stoppable = useStoppable();
   const [error, setError] = useState<string | null>(null);
 
   // The links box rewrites its own text (numbering), which clears the browser's undo history,
@@ -60,15 +62,20 @@ export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Reco
     const got: FetchedPage[] = [];
     const missed: { url: string; reason: string }[] = [];
     const batch = links.slice(0, MAX_LINKS);
+    const signal = stoppable.begin();
     for (const [i, url] of batch.entries()) {
       setProgress(`Fetching ${i + 1} of ${batch.length}…`);
       try {
         const r = await callFunction<{ ok: boolean; paste?: boolean; reason?: string; url?: string; title?: string; text?: string; published?: string }>(
-          "fetch-url", { company_id: piece.company_id, url },
+          "fetch-url", { company_id: piece.company_id, url }, { signal },
         );
         if (r.ok && r.text) got.push({ url: r.url ?? url, title: r.title ?? "", text: r.text, published: r.published ?? "" });
         else missed.push({ url, reason: r.reason ?? "Couldn't fetch that page." });
       } catch (err) {
+        if (err instanceof StoppedError) {
+          stoppable.showNotice(`Stopped after ${got.length} of ${batch.length} pages. ${got.length > 0 ? "The pages already fetched are listed below. " : ""}Nothing was added to the research yet.`);
+          break;
+        }
         missed.push({ url, reason: errorMessage(err) });
       }
     }
@@ -78,6 +85,7 @@ export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Reco
   }
 
   function reset() {
+    stoppable.showNotice("");
     setFetched([]);
     setFailed([]);
     setUrls("");
@@ -93,6 +101,7 @@ export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Reco
   return (
     <div className="stack">
       <Tabs value={tab} onChange={(t) => { setTab(t); setError(null); }} options={[{ value: "url", label: "Links" }, { value: "paste", label: "Paste" }]} />
+      <StopNotice>{stoppable.notice}</StopNotice>
       {tab === "url" ? (
         <>
           {fetched.length === 0 && (
@@ -141,6 +150,7 @@ export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Reco
                 <button type="button" className="btn" disabled={progress !== null || links.length === 0} onClick={fetchPages}>
                   {progress ?? (links.length > 1 ? `Fetch ${links.length} links` : "Fetch")}
                 </button>
+                {progress !== null && <StopButton small={false} onClick={stoppable.stop} />}
                 {links.length > MAX_LINKS && <span className="small muted">Only the first {MAX_LINKS} are fetched.</span>}
               </div>
             </>

@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ThreadMessage } from "../lib/types";
 import { callFunction, errorMessage } from "../lib/supabase";
-import { CleanTextarea, ErrorText } from "./ui";
+import { CleanTextarea, ErrorText, StopButton, StopNotice } from "./ui";
+import { useStoppable } from "../lib/useStoppable";
 import { RichText } from "./RichText";
+import { useDialogs } from "./Dialogs";
 
-/** Copies text to the clipboard, with a prompt as the fallback where the clipboard is blocked. */
-async function copy(text: string) {
+/** Copies text to the clipboard, with a dialog to copy by hand where the clipboard is blocked. */
+async function copy(text: string, showText: (title: string, text: string) => void) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    window.prompt("Copy this text:", text);
+    showText("Copy this text", text);
   }
 }
 
 function CopyAction({ text }: { text: string }) {
+  const { showText } = useDialogs();
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="chat-act" onClick={async () => { await copy(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
+    <button type="button" className="chat-act" onClick={async () => { await copy(text, showText); setDone(true); setTimeout(() => setDone(false), 1500); }}>
       {done ? "Copied" : "Copy"}
     </button>
   );
@@ -50,6 +53,7 @@ export function ChatPanel({ kind, pieceId, messages, placeholder, beforeSend, on
   const [sending, setSending] = useState<{ message: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [web, setWeb] = useState(false);
+  const stoppable = useStoppable();
   const scroller = useRef<HTMLDivElement>(null);
   const lastAi = [...messages].reverse().find((m) => m.role === "ai");
   const lastIsAi = messages.length > 0 && messages[messages.length - 1].role === "ai";
@@ -72,11 +76,11 @@ export function ChatPanel({ kind, pieceId, messages, placeholder, beforeSend, on
         piece_id: pieceId,
         ...(web ? { web: true } : {}),
         ...(message === null ? { retry: true } : { message }),
-      });
+      }, { signal: stoppable.begin() });
       await onSent();
     } catch (err) {
       if (message) setText((current) => current || message);
-      setError(errorMessage(err));
+      if (!stoppable.handleStop(err, "Stopped the AI reply. The conversation was reloaded: if the server had already saved a reply, it shows above.")) setError(errorMessage(err));
       // A send that failed part-way may still have saved the writer's message. If this reload fails too, the writer already
       // sees the send error above, so a second message would only repeat it.
       await onSent().catch(() => undefined);
@@ -127,6 +131,7 @@ export function ChatPanel({ kind, pieceId, messages, placeholder, beforeSend, on
         )}
       </div>
       <ErrorText>{error}</ErrorText>
+      <StopNotice>{stoppable.notice}</StopNotice>
       <div className="chat-composer">
         <CleanTextarea
           rows={3}
@@ -142,6 +147,7 @@ export function ChatPanel({ kind, pieceId, messages, placeholder, beforeSend, on
           </label>
           <span className="small faint">Enter to send</span>
           <span className="spacer" />
+          {sending && <StopButton small={false} onClick={stoppable.stop} />}
           <button type="button" className="btn btn-primary" disabled={Boolean(sending) || (!text.trim() && messages.length > 0)} onClick={send}>
             {sending ? "Working…" : messages.length === 0 && !text.trim() ? "Suggest" : "Send"}
           </button>

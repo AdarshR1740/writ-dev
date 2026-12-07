@@ -4,7 +4,8 @@ import { callFunction, errorMessage, supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
 import { useCompany, useSession } from "../lib/session";
 import type { Estimate } from "../lib/types";
-import { ErrorText, CleanTextarea } from "./ui";
+import { ErrorText, CleanTextarea, StopButton, StopNotice } from "./ui";
+import { useStoppable } from "../lib/useStoppable";
 import { useShowCosts } from "../lib/showCosts";
 
 interface Source { n: number; kind: string; label: string; title: string; path: string; excerpt: string }
@@ -54,6 +55,7 @@ export function AskWrit({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const stoppable = useStoppable();
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
@@ -72,11 +74,13 @@ export function AskWrit({ onClose }: { onClose: () => void }) {
     setQuestion("");
     setError(null);
     try {
-      await callFunction("ai", { task: "ask", company_id: company.id, question: text });
+      await callFunction("ai", { task: "ask", company_id: company.id, question: text }, { signal: stoppable.begin() });
       await reload();
     } catch (err) {
-      setError(errorMessage(err));
+      if (!stoppable.handleStop(err, "Stopped the question. Your text is back in the box. If the server had already saved an answer, it shows above.")) setError(errorMessage(err));
       setQuestion(text);
+      // A stop may come after the server saved the answer: show whatever is saved.
+      await reload();
     } finally {
       setPending(null);
     }
@@ -145,12 +149,14 @@ export function AskWrit({ onClose }: { onClose: () => void }) {
 
       <form className="ask-input" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
         <ErrorText>{error}</ErrorText>
+        <StopNotice>{stoppable.notice}</StopNotice>
         <CleanTextarea ref={input} rows={2} value={question} maxLength={1500} onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(question); } }}
           placeholder="Ask about your pieces, cards or house file" aria-label="Your question" />
         <div className="row">
           <span className="small faint">{estimate ? (showCosts ? `${perQuestion(estimate.cost_usd)} a question, on ${estimate.model}.` : `On ${estimate.model}.`) : "Needs an AI key."}</span>
           <span className="spacer" />
+          {pending !== null && <StopButton onClick={stoppable.stop} />}
           <button type="submit" className="btn btn-primary btn-small" disabled={!question.trim() || pending !== null}>Ask</button>
         </div>
       </form>

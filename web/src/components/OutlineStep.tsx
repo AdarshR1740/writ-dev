@@ -17,9 +17,11 @@ import { TitleFields } from "./outline/TitleFields";
 import { useOutlineAutosave } from "../lib/useOutlineAutosave";
 import { key, outlineSig } from "../lib/outlineDraft";
 import { claimKeys, createOutlineFlow, draftFromFix, mergeSuggested } from "../lib/outlineBuild";
+import { useDialogs } from "./Dialogs";
 
 /** Analysis of the reviewed research, then the outline (writer-owned, AI-suggested). */
 export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; onAdvanced: () => void; onChanged: () => void }) {
+  const { confirm } = useDialogs();
   const { data, error, reload } = useLoad(async () => {
     const [contract, sections, thread, approved, pending] = await Promise.all([
       supabase.from("piece_contracts").select("*").eq("piece_id", piece.id).single().then(must<Contract>),
@@ -113,16 +115,24 @@ export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; on
   const update = (k: string, patch: Partial<Draft>) => setDraft(draft.map((s) => (s.key === k ? { ...s, ...patch } : s)));
   // Sub-headings only exist in a free outline; the other kinds keep their fixed or single-section shape.
   const canNest = recipe.outline.mode === "free";
-  const removeRow = (i: number) => {
+  const removeRow = async (i: number) => {
     const end = draft[i].level === 3 ? i + 1 : groupEnd(draft, i);
     const gone = draft.slice(i, end);
     // A main heading takes its sub-headings with it, and each may have research and text waiting: ask first.
-    if (gone.length > 1 && !window.confirm(`Remove "${draft[i].heading.trim() || "this section"}" and its ${gone.length - 1} ${gone.length === 2 ? "sub-heading" : "sub-headings"}?`)) return;
-    setDraft([...draft.slice(0, i), ...draft.slice(end)]);
+    const name = draft[i].heading.trim() || "this section";
+    if (gone.length > 1 && !(await confirm({ title: `Remove "${name}"?`, message: `Its ${gone.length - 1} ${gone.length === 2 ? "sub-heading goes" : "sub-headings go"} with it.`, confirmLabel: "Remove", danger: true }))) return;
+    // The writer may have edited while the dialog was open: remove from the current draft, found again by its key.
+    const rowKey = draft[i].key;
+    setDraft((cur) => {
+      if (!cur) return cur;
+      const at = cur.findIndex((s) => s.key === rowKey);
+      if (at < 0) return cur;
+      return [...cur.slice(0, at), ...cur.slice(cur[at].level === 3 ? at + 1 : groupEnd(cur, at))];
+    });
   };
 
-  const createOutline = (progress: (text: string) => void) => createOutlineFlow({
-    pieceId: piece.id, draft, expectations: contract.expectations, canNest, seoGeoCheck: recipe.outline.seo_geo_check, save, progress,
+  const createOutline = (progress: (text: string) => void, signal?: AbortSignal) => createOutlineFlow({
+    pieceId: piece.id, draft, expectations: contract.expectations, canNest, seoGeoCheck: recipe.outline.seo_geo_check, save, progress, signal,
     setUndo, clearUndoTitle: () => setUndoTitle(null), openSeo: () => setSeoOpen(true), onChanged, setNote: setFixReply,
   });
 

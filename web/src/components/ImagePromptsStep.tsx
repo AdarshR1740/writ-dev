@@ -11,7 +11,12 @@ import {
   isImagePromptsLocked,
   isImagePromptsReadOnly,
 } from "../lib/imagePrompts";
-import { CleanTextarea, CopyButton, ErrorText, Loading } from "./ui";
+import { CleanTextarea, CopyButton, ErrorText, Loading, StopButton, StopNotice } from "./ui";
+import { useStoppable } from "../lib/useStoppable";
+import { useDialogs } from "./Dialogs";
+
+/** Shown after Stop. The server may still finish and save, so it says how to check. */
+const STOPPED = "Stopped writing the image prompts. The prompts on screen were not changed. If the server had already started, it may still save new ones: reload the page to check.";
 
 export function ImagePromptsStep({
   piece,
@@ -22,6 +27,7 @@ export function ImagePromptsStep({
   onChanged: () => void;
   onContinue: () => void;
 }) {
+  const { confirm } = useDialogs();
   const { data: sections, error: sectionsError } = useLoad(
     async () => must<Section[]>(await supabase.from("piece_sections").select("*").eq("piece_id", piece.id).order("position")),
     [piece.id],
@@ -37,6 +43,7 @@ export function ImagePromptsStep({
   const [savingKind, setSavingKind] = useState<string | null>(null);
   const [savedKind, setSavedKind] = useState<string | null>(null);
 
+  const stoppable = useStoppable();
   const showCosts = useShowCosts();
   const [estimate, setEstimate] = useState<Estimate | null>(null);
 
@@ -63,18 +70,18 @@ export function ImagePromptsStep({
     if (locked || busy || readOnly) return;
     if (hasPrompts) {
       const anyEdited = storedPrompts.some((v) => v.edited);
-      if (anyEdited && !window.confirm("Edited prompts will be replaced. Continue?")) {
+      if (anyEdited && !(await confirm({ title: "Replace your edited prompts?", message: "Your edits to the prompts will be lost.", confirmLabel: "Replace", danger: true }))) {
         return;
       }
     }
     setBusy(true);
     setError(null);
     try {
-      await callFunction("ai", { task: "image_prompts", piece_id: piece.id, format });
+      await callFunction("ai", { task: "image_prompts", piece_id: piece.id, format }, { signal: stoppable.begin() });
       setLocalPrompts({});
       onChanged();
     } catch (err) {
-      setError(errorMessage(err));
+      if (!stoppable.handleStop(err, STOPPED)) setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -83,14 +90,14 @@ export function ImagePromptsStep({
   async function handleRedo(kind: ImagePromptKind) {
     if (busy || readOnly) return;
     const variant = storedPrompts.find((v) => v.kind === kind);
-    if (variant?.edited && !window.confirm("This prompt was edited and will be replaced. Continue?")) {
+    if (variant?.edited && !(await confirm({ title: "Replace this edited prompt?", message: "Your edits to it will be lost.", confirmLabel: "Replace", danger: true }))) {
       return;
     }
     setRedoingKind(kind);
     setBusy(true);
     setError(null);
     try {
-      await callFunction("ai", { task: "image_prompts", piece_id: piece.id, format, only: kind });
+      await callFunction("ai", { task: "image_prompts", piece_id: piece.id, format, only: kind }, { signal: stoppable.begin() });
       setLocalPrompts((prev) => {
         const next = { ...prev };
         delete next[kind];
@@ -98,7 +105,7 @@ export function ImagePromptsStep({
       });
       onChanged();
     } catch (err) {
-      setError(errorMessage(err));
+      if (!stoppable.handleStop(err, STOPPED)) setError(errorMessage(err));
     } finally {
       setRedoingKind(null);
       setBusy(false);
@@ -167,6 +174,7 @@ export function ImagePromptsStep({
               {busy && !redoingKind ? "Writing 3 prompts…" : "Write 3 prompts"}
             </button>
           )}
+          {busy && <StopButton small={false} onClick={stoppable.stop} />}
           {locked && <span className="small muted disabled-reason">Write the caption first.</span>}
         </div>
       </div>
@@ -207,6 +215,7 @@ export function ImagePromptsStep({
       )}
 
       <ErrorText>{error}</ErrorText>
+      <StopNotice>{stoppable.notice}</StopNotice>
 
       {hasPrompts && (
         <div className="stack" style={{ gap: 16 }}>

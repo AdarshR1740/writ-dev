@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
-import { callFunction, errorMessage } from "../lib/supabase";
+import { callFunction, errorMessage, StoppedError } from "../lib/supabase";
 import { cleanPaste } from "../lib/paste";
+import { useDialogs } from "./Dialogs";
 
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
@@ -31,6 +32,7 @@ export function LoadMore({ paged, count, what }: {
 
 export function CopyButton({ text, label = "Copy", disabled = false, title }: { text: string; label?: string; disabled?: boolean; title?: string }) {
   const [done, setDone] = useState(false);
+  const { showText } = useDialogs();
   return (
     <button
       type="button"
@@ -43,7 +45,7 @@ export function CopyButton({ text, label = "Copy", disabled = false, title }: { 
           setDone(true);
           setTimeout(() => setDone(false), 1600);
         } catch {
-          window.prompt("Copy this text:", text);
+          showText("Copy this text", text);
         }
       }}
     >
@@ -52,14 +54,25 @@ export function CopyButton({ text, label = "Copy", disabled = false, title }: { 
   );
 }
 
+/** Open modals, oldest first. Escape closes only the newest. */
+const openModals: object[] = [];
+
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = {};
+    openModals.push(me);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && openModals[openModals.length - 1] === me && onCloseRef.current();
     document.addEventListener("keydown", onKey);
-    ref.current?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    // Focus once, on open. A control that asks for focus itself (autoFocus) keeps it.
+    if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      openModals.splice(openModals.indexOf(me), 1);
+    };
+  }, []);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
@@ -215,28 +228,45 @@ export function AiAction<T>({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  // Leaving the page ends the wait. The server may still finish.
+  useEffect(() => () => abort.current?.abort(), []);
   const batch = payloads && payloads.length > 1 && merge ? payloads : null;
 
   async function run() {
+    const ctl = new AbortController();
+    abort.current = ctl;
+    let finished = 0;
     setBusy(true);
     onBusyChange?.(true);
     setError(null);
+    setStopped(null);
     try {
       let result: T;
       if (batch) {
         const results: T[] = [];
         for (const [i, p] of batch.entries()) {
           setProgress(`${i + 1} of ${batch.length}`);
-          results.push(await callFunction<T>(fn, p));
+          results.push(await callFunction<T>(fn, p, { signal: ctl.signal }));
+          finished++;
         }
         result = merge!(results);
       } else {
-        result = await callFunction<T>(fn, payloads?.[0] ?? payload);
+        result = await callFunction<T>(fn, payloads?.[0] ?? payload, { signal: ctl.signal });
       }
       onDone(result);
     } catch (err) {
-      setError(errorMessage(err));
+      if (err instanceof StoppedError) {
+        // Stopping ends the wait here. The server may still finish and save what it was doing, so say how to check.
+        setStopped(batch
+          ? `Stopped "${label}" after ${finished} of ${batch.length}. This screen was not updated. The server may have saved the steps it finished: reload the page to check.`
+          : `Stopped "${label}". This screen was not updated. If the server had already started, it may still save its result: reload the page to check.`);
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
+      abort.current = null;
       setBusy(false);
       setProgress(null);
       onBusyChange?.(false);
@@ -250,9 +280,12 @@ export function AiAction<T>({
           title={disabled && reason && reasonAsTitle ? reason : undefined}>
           {busy ? `Working…${progress ? ` ${progress}` : ""}` : label}
         </button>
+        {busy && <button type="button" className={`btn${small ? " btn-small" : ""}`} onClick={() => abort.current?.abort()}>Stop</button>}
         {disabled && reason && !reasonAsTitle && <span className="small muted disabled-reason">{reason}</span>}
       </div>
       <ErrorText>{error}</ErrorText>
+      {stopped && <p className="notice small" role="status">{stopped}</p>}
+      <span className="sr-only" role="status">{busy ? `Running: ${label}` : ""}</span>
     </div>
   );
 }
@@ -302,3 +335,14 @@ export const CleanTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttribu
     );
   },
 );
+
+/** The Stop button of a running action. Show it only while the action runs. */
+export function StopButton({ onClick, small = true }: { onClick: () => void; small?: boolean }) {
+  return <button type="button" className={`btn${small ? " btn-small" : ""}`} onClick={onClick}>Stop</button>;
+}
+
+/** What a stop left behind. Announced to screen readers. Pass the `notice` of useStoppable. */
+export function StopNotice({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return <p className="notice small" role="status">{children}</p>;
+}

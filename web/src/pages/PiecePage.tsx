@@ -16,6 +16,7 @@ import { SignOffStep } from "../components/SignOffStep";
 import { LockBanner } from "../components/LockBanner";
 import { PieceMenu } from "../components/PieceMenu";
 import { useEditLock, withShortLock } from "../lib/locks";
+import { useDialogs } from "../components/Dialogs";
 
 export function PiecePage() {
   const { pieceId } = useParams();
@@ -140,6 +141,7 @@ function newId() {
 }
 
 function ContractStep({ piece, recipe, onAdvanced }: { piece: Piece; recipe: Recipe; onAdvanced: () => void }) {
+  const { confirm } = useDialogs();
   const lite = recipe.contract.mode === "lite";
   const maxExpectations = lite ? 2 : 7;
   const { data, error, reload } = useLoad(async () => {
@@ -304,9 +306,9 @@ function ContractStep({ piece, recipe, onAdvanced }: { piece: Piece; recipe: Rec
               <summary className="small">Suggested scope ({m.payload.expectations.length} points)</summary>
               <p className="small"><strong>{m.payload.core_question}</strong></p>
               <ol className="small">{m.payload.expectations.map((x, i) => <li key={i}>{x}</li>)}</ol>
-              <button type="button" className="btn btn-small btn-primary" onClick={() => {
+              <button type="button" className="btn btn-small btn-primary" onClick={async () => {
                 // Ask first when this would replace edits that aren't saved yet.
-                if (dirty && !window.confirm("Replace your unsaved edits to the scope with this suggestion?")) return;
+                if (dirty && !(await confirm({ title: "Replace your unsaved edits?", message: "The scope will take this suggestion instead.", confirmLabel: "Replace", danger: true }))) return;
                 setDraft({
                   core_question: m.payload!.core_question ?? draft.core_question,
                   expectations: m.payload!.expectations!.map((text) => ({ id: newId(), text })),

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { callFunction, errorMessage, supabase } from "../../lib/supabase";
+import { callFunction, errorMessage, StoppedError, supabase } from "../../lib/supabase";
+import { useStoppable } from "../../lib/useStoppable";
 import { formatCost } from "../../lib/format";
 import { useShowCosts } from "../../lib/showCosts";
 import { must } from "../../lib/useLoad";
 import { type Analysis, type FixProposal, type Piece } from "../../lib/types";
-import { AiAction, ErrorText } from "../ui";
+import { AiAction, ErrorText, StopButton } from "../ui";
 import { withShortLock } from "../../lib/locks";
 import { type FixBatch, ProposalCard } from "./ProposalCard";
 
@@ -112,22 +113,25 @@ export function FixPanel({ piece, includeGaps, quiet, analysisSig, actionable, s
   const [applying, setApplying] = useState(false);
   // "applying" while changes go in, then "rechecking" while the check runs again.
   const [applyPhase, setApplyPhase] = useState<"applying" | "rechecking">("applying");
+  const stoppable = useStoppable();
   const apply = async () => {
     setApplyPhase("applying");
     setApplying(true);
     try {
-      await applyChanges();
+      await applyChanges(stoppable.begin());
     } finally {
       setApplying(false);
     }
   };
-  const applyChanges = () => run(async () => {
+  const applyChanges = (signal: AbortSignal) => run(async () => {
     const chosenAll = (proposals ?? []).filter((p) => picked.has(p.id));
     // Searches for gaps run after the scope, research and outline changes; they work differently (see below).
     const chosenGaps = chosenAll.filter((p) => p.type === "research_gap");
     const chosen = chosenAll.filter((p) => p.type !== "research_gap");
     const removed = new Set(chosen.filter((p) => p.type === "remove_point").map((p) => p.point_id!));
     let skipped = 0;
+    // The writer pressed Stop during the gap searches or the re-check.
+    let wasStopped = false;
     // A section that is skipped (all its points were removed) settles nothing.
     const notApplied = new Set<string>();
     const sections = chosen.flatMap((p) => {
@@ -182,11 +186,12 @@ export function FixPanel({ piece, includeGaps, quiet, analysisSig, actionable, s
       const failures: string[] = [];
       for (const g of chosenGaps) {
         try {
-          const r = await callFunction<{ added: number; item_ids?: string[] }>("research", { action: "search", piece_id: piece.id, focus: g.text });
+          const r = await callFunction<{ added: number; item_ids?: string[] }>("research", { action: "search", piece_id: piece.id, focus: g.text }, { signal });
           added[g.resolves![0]] = r.added;
           batch.researchItems.push(...(r.item_ids ?? []));
           batch.researched.push(g.resolves![0]);
         } catch (ge) {
+          if (ge instanceof StoppedError) { wasStopped = true; break; }
           failures.push(errorMessage(ge));
         }
       }
@@ -203,20 +208,22 @@ export function FixPanel({ piece, includeGaps, quiet, analysisSig, actionable, s
       }
       message += ` Searched for ${Object.keys(added).length} ${Object.keys(added).length === 1 ? "gap" : "gaps"}: ${total} new ${total === 1 ? "source" : "sources"} added to the research.`;
       if (failures.length > 0) message += ` ${failures.length === 1 ? "One problem" : `${failures.length} problems`}: ${failures.join("; ")}`;
+      if (wasStopped) message += ` Stopped: ${Object.keys(added).length} of ${chosenGaps.length} searches finished. Their sources are kept, and Undo can remove them. A search the server had already started may still add sources: reload to check. The findings were not checked again; run the check to see what is left.`;
     }
     // After sections or searches, check only whether the findings from the first check are now closed. It is not a new
     // check: it looks at those findings and nothing else, and the ones it closes drop out of the list.
     const sectionsAdded = chosen.some((p) => (p.type === "add_section" && !notApplied.has(p.id)) || (p.type === "add_point" && p.heading));
-    if (sectionsAdded || batch.researchItems.length > 0) {
+    if (!wasStopped && (sectionsAdded || batch.researchItems.length > 0)) {
       setApplyPhase("rechecking");
       try {
-        const v = await callFunction<{ closed_refs: string[]; open: number }>("ai", { task: "analysis_verify", piece_id: piece.id });
+        const v = await callFunction<{ closed_refs: string[]; open: number }>("ai", { task: "analysis_verify", piece_id: piece.id }, { signal });
         // Undo brings these findings back, the same as the ones the fixes settled directly.
         batch.resolves = [...new Set([...batch.resolves, ...v.closed_refs])];
         const closed = v.closed_refs.length;
         message += ` Checked the findings again: ${closed} closed, ${v.open} still open.`;
       } catch (ce) {
-        message += ` Couldn't check the findings again (${errorMessage(ce)}). Run the check again to see what is left.`;
+        if (ce instanceof StoppedError) message += " Stopped the re-check. The changes stay applied; run the check again to see what is left.";
+        else message += ` Couldn't check the findings again (${errorMessage(ce)}). Run the check again to see what is left.`;
       }
     }
     if (batch.snap !== null || batch.researchItems.length > 0) setSnapshots((s) => [...s, batch]);
@@ -327,6 +334,7 @@ export function FixPanel({ piece, includeGaps, quiet, analysisSig, actionable, s
         <div className="applying" role="status" aria-live="polite">
           <div className="applying-ring" aria-hidden="true"><span /></div>
           <strong>{applyPhase === "rechecking" ? "Checking what was found…" : "Applying your changes…"}</strong>
+          {(applyPhase === "rechecking" || (proposals ?? []).some((p) => picked.has(p.id) && p.type === "research_gap")) && <StopButton small={false} onClick={stoppable.stop} />}
           <span className="small muted">
             {applyPhase === "rechecking" ? "Seeing which of the earlier findings the changes closed." : (() => {
               const n = (proposals ?? []).filter((p) => picked.has(p.id) && p.type === "research_gap").length;

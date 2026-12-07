@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { callFunction, errorMessage, supabase } from "../lib/supabase";
+import { callFunction, errorMessage, StoppedError, supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
 import { useCompany } from "../lib/session";
 import { writeLikePrompt } from "../lib/sections";
 import type { LeaderVoice, Section } from "../lib/types";
-import { CopyButton } from "./ui";
+import { CopyButton, StopButton, StopNotice } from "./ui";
+import { useStoppable } from "../lib/useStoppable";
 
 /**
  * "Write like X": the writer picks one of the company's leader voices and copies a prompt plus their text
@@ -100,6 +101,7 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [proposals, setProposals] = useState<Proposal[] | null>(null);
+  const stoppable = useStoppable();
 
   const hasVoices = Boolean(voices && voices.length > 0);
   const voice = voices?.find((v) => v.id === chosen) ?? null;
@@ -115,18 +117,26 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
     setProposals(null);
     const found: Proposal[] = [];
     const failures: string[] = [];
+    const signal = stoppable.begin();
+    let stoppedAt: number | null = null;
     for (let i = 0; i < targets.length; i++) {
       const s = targets[i];
       setBusy(targets.length > 1 ? `Editing ${i + 1} of ${targets.length}…` : "Editing…");
       try {
-        const r = await callFunction<{ reply: string; edits: VoiceEdit[] }>("ai", { task: "section_voice", section_id: s.id, text: textOf(s), voice_id: voice.id });
+        const r = await callFunction<{ reply: string; edits: VoiceEdit[] }>("ai", { task: "section_voice", section_id: s.id, text: textOf(s), voice_id: voice.id }, { signal });
         found.push({ sectionId: s.id, heading: s.heading, isCurrent: s.id === currentId, reply: r.reply, edits: r.edits });
       } catch (e) {
+        if (e instanceof StoppedError) { stoppedAt = i; break; }
         failures.push(`${s.heading}: ${errorMessage(e)}`);
       }
     }
     setBusy(null);
-    setProposals(found);
+    // Stopped before anything finished: show no result at all, not "nothing to change".
+    setProposals(stoppedAt !== null && found.length === 0 ? null : found);
+    if (stoppedAt !== null) {
+      const done = found.length;
+      stoppable.showNotice(`Stopped the voice edit after ${done} of ${targets.length}. ${done > 0 ? "Suggestions for the finished ones are shown. " : ""}Nothing was changed in your text.`);
+    }
     if (failures.length > 0) setProblem(failures.join(" "));
   }
 
@@ -184,6 +194,7 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
               <button type="button" className="btn btn-small write-like-run" disabled={Boolean(why) || Boolean(busy)} title={why ?? undefined} onClick={() => void run()}>
                 {busy ?? "Run edit"}
               </button>
+              {busy && <StopButton onClick={stoppable.stop} />}
               <span className="write-like-ticks">
               <label className="inline-check" title="Edit only the section you are writing">
                 <input type="checkbox" checked={!entireDraft} disabled={Boolean(busy)} onChange={() => setEntireDraft(false)} /> This section
@@ -196,6 +207,7 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
           )}
       </div>
       {skippedWritten > 0 && !busy && !proposals && <p className="small faint check-note">{skippedWritten} {skippedWritten === 1 ? "section" : "sections"} marked written will be left out. Reopen {skippedWritten === 1 ? "it" : "them"} to include {skippedWritten === 1 ? "it" : "them"}.</p>}
+      <StopNotice>{stoppable.notice}</StopNotice>
       {problem && <p className="small check-note" style={{ color: "var(--flag)" }} role="alert">{problem}</p>}
       {proposals && open.length === 0 && !problem && <p className="small check-note ok-text">Nothing to change: the text already reads like {voice?.name ?? "them"}.</p>}
       {open.map((p) => (
