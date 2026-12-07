@@ -131,7 +131,7 @@ Creates your company in Writ and makes you its editor. A company can't be delete
 
 ### `writ_add_formats`
 
-Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped.
+Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.
 
 - **Used:** During onboarding, with the company.
 - **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.

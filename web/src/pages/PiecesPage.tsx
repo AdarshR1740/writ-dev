@@ -216,6 +216,8 @@ function NewPiece({ onClose }: { onClose: () => void }) {
     try {
       let formatId = template || format === "none" ? null : format || null;
       if (template) {
+        // A template not added yet creates a format, which only an editor may do (the database refuses a member too).
+        if (company.role !== "editor") throw new Error("Only an editor can add formats. Ask an editor to add this one first.");
         const [created] = must<{ id: string }[]>(await supabase.from("formats").insert({
           company_id: company.id, name: template.name, description: template.description,
           template_key: template.key, recipe: presetFor(template.key),
