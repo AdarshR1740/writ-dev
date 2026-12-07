@@ -155,8 +155,8 @@ Rules for the fix pass:
 
 ## Phase 8. UI and accessibility (branch `fix/ui-a11y`)
 
-- [~] 8.1 Add a stop to every long AI action; pass an `AbortSignal` through `callFunction`; make the server stop safe [U1]. (Partly done 7 Dec 2026: `callFunction` takes a signal; every `AiAction` button has Stop. Stop ends the wait only; the server may still finish. Other long actions (outline build, section prep, chat, fix panel, revise, SEO/GEO) have no Stop yet.)
-- [~] 8.2 Show a stop notification that names the action and what was left, as in `ui-ux.md` [U2]. (Partly done 7 Dec 2026: `AiAction` shows a notice that names the action and says to reload to check. The other long actions still need it.)
+- [x] 8.1 Add a stop to every long AI action; pass an `AbortSignal` through `callFunction`; make the server stop safe [U1]. (Done 7 Dec 2026: `callFunction` takes a signal; `useStoppable` and `AiAction` give Stop to chat, Ask Writ, revise, voice edit, image prompts, outline creation, the fix panel's gap searches and re-check, link fetching and every `AiAction`. Section prep already had "Stop after this section". Short saves (apply one edit, library toggle, publish) have no Stop on purpose. Stop ends the wait only: the server may still finish, and each notice says to reload to check; it was not made to cancel the provider call.)
+- [x] 8.2 Show a stop notification that names the action and what was left, as in `ui-ux.md` [U2]. (Done 7 Dec 2026: each stop shows a status notice that says what was kept or not changed. Not seen in a browser.)
 - [x] 8.3 Replace the ten `window.confirm` calls with the app's own confirm dialog; replace the `window.prompt` copy fallback [U3]:
   - [x] `ChatPanel.tsx:12`, `ui.tsx:28` (copy fallback)
   - [x] `ImagePromptsStep.tsx:66`, `:86`

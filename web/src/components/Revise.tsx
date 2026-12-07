@@ -1,6 +1,8 @@
 import { useState, type RefObject } from "react";
 import { callFunction, errorMessage } from "../lib/supabase";
 import type { RichEditorHandle } from "./RichEditor";
+import { StopButton, StopNotice } from "./ui";
+import { useStoppable } from "../lib/useStoppable";
 
 type Scope = "section" | "part" | "selection";
 
@@ -32,6 +34,7 @@ export function RevisePanel({ sectionId, text, editor, onApply, onClose }: {
   const [feedback, setFeedback] = useState("");
   const [scope, setScope] = useState<Scope>(() => (seen.selection ? "selection" : "section"));
   const [busy, setBusy] = useState(false);
+  const stoppable = useStoppable();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ reply: string; edits: Edit[] } | null>(null);
 
@@ -52,10 +55,10 @@ export function RevisePanel({ sectionId, text, editor, onApply, onClose }: {
     if (current !== text) onApply(current);
     setBusy(true);
     try {
-      const r = await callFunction<{ reply: string; edits: Edit[] }>("ai", { task: "section_revise", section_id: sectionId, text: current, feedback, scope, excerpt });
+      const r = await callFunction<{ reply: string; edits: Edit[] }>("ai", { task: "section_revise", section_id: sectionId, text: current, feedback, scope, excerpt }, { signal: stoppable.begin() });
       setResult(r);
     } catch (e) {
-      setError(errorMessage(e));
+      if (!stoppable.handleStop(e, "Stopped the revision. Your text was not changed, and no suggestions are shown.")) setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -122,9 +125,11 @@ export function RevisePanel({ sectionId, text, editor, onApply, onClose }: {
         <button type="button" className="btn btn-primary btn-small" disabled={busy || !feedback.trim()} onClick={() => void run()}>
           {busy ? "Revising…" : "Suggest changes"}
         </button>
+        {busy && <StopButton onClick={stoppable.stop} />}
         <button type="button" className="btn btn-quiet btn-small" disabled={busy} onClick={() => setSeen(read())}>Re-read my selection</button>
         {error && <span className="small" style={{ color: "var(--flag)" }}>{error}</span>}
       </div>
+      <StopNotice>{stoppable.notice}</StopNotice>
       {result && (
         <div className="stack" style={{ gap: 10 }}>
           {result.reply && <p className="small" style={{ margin: 0 }}>{result.reply}</p>}

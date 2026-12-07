@@ -131,8 +131,8 @@ export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; on
     });
   };
 
-  const createOutline = (progress: (text: string) => void) => createOutlineFlow({
-    pieceId: piece.id, draft, expectations: contract.expectations, canNest, seoGeoCheck: recipe.outline.seo_geo_check, save, progress,
+  const createOutline = (progress: (text: string) => void, signal?: AbortSignal) => createOutlineFlow({
+    pieceId: piece.id, draft, expectations: contract.expectations, canNest, seoGeoCheck: recipe.outline.seo_geo_check, save, progress, signal,
     setUndo, clearUndoTitle: () => setUndoTitle(null), openSeo: () => setSeoOpen(true), onChanged, setNote: setFixReply,
   });
 

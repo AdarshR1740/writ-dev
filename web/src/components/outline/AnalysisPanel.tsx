@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { errorMessage, supabase } from "../../lib/supabase";
 import { must } from "../../lib/useLoad";
 import { type Analysis, type Piece, type ResearchItem } from "../../lib/types";
-import { AiAction, ErrorText } from "../ui";
+import { AiAction, ErrorText, StopButton, StopNotice } from "../ui";
+import { useStoppable } from "../../lib/useStoppable";
 import { normalise } from "../../lib/recipes";
 import { FixPanel } from "./FixPanel";
 import { ItemModal, PendingResearch, PointModal, Ref, ScopeModal } from "./ResearchModals";
@@ -12,7 +13,7 @@ export function AnalysisPanel({ piece, onRan, onAnswer, blocked, coveredIds, ans
   /** The outline already has sections, so creating one asks before it replaces them. */
   hasOutline: boolean;
   /** Has the AI plan the outline from the scope and research; reports what it is doing as it goes. */
-  createOutline: (progress: (text: string) => void) => Promise<void>;
+  createOutline: (progress: (text: string) => void, signal?: AbortSignal) => Promise<void>;
   /** Research items still waiting for the writer's decision (found by searches for the gaps). */
   pendingItems: ResearchItem[];
   /** The approved research and the scope points as they are now, to tell when the saved check is out of date. */
@@ -72,6 +73,7 @@ export function AnalysisPanel({ piece, onRan, onAnswer, blocked, coveredIds, ans
   // What the AI is doing while it builds the outline (null when it isn't).
   const [building, setBuilding] = useState<string | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const stoppable = useStoppable();
   /** Has the AI create the outline, then ends the benchmark: it is hidden and the outline editor takes its place. */
   async function buildOutline() {
     if (!a) return;
@@ -79,11 +81,12 @@ export function AnalysisPanel({ piece, onRan, onAnswer, blocked, coveredIds, ans
     setBuilding("Planning the sections…");
     setIgnoreErr(null);
     try {
-      await createOutline(setBuilding);
+      await createOutline(setBuilding, stoppable.begin());
       must(await supabase.from("pieces").update({ analysis: { ...a, benchmark_done: true } }).eq("id", piece.id).select("id"));
       onRan();
     } catch (e) {
-      setIgnoreErr(errorMessage(e));
+      // Stopped while the sections were still being planned: nothing was changed, so the benchmark stays.
+      if (!stoppable.handleStop(e, "Stopped creating the outline. Your outline was not changed. If the server had already finished planning, it may have saved sections: reload the page to check.")) setIgnoreErr(errorMessage(e));
     } finally {
       setBuilding(null);
     }
@@ -127,6 +130,7 @@ export function AnalysisPanel({ piece, onRan, onAnswer, blocked, coveredIds, ans
         )}
       </div>
       <ErrorText>{ignoreErr}</ErrorText>
+      <StopNotice>{stoppable.notice}</StopNotice>
       {(changed || stale) && !a?.fixes_applied && <p className="small notice">The scope or research changed since this check. Run it again to refresh it.</p>}
       {a && !a.alignment && (
         <p className="small muted">This result is from an earlier version of the check, which looked at the sources. Run it again for the alignment check.</p>
@@ -248,6 +252,7 @@ export function AnalysisPanel({ piece, onRan, onAnswer, blocked, coveredIds, ans
             <div className="applying-ring" aria-hidden="true"><span /></div>
             <strong>{building}</strong>
             <span className="small muted">The AI is working from your scope and research. This can take a minute.</span>
+            <StopButton small={false} onClick={stoppable.stop} />
           </div>
         ) : (
           <div className="finalize-bar">

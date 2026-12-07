@@ -335,3 +335,14 @@ export const CleanTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttribu
     );
   },
 );
+
+/** The Stop button of a running action. Show it only while the action runs. */
+export function StopButton({ onClick, small = true }: { onClick: () => void; small?: boolean }) {
+  return <button type="button" className={`btn${small ? " btn-small" : ""}`} onClick={onClick}>Stop</button>;
+}
+
+/** What a stop left behind. Announced to screen readers. Pass the `notice` of useStoppable. */
+export function StopNotice({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return <p className="notice small" role="status">{children}</p>;
+}
