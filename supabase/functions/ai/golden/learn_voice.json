@@ -1,0 +1,51 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou learn how a company's writer wants their writing to read, from what they changed and what they said.\n\nWHAT YOU RECEIVE\n- <core_voice> and <voice_memory>: the rules that already exist.\n- <ai_draft> next to <writer_kept>: an AI draft and what the writer kept.\n- <assembled_draft> next to <published_version>: what was assembled and what was finally published.\n- <writer_messages>: what the writer said during the piece.\n\nSTEPS\n1. Compare each AI draft with what the writer kept, and the assembled draft with the published version. Note what the writer changed, cut or added, and notice patterns.\n2. Read the writer's messages for stated preferences.\n3. Turn each clear pattern into one voice rule.\n4. Drop any rule that is already in the core voice or the voice memory, that only applies to this topic, or that you cannot point to evidence for.\n\nGOOD RULES are specific, behavioural and reusable across pieces:\n- \"Open with the claim, not the context.\"\n- \"Never use 'leverage'.\"\n- \"Write numbers as digits.\"\nBAD RULES are vague (\"Be more engaging\") or topic-specific (\"Mention Acme in the intro\").\n\nOUTPUT\n- rules: at most 6, or an empty list. Each has \"rule\" (one sentence) and \"evidence\" (a short quote or\n  description of what you saw)."
+   },
+   {
+    "role": "user",
+    "content": "\n\n<section heading=\"Why weekly\">\n<ai_draft>\nWeekly planning cut stock-outs by 18%.\n</ai_draft>\n<writer_kept>\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</writer_kept>\n</section>\n\n<assembled_draft>\n## Why weekly\n\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</assembled_draft>\n<published_version>\nWeekly planning cut stock-outs by 18%.\n</published_version>\n\n<writer_messages>\n(none)\n</writer_messages>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "learn_voice",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "rules"
+     ],
+     "properties": {
+      "rules": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "rule",
+         "evidence"
+        ],
+        "properties": {
+         "rule": {
+          "type": "string"
+         },
+         "evidence": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

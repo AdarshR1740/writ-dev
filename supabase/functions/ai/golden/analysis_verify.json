@@ -1,0 +1,55 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou check whether the changes made to a piece of B2B content settled the problems an earlier alignment check found. You do not look for new problems.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>, <approved_research>, <outline>: the piece as it is now.\n- <findings_to_check>: the problems found earlier. Each has a \"ref\", a \"kind\", a description, and what has been done about it since.\n\nSTEPS\nFor each finding, decide whether it is now closed.\n- gap: closed only when <approved_research> now holds material that answers what the gap says is missing. An outline section alone does not close a gap, and neither does a search whose results do not answer it.\n- adjustment (research that drifted off the topic, or a suggested change to a scope point): closed when the scope point now says what the finding asked for, or the research that drifted is no longer approved.\n\nRULES\n- Judge only the listed findings, and only against what you are given. Never add a finding and never raise anything new.\n- Judge fit with the topic, not the quality of sources. Never comment on a source's reliability.\n- When unsure, answer \"open\": a finding is closed only when the material is clearly there.\n- \"reason\" is one short plain sentence for the writer. Refer to things by what they are about, never by a ref or a number, and never use the words \"gap\", \"drift\", \"finding\" or \"entry\".\n- Return one result for every finding, with its exact ref."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<approved_research>\n(none)\n</approved_research>\n\n<outline>\n1. Why weekly (the case for weekly) covers points: none\n</outline>\n\n<findings_to_check>\n[\n {\n  \"ref\": \"gap-0\",\n  \"kind\": \"gap\",\n  \"description\": \"No evidence for point 2\",\n  \"scope_points\": [],\n  \"done_since\": []\n }\n]\n</findings_to_check>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "analysis_verify",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "results"
+     ],
+     "properties": {
+      "results": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ref",
+         "closed",
+         "reason"
+        ],
+        "properties": {
+         "ref": {
+          "type": "string"
+         },
+         "closed": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

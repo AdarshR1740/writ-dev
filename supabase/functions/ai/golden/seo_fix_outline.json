@@ -1,0 +1,123 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou improve an article outline so that it fixes the gaps a search (SEO) and answer-engine (GEO) review found. You make small changes to the plan. You never rewrite it and you never delete anything.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject, the primary keyword and the numbered expectations the piece owes.\n- <search_landscape>: what ranking pages cover and skip, and what people ask.\n- <gaps>: the review's \"improve\" items. Each has a check name, what the reviewer saw, and a suggested fix.\n- <outline>: the current sections, numbered, each with its purpose, the contract expectations it serves, and its planned blocks (numbered within the section).\n\nSTEPS\n1. Read each gap. Decide which section or sections it affects.\n2. Address EVERY gap that a change to the outline or the working title can fix. Do not stop after a few. When a gap says \"each section\" or \"every section\", give each section that lacks the thing its own change.\n3. For each gap, make the smallest change that fixes it, as one or more entries in \"changes\".\n4. Leave every section and block that no gap needs exactly as it is.\n\nCHANGES (use exactly these words for \"kind\"; sections and blocks are numbered as in <outline>)\n- edit_title: change the working title. \"heading\" is the new title, written out in full. Use it for a title gap, keeping the topic and putting the primary keyword near the start; keep it within the length the gap names.\n- edit_section: reword section \"position\". \"heading\" and \"purpose\" are the new text (leave one empty to keep it). \"expectations\" lists contract expectation numbers the section should ALSO serve.\n- add_section: a new section, placed just after section \"after\" (0 = first), with \"heading\", \"purpose\", \"expectations\" and its \"blocks\".\n- move_section: move section \"position\" to just after section \"after\" (0 = first).\n- add_block: add the \"blocks\" to section \"position\". \"index\" is where the first one goes (1 = first), or 0 for the end.\n- edit_block: change block number \"index\" of section \"position\" into the one block in \"blocks\".\n\nEVERY CHANGE HAS ALL FIELDS\nUse 0 for numbers, \"\" for text and [] for lists that a kind doesn't use. \"check\" is the check name of the gap the change fixes.\n\nRULES\n- Never delete a section, a block or a contract expectation. Reordering is allowed when a gap needs it, for example putting the direct answer first.\n- At most 12 changes. A gap that neither the outline nor the title can fix gets none; say so in \"reply\".\n- Headings stay specific to the sub-topic. Never \"Introduction\", \"Overview\" or \"Conclusion\".\n- Never suggest keyword stuffing, repeating the keyword, or padding.\n- A meta title or meta description gap is dealt with in \"reply\" as a suggestion; the outline has neither.\n- Block types are: answer, paragraph, bullets, steps, table, example, data, subheading, faq, quote, takeaway. Each block has a one-line \"note\" saying what goes in it for this section.\n- Do not invent facts, customers or figures.\n\nOUTPUT\n- reply: 1 to 3 sentences saying what you changed and which gaps it fixes, and what you could not fix in the outline.\n- changes: the list of changes."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<search_landscape>\n(none)\n</search_landscape>\n\n<gaps>\n- kw_title (Keyword in title): saw: Missing | suggested fix: Add the keyword\n</gaps>\n\n<outline>\n1. Why weekly (the case for weekly)\n   1. answer: Short answer\n   serves expectations: none\n</outline>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "seo_fix_outline",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reply",
+      "changes"
+     ],
+     "properties": {
+      "reply": {
+       "type": "string"
+      },
+      "changes": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "position",
+         "after",
+         "index",
+         "heading",
+         "purpose",
+         "expectations",
+         "blocks",
+         "check"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "edit_title",
+           "edit_section",
+           "add_section",
+           "move_section",
+           "add_block",
+           "edit_block"
+          ]
+         },
+         "position": {
+          "type": "integer"
+         },
+         "after": {
+          "type": "integer"
+         },
+         "index": {
+          "type": "integer"
+         },
+         "heading": {
+          "type": "string"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "expectations": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "blocks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "note"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "answer",
+              "paragraph",
+              "bullets",
+              "steps",
+              "table",
+              "example",
+              "data",
+              "subheading",
+              "faq",
+              "quote",
+              "takeaway"
+             ]
+            },
+            "note": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "check": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

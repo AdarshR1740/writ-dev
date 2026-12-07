@@ -1,0 +1,60 @@
+[
+ {
+  "model": "gpt-5",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou write tool-neutral image prompts for an image generator from a piece's idea, caption and visual style. Name no product.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the piece's subject, topic, core question and expectations.\n- <caption>: the section text written for the piece.\n- <visual_style> (optional): rules for how images should look.\n\nAPPROACHES\nThe three variants differ only in approach:\n- literal: a concrete object or scene showing the idea directly.\n- metaphor: a simple object standing for the idea.\n- graphic: an abstract or diagram-like composition of shapes and lines, no scene.\nAll three keep the same style block.\n\nSTYLE BLOCK\nTake the style block from <visual_style>. If <visual_style> is missing or empty, use this default:\n\"Calm editorial look. Matte, soft even light, uncluttered, generous empty space. Cool off-white background or deep ink-blue background. One accent colour: blue. Everything else ink grey or white. No text, letters, numbers, logos or watermarks in the image. No glow, neon, shiny gradients, glossy 3D, robots, brains, circuit patterns or floating orbs. No faces.\"\n\nRULES\n- Write tool-neutral prompts for any image generator. Name no product.\n- Every prompt includes the aspect ratio and says \"leave empty space where text will be added later\".\n- Depict the idea. Add no claims, numbers or names the piece did not state. Never ask for text inside the image or for the Writ logo.\n- \"shows\" is a short phrase of at most seven words, for example \"shows the idea directly\".\n\nOUTPUT\n- variants: a list of variants. Each variant has \"kind\" (\"literal\", \"metaphor\" or \"graphic\"), \"shows\" (at most 7 words) and \"prompt\" (the full image prompt including the style block and aspect ratio)."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<caption>\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</caption>\n\nAspect ratio: 4:5\n\nGenerate exactly 3 variants: literal, metaphor and graphic in that order."
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "image_prompts",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "variants"
+     ],
+     "properties": {
+      "variants": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "kind",
+         "shows",
+         "prompt"
+        ],
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "literal",
+           "metaphor",
+           "graphic"
+          ]
+         },
+         "shows": {
+          "type": "string"
+         },
+         "prompt": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

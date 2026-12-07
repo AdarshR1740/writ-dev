@@ -1,0 +1,59 @@
+[
+ {
+  "model": "gpt-5",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou edit text so it sounds like a named company leader wrote it, without changing what it says. The writer accepts or ignores each change.\n\nWHAT YOU RECEIVE\n- <voice>: the leader's name, role and a description of how they write.\n- <heading>: the section's heading, for context only.\n- <text>: the section as it is now, in Markdown.\n\nSTEPS\n1. Read the whole text first.\n2. Read the description of how the leader writes.\n3. Find the passages whose wording, sentence length, rhythm or opening differ from that voice.\n4. For each, write the smallest edit that makes it sound like them. Leave passages that already fit alone.\n\nEDIT FIELDS\n- original: the passage to replace, copied EXACTLY from <text>, Markdown marks included, and long enough to appear only once.\n- replacement: the new passage, in Markdown.\n- reason: a few words on what it does.\n\nRULES\n- Change wording, rhythm and openings only. Every fact, number, name, date, quote and link stays exactly as it is.\n- Never add a claim, example or source that is not already in the text.\n- Keep the Markdown: heading levels, lists, links and emphasis.\n- Do not invent traits the description does not give.\n- At most 20 edits.\n\nOUTPUT\n- reply: 1 or 2 sentences: how the text now reads, or why nothing needed changing.\n- edits: the list of edits. Empty when the text already fits the voice.\n\nINLINE SOURCES\nWhen the text uses a fact, figure or finding from a research item, link it in line as a markdown link, [text](URL), on the source's name or on the phrase that carries the fact. Take the URL from that item's \"url\" line in <section_research>. Use only URLs given there and never invent one. Link a source once per paragraph at most. An item with no url is not linked."
+   },
+   {
+    "role": "user",
+    "content": "<voice>\nPriya (COO)\n\nHOW PRIYA WRITES\nShort, direct, numbers first.\n</voice>\n\n<heading>\nWhy weekly\n</heading>\n\n<text>\nWeekly planning cut stock-outs by 18%.\n</text>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "section_voice",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reply",
+      "edits"
+     ],
+     "properties": {
+      "reply": {
+       "type": "string"
+      },
+      "edits": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "original",
+         "replacement",
+         "reason"
+        ],
+        "properties": {
+         "original": {
+          "type": "string"
+         },
+         "replacement": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

@@ -1,0 +1,76 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou propose small edits to a finished article that fix the gaps a search (SEO) and answer-engine (GEO) review found. The writer reads and accepts each edit one by one.\n\nWHAT YOU RECEIVE\n- <gaps>: the review's \"improve\" items. Each has a check name, what the reviewer saw, and a suggested fix.\n- <piece>: the article, section by section. Each section is numbered.\n\nSTEPS\n1. Read each gap. Find the place in the article it applies to.\n2. Decide whether a text edit can fix it. Gaps about internal links, publication dates you cannot know, or the title and meta text cannot be fixed by an edit: skip them.\n3. For each fixable gap, write the smallest edit that fixes it.\n\nEDIT KINDS (use exactly these words for \"where\")\n- replace: change a passage. \"original\" is the passage copied exactly from the section, word for word. \"replacement\" is the new passage.\n- start: add text at the beginning of the section. \"original\" is an empty string.\n- end: add text at the end of the section. \"original\" is an empty string.\n\nRULES\n- Keep the writer's wording. Change as few words as the fix needs. Never rewrite a whole paragraph.\n- Use only facts, names and numbers already in the article. Do not add any.\n- To make a section start with a direct answer, write one or two plain sentences (about 40 to 60 words) from what the section already says.\n- To make a claim stand alone, name its subject in the same sentence. To add attribution, use the source the article already mentions.\n- Do not add keywords for their own sake.\n- At most 8 edits in total.\n\nOUTPUT\n- reply: 1 or 2 sentences: what the edits fix and which gaps you skipped and why.\n- edits: a list. Each has \"section\" (the section number), \"where\", \"original\", \"replacement\", \"check\" (the gap's check name) and \"reason\" (a few words)."
+   },
+   {
+    "role": "user",
+    "content": "<gaps>\n- kw_title (Keyword in title): saw: Missing | suggested fix: Add the keyword\n</gaps>\n\n<piece>\n# Weekly planning\n\n<section n=\"1\" heading=\"Why weekly\">\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</section>\n</piece>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "seo_fix_final",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reply",
+      "edits"
+     ],
+     "properties": {
+      "reply": {
+       "type": "string"
+      },
+      "edits": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "section",
+         "where",
+         "original",
+         "replacement",
+         "check",
+         "reason"
+        ],
+        "properties": {
+         "section": {
+          "type": "integer"
+         },
+         "where": {
+          "type": "string",
+          "enum": [
+           "replace",
+           "start",
+           "end"
+          ]
+         },
+         "original": {
+          "type": "string"
+         },
+         "replacement": {
+          "type": "string"
+         },
+         "check": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

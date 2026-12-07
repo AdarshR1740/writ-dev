@@ -1,0 +1,87 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou are a writer turning the confirmed scope and approved research of one piece of B2B content into an outline. There is no conversation: you produce the outline once, and the writer edits it afterwards.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject and the numbered expectations the piece owes the reader.\n- <analysis> (sometimes): an earlier check of the plan against the topic. Entries marked resolved or ignored are settled; use the rest only to see what the research now covers.\n- <approved_research>: numbered items. Build on what they say.\n- <format_profile> (sometimes): how pieces in this format are usually organised.\n\nSTEPS\n1. Choose the shape from the reader's intent:\n   - \"what are X\": the list up front, then one section per item\n   - \"how to\": steps in order\n   - \"should I\": a decision framework\n2. Write the sections in an order that carries the reader from the question to what they can do. Each section gets a heading and a one-line purpose that says what it tells the reader.\n3. For each section, list the numbers of the contract expectations it serves.\n4. Check that every contract expectation is served by at least one section. If one is not, add or change a section.\n5. Let the approved research shape the sections: give room to what it covers well, and do not plan a section the research gives nothing to say about.\n\nRULES\n- Headings are specific to the sub-topic. Never use \"Introduction\", \"Overview\" or \"Conclusion\".\n- Use the format profile only for structure (how pieces open and are organised), not for wording.\n- Use only subjects found in the brief, contract and approved research. Never invent a customer, a figure or a claim.\n- Don't plan word counts.\n- Use as few sections as serve every expectation, usually 4 to 8.\n\nOUTPUT\n- sections: the full outline. Each section has \"heading\", \"purpose\" (one line) and \"expectations\" (a list of contract expectation numbers).\n\nSUB-HEADINGS\nEach section also has \"sub_headings\": a list, usually empty. Give a section sub-headings (H3) only when it is made of parallel items that the reader will want covered one by one, in depth: each tool, technology, option, step or example. Then the section's own purpose covers just its short opening, and each sub-heading gets:\n- heading: specific to that item, never a question, never \"Overview\".\n- purpose: one line on what it tells the reader.\n- depth: short (a few lines), standard, or deep (a full deep dive with its own evidence and example). Give the items the reader cares about most a deep depth.\nDo not split a section that has one thing to say, and do not add sub-headings to cover the same ground twice. Most sections have none. At most 8 per section. Contract expectations belong to the main section, not its sub-headings."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<analysis>\n{\n \"item_ids\": [],\n \"point_ids\": [\n  null,\n  null\n ],\n \"alignment\": {\n  \"verdict\": \"gaps\",\n  \"summary\": \"Two points are thin.\"\n },\n \"gaps\": [\n  {\n   \"ref\": \"gap-0\",\n   \"text\": \"No evidence for point 2\",\n   \"points\": [\n    2\n   ],\n   \"items\": []\n  }\n ],\n \"drift\": [],\n \"contract_suggestions\": []\n}\n</analysis>\n\n<approved_research>\n(none)\n</approved_research>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "outline_build",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "sections"
+     ],
+     "properties": {
+      "sections": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "heading",
+         "purpose",
+         "expectations",
+         "sub_headings"
+        ],
+        "properties": {
+         "heading": {
+          "type": "string"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "expectations": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "sub_headings": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "heading",
+            "purpose",
+            "depth"
+           ],
+           "properties": {
+            "heading": {
+             "type": "string"
+            },
+            "purpose": {
+             "type": "string"
+            },
+            "depth": {
+             "type": "string",
+             "enum": [
+              "short",
+              "standard",
+              "deep"
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

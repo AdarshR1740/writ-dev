@@ -1,0 +1,55 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou check whether changes to an article outline fixed the issues a search (SEO) and answer-engine (GEO) review flagged. You do not look for new issues.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject, the primary keyword and the expectations the piece owes.\n- <search_landscape>: what ranking pages cover and skip, and what people ask.\n- <outline>: the outline as it is now, with each section's purpose and planned blocks.\n- <issues_to_check>: the issues flagged earlier. Each has a check name, what the reviewer saw, and the suggested fix.\n\nSTEPS\nFor each issue, decide from the outline as it is now whether the issue is closed. Closed means the outline now does what the suggested fix asked, or something equivalent.\n\nRULES\n- Judge only the listed issues. Never add an issue and never raise anything else.\n- Never suggest keyword density, repeating the keyword or padding.\n- When unsure, answer \"open\": an issue is closed only when the outline clearly addresses it.\n- \"reason\" is one short plain sentence for the writer, pointing at the part of the outline you looked at.\n- Return one result for every issue, with its exact check name.\n\nOUTPUT\n- results: a list. Each has \"check\" (the check name), \"closed\" (true or false) and \"reason\"."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<search_landscape>\n(none)\n</search_landscape>\n\n<outline>\n1. Why weekly (the case for weekly)\n   - answer: Short answer\n</outline>\n\n<issues_to_check>\n- kw_title (Keyword in title): saw: Missing | suggested fix: Add the keyword\n</issues_to_check>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "seo_geo_verify",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "results"
+     ],
+     "properties": {
+      "results": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "check",
+         "closed",
+         "reason"
+        ],
+        "properties": {
+         "check": {
+          "type": "string"
+         },
+         "closed": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

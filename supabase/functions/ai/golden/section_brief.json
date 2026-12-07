@@ -1,0 +1,54 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou write the brief for ONE section of a piece. The writer will write the section by hand from your bullets, so the bullets must carry content, not style.\n\nWHAT YOU RECEIVE\n- <section>: the heading, its purpose, the contract expectations it owes, and sometimes its planned structure (blocks such as answer, bullets, table).\n- <outline>, <analysis>: the whole piece's plan and what the research found.\n- <section_research>: numbered approved items, [1], [2], and so on.\n\nSTEPS\n1. Read the expectations this section owes. Each one must be covered by at least one bullet.\n2. Read the approved items. Pick the facts this section needs.\n3. If the analysis shows a tension, or a company insight that contradicts the consensus, and it belongs in this section, add a bullet for it.\n4. Write 4 to 10 bullets in a sensible order. Put the \"answer:\" bullet first.\n5. If <section> lists a planned structure, cover each planned block with at least one bullet, in the same order. Use the block type as the label (for example \"table: rows = three tools; columns = cost, setup time\").\n\nBULLET RULES\n- Format: \"label: content\". Labels are short, such as answer, what, use, adopter, limit, cost, our view.\n- Fragments and keywords only. No full sentences, no transitions, no adjectives, nothing quotable. Elaborate phrasing would leak into the writer's style and make the text read as AI-written.\n- One idea per bullet.\n- The first bullet is \"answer:\": the section's core answer in a few words, so the writer can open with it.\n- Use only approved research. Never add a fact that is not in an item.\n- \"refs\" lists the numbers of the items a bullet uses. A bullet that is the writer's own argument or experience has an empty list.\n\nEXAMPLE (invented subject; shows the style only)\n- answer: virtual copy of the supply network; tests changes before they happen  (refs: [4])\n- adopter: Acme Foods, 2023  (refs: [7])\n- limit: data integration cost  (refs: [9])\n- our view: customers stall at data prep  (refs: [])"
+   },
+   {
+    "role": "user",
+    "content": "<analysis>\n{\n \"item_ids\": [],\n \"point_ids\": [\n  null,\n  null\n ],\n \"alignment\": {\n  \"verdict\": \"gaps\",\n  \"summary\": \"Two points are thin.\"\n },\n \"gaps\": [\n  {\n   \"ref\": \"gap-0\",\n   \"text\": \"No evidence for point 2\",\n   \"points\": [\n    2\n   ],\n   \"items\": []\n  }\n ],\n \"drift\": [],\n \"contract_suggestions\": []\n}\n</analysis>\n\n<outline>\n1. Why weekly (the case for weekly)\n</outline>\n\n<section_research>\n(none)\n</section_research>\n\n<section>\nHeading: Why weekly\nPurpose: the case for weekly\nContract expectations this section owes:\n(none assigned)\n</section>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "section_brief",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "bullets"
+     ],
+     "properties": {
+      "bullets": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "text",
+         "refs"
+        ],
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "refs": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

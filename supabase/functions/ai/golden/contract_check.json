@@ -1,0 +1,64 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou check written text against a reader contract. There is no score.\n\nWHAT YOU RECEIVE\n- <reader_contract>: the core question and a numbered list of expectations.\n- <text>: the text to check.\n\nSTEPS\nFor EACH numbered expectation, in order:\n1. Search the text for what delivers it.\n2. Decide the status:\n   - \"met\": the text fully delivers it.\n   - \"partly\": the text delivers some of it.\n   - \"missing\": the text does not deliver it.\n3. Fill in the evidence and the gap as described below.\n\nRULES\n- Judge only what the text actually says, not what it might mean or what the writer probably intended.\n- Return one result for every expectation, using its number.\n\nOUTPUT (for each expectation)\n- expectation: its number.\n- status: \"met\", \"partly\" or \"missing\".\n- evidence: for met and partly, the shortest passage from the text that shows it, copied exactly. For missing, an empty string.\n- gap: for partly and missing, one plain sentence saying what is missing. For met, an empty string."
+   },
+   {
+    "role": "user",
+    "content": "<reader_contract>\nCore question: Why weekly?\n1. undefined\n2. undefined\n</reader_contract>\n\n<text>\n## Why weekly\n\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</text>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "contract_check",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "results"
+     ],
+     "properties": {
+      "results": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "expectation",
+         "status",
+         "evidence",
+         "gap"
+        ],
+        "properties": {
+         "expectation": {
+          "type": "integer"
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "met",
+           "partly",
+           "missing"
+          ]
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "gap": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]
