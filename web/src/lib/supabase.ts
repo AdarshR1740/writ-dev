@@ -131,6 +131,7 @@ export function errorMessage(err: unknown): string {
   // A change refused because someone else holds the edit lock: say it plainly.
   if (raw.startsWith("edit_locked:")) return `${raw.replace(/^edit_locked:\s*/, "")}. Use "Take over" in the banner to continue, or wait until they finish.`;
   // Raw database errors that a writer can act on: say what it means and what to do.
+  if (/user is banned|user_banned/i.test(raw)) return "This account is scheduled for deletion. Ask your owner to cancel it.";
   if (/jwt expired|invalid jwt/i.test(raw)) return "Your sign-in has expired. Reload the page and sign in again.";
   if (/row-level security|permission denied/i.test(raw)) return "You don't have permission to do that. Ask an editor or admin of your company.";
   if (/duplicate key|unique constraint/i.test(raw)) return "That already exists. Open the existing one, or use a different name.";

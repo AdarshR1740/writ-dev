@@ -8,6 +8,18 @@ import type { Invitation, Member, Role } from "../lib/types";
 import { CopyButton, ErrorText, Loading, Lede } from "../components/ui";
 import { useDialogs } from "../components/Dialogs";
 
+const KNOWN_DELETE_ERRORS = [
+  "Only an owner can delete accounts.",
+  "This person also belongs to another company. Ask that company's owner.",
+  "This person is the last owner of a company. Make another owner first.",
+  "This account is already erased.",
+];
+/** Show the database's own sentence when it is one of ours; otherwise the plain failure line. */
+function deleteError(err: unknown): string {
+  const raw = errorMessage(err);
+  return KNOWN_DELETE_ERRORS.find((m) => raw.includes(m)) ?? "Could not lock the account. Nothing was changed. Try again.";
+}
+
 function roleLabel(role: Role): string {
   return role === "owner" ? "Owner" : role === "editor" ? "Editor" : "Member";
 }
@@ -20,7 +32,7 @@ export function TeamPage() {
   const isOwner = company.role === "owner";
   const { data, error, reload } = useLoad(async () => {
     const [members, invites] = await Promise.all([
-      supabase.from("memberships").select("user_id, role, profiles(email, display_name)").eq("company_id", company.id)
+      supabase.from("memberships").select("user_id, role, profiles(email, display_name, deletion_requested_at, erase_after)").eq("company_id", company.id)
         .order("created_at").then(must<Member[]>),
       isEditor
         ? supabase.from("invitations").select("*").eq("company_id", company.id).is("accepted_at", null)
@@ -80,6 +92,7 @@ export function TeamPage() {
                     <td>
                       <strong>{m.profiles?.display_name || m.profiles?.email}</strong>{me && <span className="faint"> (you)</span>}
                       <div className="small muted">{m.profiles?.email}</div>
+                      {m.profiles?.erase_after && <div className="small muted">Deletion scheduled</div>}
                     </td>
                     <td>
                       {isEditor && (isOwner || m.role !== "owner") ? (
@@ -105,12 +118,57 @@ export function TeamPage() {
                           {me ? "Leave" : "Remove"}
                         </button>
                       )}
+                      {isOwner && !m.profiles?.erase_after && (
+                        <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
+                          const name = m.profiles?.display_name || m.profiles?.email;
+                          const date = formatDate(new Date(Date.now() + 30 * 86400000).toISOString());
+                          if (!(await confirm({
+                            title: `Delete ${name}?`,
+                            message: `They will be locked out now and erased on ${date}. You can cancel until then.`,
+                            confirmLabel: "Delete account", danger: true,
+                          }))) return;
+                          setBusy(true);
+                          setActionError(null);
+                          try {
+                            must(await supabase.rpc("request_account_deletion", { target: m.user_id }));
+                            await reload();
+                          } catch (err) {
+                            setActionError(deleteError(err));
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}>
+                          Delete account
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+
+          {isOwner && (
+            <section className="stack">
+              <h2>Deletion requests</h2>
+              {data.members.filter((m) => m.profiles?.erase_after).length === 0 ? (
+                <p className="small muted">No deletions are scheduled.</p>
+              ) : data.members.filter((m) => m.profiles?.erase_after).map((m) => (
+                <div key={m.user_id} className="card row">
+                  <div className="stack" style={{ gap: 2 }}>
+                    <strong>{m.profiles?.display_name || m.profiles?.email}</strong>
+                    <span className="small muted">
+                      Requested {formatDate(m.profiles!.deletion_requested_at!)} · erased {formatDate(m.profiles!.erase_after!)}
+                    </span>
+                  </div>
+                  <span className="spacer" />
+                  <button type="button" className="btn btn-quiet btn-small" disabled={busy} onClick={() => act(async () => {
+                    must(await supabase.rpc("cancel_account_deletion", { target: m.user_id }));
+                  })}>Cancel</button>
+                </div>
+              ))}
+            </section>
+          )}
 
           {isEditor && <EditorialSettings companyId={company.id} />}
           {isEditor && <WordPressConnection companyId={company.id} />}

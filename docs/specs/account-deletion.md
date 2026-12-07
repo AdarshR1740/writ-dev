@@ -55,7 +55,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 6. If the target belongs to a company where the requester is not an owner, the call fails with "This person also belongs to another company. Ask that company's owner." and nothing changes. Test: DB.
 7. A request fails if the target is the last owner of any company they belong to, whoever asks (including the target). Message: "This person is the last owner of a company. Make another owner first." Nothing changes. Test: DB.
 7a. A company whose last member is erased stays, with its pieces and no members. Nothing is deleted. Test: DB.
-8. In the same database transaction as criterion 5, the function sets `auth.users.banned_until` to `infinity` and deletes the person's rows in `auth.sessions` and `auth.refresh_tokens`. Signing in then fails. The sign-in page shows the message Supabase returns for a banned user, replaced by: "This account is scheduled for deletion. Ask your owner to cancel it." (the web app maps the ban error to this text). Test: DB (ban set, sessions gone); Web (message mapping).
+8. In the same database transaction as criterion 5, the function sets `auth.users.banned_until` to 100 years from now (GoTrue reads a timestamp, so not `infinity`) and deletes the person's rows in `auth.sessions` and `auth.refresh_tokens`. Signing in then fails. The sign-in page shows the message Supabase returns for a banned user, replaced by: "This account is scheduled for deletion. Ask your owner to cancel it." (the web app maps the ban error to this text). Test: DB (ban set, sessions gone); Web (message mapping).
 9. A second request for the same person changes nothing and returns the existing erase date. Test: DB.
 10. If any part of criterion 5 or 8 fails, the whole transaction rolls back: no mark, no ban, no audit row. The owner sees "Could not lock the account. Nothing was changed. Try again." Test: DB with a forced error.
 
@@ -66,7 +66,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 ### Erase
 13. `erase_due_accounts()` handles each profile whose `erase_after` has passed and `erased_at` is null. For each, in one transaction:
     - sets `profiles.email` to `deleted-<id>@deleted.invalid` and `display_name` to `Deleted user N`, and sets `erased_at`. N comes from a new database sequence, so it is unique across the whole system and never reused (for example "Deleted user 1", "Deleted user 2"). The same person keeps the same N in every company;
-    - in `auth.users`: sets `email` to the same placeholder, clears `raw_user_meta_data` and `raw_app_meta_data` (display name, provider), keeps `banned_until = infinity`; deletes the person's `auth.identities`, `auth.sessions` and `auth.refresh_tokens`;
+    - in `auth.users`: sets `email` to the same placeholder, clears `raw_user_meta_data` and `raw_app_meta_data` (display name, provider), keeps `banned_until` 100 years ahead; deletes the person's `auth.identities`, `auth.sessions` and `auth.refresh_tokens`;
     - deletes the person's memberships, `ask_messages`, and invitations sent to their email;
     - sets `usage_events.user_id` and `edit_locks.holder_user` to null, and clears `edit_locks.holder_label`;
     - removes names and labels the person left in `piece_events.detail` (keys such as `from`, `to`, `label`, `name`; the full list is built in step 3 of the Plan by reading every migration);
@@ -81,7 +81,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 
 ### Screens
 20. The Team page shows "Deletion requests" to owners only. Members and editors do not see it. Test: Web.
-21. A real browser confirm box asks before a request: "Delete <name>? They will be locked out now and erased on <date>. You can cancel until then." Cancel in the box changes nothing. Test: Web.
+21. The app's own confirm dialog (not the browser's) asks before a request: "Delete <name>? They will be locked out now and erased on <date>. You can cancel until then." Cancel in the box changes nothing. Test: Web.
 22. After a request, the list shows the new row with the erase date, and the person's team row says "Deletion scheduled". Test: Web.
 
 ### Audit
@@ -132,7 +132,7 @@ One new migration, numbered after the highest in `supabase/migrations/` (check w
 - Missed `role = 'editor'` check: an owner is blocked from an editor action. Mitigation: one test per check in criterion 2, and a repo grep in review.
 - Security definer functions write to `auth`: a mistake could scrub the wrong user. Mitigation: owner check inside, one target id, DB tests for each criterion, secure-reviewer before commit.
 - A ban blocks new sign-ins and refresh. A session token already issued still works until it expires (the Supabase default is 1 hour). Accepted. Say so in the runbook.
-- Backups: Oracle dumps expire after 30 days (lifecycle rule). The private `writ-backups` GitHub repo keeps git history, so old dumps may stay longer. State the real retention in `PRIVACY.md`. Before launch, decide whether to prune that history (see Open questions).
+- Backups: Oracle dumps expire after 30 days (lifecycle rule). The private `writ-backups` GitHub repo keeps only the last 14 files (history is squashed by `deploy/backup.sh`). So old dumps hold the data for at most 30 days. State this in `PRIVACY.md`.
 - Locking by ban: if the sign-in block fails to apply, the person can still sign in. Mitigation: criterion 10 refuses to mark the profile.
 - Wrong person deleted: 30 days to cancel. The audit row says who asked.
 
@@ -148,5 +148,5 @@ One commit per step, on branch `feat/account-deletion`. The migration ships in t
 ## Open questions
 None. Resolved by the owner on 2026-12-08:
 1. The `owner` role is per company, with the "all companies" rule in criterion 6.
-2. Backups: state the real retention in `PRIVACY.md` (Oracle 30 days; the `writ-backups` repo keeps git history, so longer). Pruning that history is decided later, as its own item.
+2. Backups: state the real retention in `PRIVACY.md` (Oracle 30 days; the `writ-backups` repo keeps the last 14 files, history squashed). No pruning item is needed.
 3. The lock message tells the person to ask their owner. It does not show an email.
