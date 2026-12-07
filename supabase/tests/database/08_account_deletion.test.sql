@@ -2,7 +2,7 @@
 -- Not covered here: piece_events name scrub (needs a piece fixture) and the web screens.
 -- Run with: npx -y supabase@2.122.1 test db
 begin;
-select plan(24);
+select plan(25);
 
 -- People: Olive owns A. Eddie is an editor in A. Mia and Nora are members of A.
 -- Carol is in A and B (Zed owns B). Pat is a member of A used for the forced failure.
@@ -151,7 +151,9 @@ select is(
   'the old email and name are found nowhere in the named tables');
 
 -- 16. The run is safe to repeat.
-select is(public.erase_due_accounts(), 0, 'a second run erases nobody and skips the erased');
+-- The failed person (Pat) is retried by the next run, now that the forced failure is gone. Erased people are skipped.
+select is(public.erase_due_accounts(), 1, 'the next run retries the failed account and skips the erased ones');
+select is(public.erase_due_accounts(), 0, 'a run after that erases nobody');
 
 -- 12. Cancel after erase is refused.
 select set_config('request.jwt.claims', '{"sub":"0a000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
