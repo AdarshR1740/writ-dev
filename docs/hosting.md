@@ -40,15 +40,26 @@ Caddy config in a later change. Files: `deploy/writ.caddy`, `deploy/deploy.sh`.
 
 ## Each deploy (manual, costs nothing)
 
-Push to GitHub from your machine, then:
+Push to GitHub from your machine, check out `main` and pull, then:
 
 ```bash
 ./deploy/deploy.sh <user>@<vm-ip>
 ```
 
-It fetches `origin/main`, builds the web app in a new folder, runs the web tests, and switches over only if they pass. A failed build
-leaves the old version serving. The last 3 releases are kept; to roll back, point `/srv/writ/current` at an older folder in
-`/srv/writ/releases` (`ln -sfn <folder> /srv/writ/current`).
+The script does three things:
+
+1. **Migrations (on your machine).** It runs `supabase db push --dry-run`. If a migration is pending, it shows it and asks you to type `yes`.
+   Then it saves a schema and a data copy of the hosted database in `backups/pre-migrate-<time>/` (git-ignored, real data, keep it
+   private) and applies the migration. It needs the project linked (`supabase link`) and Docker for the dump. It refuses to run if your
+   checkout is not at `origin/main`. `WRIT_SKIP_MIGRATE=1` skips this step. This copy is a safety net for one release. The daily backup is a separate item (checklist 7.5).
+2. **Build (on the VM).** It fetches `origin/main`, builds the web app and the MCP server in a new folder, runs their tests, and switches
+   over only if they pass. A failed build leaves the old version serving.
+3. **Health check.** It asks `https://writ-v1.duckdns.org/healthz` for the commit it just built and asks the MCP server's `/healthz`.
+   For about 30 seconds it retries. If either fails, it switches back to the last release, restarts the MCP server and exits with an error.
+   It cannot undo a migration.
+
+The last 3 releases are kept. To go back by hand: `./deploy/rollback.sh <user>@<vm-ip> [commit]` (no commit means the newest other release).
+More in `docs/reference/runbook.md`.
 
 A different branch: `WRIT_BRANCH=other ./deploy/deploy.sh <user>@<vm-ip>`.
 
@@ -101,7 +112,8 @@ token (Supabase's OAuth server), separate from the app's sign-in; the server onl
 
 ## Order when a change has a migration
 
-Migrate first, deploy the VM after. Claude will say when a change needs a migration. Migrations must work with the previous app version.
+Migrate first, deploy the VM after. `deploy.sh` does this in that order (step 1 above). Migrations must work with the previous app version,
+because the old app keeps running until the new build is live, and a rollback puts the old app back on the new database.
 
 ## Checks
 
