@@ -1,0 +1,11 @@
+# User service for the daily backup. Install: see docs/reference/backup.md.
+[Unit]
+Description=Writ database backup (encrypted, to Oracle and GitHub)
+
+[Service]
+Type=oneshot
+ExecStart=/srv/writ/repo/deploy/backup.sh
+# Small on purpose: jobdeck shares this machine. pg_dump itself runs in a container, outside this limit.
+MemoryMax=300M
+NoNewPrivileges=yes
+UMask=0077

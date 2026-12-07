@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Writ database backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=10m
+# If the VM was off at 03:30, run once when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
