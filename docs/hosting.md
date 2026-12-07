@@ -97,6 +97,7 @@ token (Supabase's OAuth server), separate from the app's sign-in; the server onl
    ```
    Later deploys restart it automatically. The unit asks for a 400 MB memory cap; a user service may ignore it. Check with
    `systemctl --user show -p MemoryMax writ-mcp` (it should not say `infinity`), and if it does, watch `free -m` instead.
+   Checked 7 Dec 2026 on the VM: `MemoryMax=419430400` (400 MB), so the cap works.
    Logs: `journalctl --user -u writ-mcp -n 50`.
 5. **Let Caddy's container reach it.** In `~/jobdeck-v2/docker-compose.prod.yml`, under the `caddy` service add
    `extra_hosts: ["host.docker.internal:host-gateway"]`, then recreate it (same command as step 7 above). On the VM allow the Docker

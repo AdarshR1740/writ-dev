@@ -134,19 +134,22 @@ Rules for the fix pass:
 
 ## Phase 7. Operations (branch `chore/ops`)
 
-- [~] 7.1 Add a web app health check (a `/healthz` route or file) and an UptimeRobot monitor that emails you. Needs you for the account [O4].
-  - Done: `web/public/healthz` (deploy writes the commit into it), no-store header in Caddy. The monitor exists (5 minutes, email). `/healthz` answers 404 when the file is missing. Verified on the VM: deploy, no-store, rollback. Left for you: test one alert.
+- [x] 7.1 Add a web app health check (a `/healthz` route or file) and an UptimeRobot monitor that emails you. Needs you for the account [O4].
+  - Done and verified on the VM (7 Dec 2026): `/healthz` prints the commit, 404 when the file is missing, `no-store`; UptimeRobot monitor (5 minutes, email) tested with a down alert.
 - [x] 7.2 Add a health check to the end of `deploy/deploy.sh`; roll back to the last release if it fails [O5, O6].
   - Done: `deploy/deploy.sh` checks the site and MCP `/healthz`, rolls back on failure. Tested in a sandbox, not on the VM.
 - [x] 7.3 Write a rollback script and a runbook in `docs/reference/` (rollback, secret rotation, incident log steps, who to tell) [O6, O12, O13].
-  - Done: `deploy/rollback.sh`, `docs/reference/runbook.md`, `docs/reference/incident-log.md`. Contacts in "Who to tell" need your review.
+  - Done. Solo owner: "Who to tell" lists only you and Supabase support until the first outside user.
 - [x] 7.4 Decide how migrations reach the hosted database in a release; add the step (with a backup first) to the deploy flow [O7, D2].
   - Done: step 1 of `deploy.sh` (dry run, your yes, schema and data copy, push). Not run against the hosted database.
-- [ ] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
-- [ ] 7.6 Create staging per 0.7 and add the staging step to the release flow [O1, O2].
-- [~] 7.7 Write the monthly cost and free-limit check into the README; set a reminder [O9].
-  - Done: "Monthly cost and limit check" in the README. Left for you: the calendar reminder.
-- [ ] 7.8 Check the `MemoryMax` result on the VM; record it [O10]. Needs you (VM access).
+- [~] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
+  - Scripts done and tested in a sandbox: `deploy/backup.sh`, `restore-test.sh`, timer, `docs/reference/backup.md`. Left for you: keys, bucket, repo, `backup.env`, first run, first restore test (record the date in backup.md).
+- [x] 7.6 Create staging per 0.7 and add the staging step to the release flow [O1, O2].
+  - Decision: production only for now. Reason in `docs/decisions/production-only-for-now.md`. Add staging before the first outside user.
+- [x] 7.7 Write the monthly cost and free-limit check into the README; set a reminder [O9].
+  - Done: README section "Monthly cost and limit check"; the monthly reminder is set.
+- [x] 7.8 Check the `MemoryMax` result on the VM; record it [O10]. Needs you (VM access).
+  - Checked 7 Dec 2026: `MemoryMax=419430400` (400 MB), the cap works. Recorded in `docs/hosting.md`.
 - [x] 7.9 Add a migration naming rule (next number above the highest) to `CLAUDE.md`; fix the order risk [D7].
   - Done: rule in `CLAUDE.md`. The last migration is now `20261208000000`, so the next one must be later.
 

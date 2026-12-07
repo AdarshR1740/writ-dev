@@ -33,8 +33,12 @@ It switches `/srv/writ/current`, restarts the MCP server and checks the site ans
 
 **A rollback does not undo a migration.** The old app then runs on the new database. That works only if the migration was safe for the old
 app (the rule in `docs/hosting.md`). If it was not, write a new migration that fixes the database (never edit an applied one), then deploy.
-To restore data, use the safety copy in `backups/pre-migrate-<time>/` on the machine that deployed, or the daily backup once it exists (checklist 7.5).
+To restore data, use the safety copy in `backups/pre-migrate-<time>/` on the machine that deployed, or the daily backup (`docs/reference/backup.md`).
 Restoring replaces data written since the copy. Decide that with care and write it in the incident log.
+
+## Restore data
+
+Daily encrypted backups go to an Oracle bucket and a private GitHub repo. Setup, the restore test and the disaster steps are in `docs/reference/backup.md`.
 
 ## Site up but blank or sign-in fails
 
@@ -66,7 +70,7 @@ For anything that hurt users or data (outage over 15 minutes, data lost or expos
 
 ## Who to tell
 
-- The owner (Adarsh) for every incident.
-- If a workspace's data was exposed or lost: that workspace's owner, in plain words, with what happened and what was affected. Do this the same day.
+- You, the owner. The project has no other people, so nobody else is told today.
+- If a workspace's data was exposed or lost, and the workspace is not yours: its owner, in plain words, with what happened and what was affected. Do this the same day.
 - Supabase support, for a platform fault (paused or unreachable project).
-- Owner to confirm or add contacts here (a second person, a legal contact) before the first outside user.
+- Add a second person or a legal contact here before the first outside user.
