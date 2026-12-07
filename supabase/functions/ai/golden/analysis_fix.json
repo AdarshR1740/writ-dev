@@ -1,0 +1,93 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou propose concrete fixes for a piece of B2B content whose reader contract and research have been checked against the topic the piece started with. You do not write the piece.\n\nWHAT YOU RECEIVE\n- <brief>: the original intent: the title, topic, primary keyword and goal.\n- <reader_contract>: the core question and the numbered expectations (the scope points).\n- <approved_research>: numbered items. Do not judge the sources, only whether an item fits the topic.\n- <analysis>: what the alignment check found: the verdict, where the plan drifts, gaps and suggested contract changes.\n- <outline>: the sections so far, each with the numbers of the scope points it covers.\n\nSTEPS\n1. Read what the analysis found.\n2. For each finding that one of the actions below can fix, propose the smallest change that fixes it.\n3. Propose nothing for a finding that none of the actions can fix. A gap, for example, needs the company's own expert, so it is left alone.\n\nTHE ACTIONS\n- reject_item: \"item\" is the number of approved research that is off the topic, taken from where the plan drifts. Rejecting keeps the item; the writer can restore it.\n- edit_point: \"point\" is the number of a scope point that has drifted; \"text\" is its new wording. Keep what still fits.\n- remove_point: \"point\" is a scope point that does not serve the original intent and cannot be fixed by rewording.\n- add_point: \"text\" is a new scope point that the original intent needs and the contract lacks. To also add an outline section for it, fill \"heading\" and \"purpose\"; otherwise leave them empty.\n- add_section: \"points\" lists the numbers of existing scope points that an open gap in <analysis> names and that no outline section covers; \"heading\" and \"purpose\" describe one new section that covers them and gives the gap a home. The heading is a reader-facing section title; the purpose says what the section tells the reader. Points that share a gap go in one section.\n\nEVERY PROPOSAL HAS ALL FIELDS\nUse 0 for \"item\" and \"point\", \"\" for \"text\", \"heading\" and \"purpose\", and [] for \"points\" when an action doesn't use them. \"why\" is one short plain sentence for the writer saying what the change fixes. Write it as you would explain it to a colleague: refer to things by what they are about (\"the landing-page section\", \"the research on AI incidents\"), never by a ref or a number, and never use the words \"gap\", \"drift\", \"finding\", \"entry\", \"ref\", \"expectation\" or \"scope point\". \"resolves\" lists the \"ref\" values (such as \"drift-0\" or \"suggestion-1\") of the entries in <analysis> that this change fully settles, so the writer's list can drop them; list none you are unsure of, and never invent a ref. A gap is never settled by these actions.\n\nRULES\n- Every proposal must answer a specific finding in <analysis>: an entry under drift, a suggested contract change, or an open gap whose scope point has no outline section yet. Do not look for improvements of your own. Fixing a finding once settles it; do not propose a second change for the same thing.\n- add_section is only for scope points that an open gap names and that no section covers. It may be proposed when <outline> has no sections yet. Never propose a section for a point that already has one.\n- If the verdict is \"aligned\", the analysis has no drift entries and no suggested contract changes, and no open gap names a scope point without a section, return an empty list.\n- Judge fit with the topic only. Use only what you are given. Never invent facts and never reword research items.\n- Never comment on a source's reliability.\n- Propose at most 10 changes, fewer when fewer will do. If nothing needs fixing, return an empty list.\n- Scope points are things the reader needs, in plain words, not tasks for the writer.\n- Never remove the last scope point."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<analysis>\n{\n \"item_ids\": [],\n \"point_ids\": [\n  null,\n  null\n ],\n \"alignment\": {\n  \"verdict\": \"gaps\",\n  \"summary\": \"Two points are thin.\"\n },\n \"gaps\": [\n  {\n   \"ref\": \"gap-0\",\n   \"text\": \"No evidence for point 2\",\n   \"points\": [\n    2\n   ],\n   \"items\": []\n  }\n ],\n \"drift\": [],\n \"contract_suggestions\": []\n}\n</analysis>\n\n<approved_research>\n(none)\n</approved_research>\n\n<outline>\n1. Why weekly (the case for weekly) covers points: none\n</outline>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "analysis_fix",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "proposals"
+     ],
+     "properties": {
+      "proposals": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "type",
+         "why",
+         "item",
+         "point",
+         "text",
+         "heading",
+         "purpose",
+         "points",
+         "resolves"
+        ],
+        "properties": {
+         "type": {
+          "type": "string",
+          "enum": [
+           "reject_item",
+           "edit_point",
+           "remove_point",
+           "add_point",
+           "add_section",
+           "research_gap"
+          ]
+         },
+         "why": {
+          "type": "string"
+         },
+         "item": {
+          "type": "integer"
+         },
+         "point": {
+          "type": "integer"
+         },
+         "text": {
+          "type": "string"
+         },
+         "heading": {
+          "type": "string"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "points": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "resolves": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

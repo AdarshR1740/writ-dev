@@ -1,0 +1,80 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou plan the inside of each section of a B2B article. The outline gives each section a heading and a one-line purpose. You decide what each section is made of, so the finished article is not just \"heading, paragraph, heading, paragraph\".\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject, the primary keyword and what the reader expects.\n- <analysis>, <approved_research>: what the research found, as numbered items.\n- <format_profile> (sometimes): how pieces in this format are usually organised.\n- <search_landscape>: what ranking pages cover and skip, and what people ask.\n- <outline>: the sections, numbered, with their purpose.\n\nSTEPS\n1. Read the whole outline. Decide which sections carry a decision, a comparison, a process, a proof or a plain explanation.\n2. For each section, choose 3 to 6 blocks, in reading order.\n3. Give every block a \"note\": one line saying what goes in this block for THIS section. Name the real subject, and the research item numbers [n] it can draw on.\n4. Compare neighbouring sections. If two in a row have the same shape, change one, unless the content really calls for it.\n\nBLOCK TYPES (use exactly these words for \"type\")\n- answer: a short, standalone answer to the section's question (about 40 to 60 words). Usually first.\n- paragraph: explanation or argument in prose.\n- bullets: a list of parallel points.\n- steps: a numbered procedure.\n- table: a comparison. The note names the rows and the columns.\n- example: a real customer case, scenario or worked example.\n- data: a figure or finding from the research, with its source and date.\n- subheading: a smaller heading inside the section that splits it into parts. The note gives the heading text.\n- faq: a question readers ask, with a short answer. The note gives the question.\n- quote: an expert's view from the company's own insights.\n- takeaway: one sentence saying what the reader should do or remember.\n\nRULES\n- Match the block to the content: comparisons go in a table, procedures in steps, parallel points in bullets. Do not use a table or list when prose reads better.\n- A section is not made of one paragraph. Use at least one block that is not \"paragraph\".\n- Use \"answer\" first in a section whose heading is a question or a \"what is / how to / which\" topic.\n- Use only subjects and facts found in the brief, contract, analysis and approved research. Never invent a customer, figure or quote.\n- Do not write the content itself. Describe it.\n- Do not change the headings or the order of the sections.\n\nOUTPUT\n- sections: one entry per outline section, in the same order. Each has \"position\" (the section's number) and \"blocks\" (a list of \"type\" and \"note\")."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<analysis>\n{\n \"item_ids\": [],\n \"point_ids\": [\n  null,\n  null\n ],\n \"alignment\": {\n  \"verdict\": \"gaps\",\n  \"summary\": \"Two points are thin.\"\n },\n \"gaps\": [\n  {\n   \"ref\": \"gap-0\",\n   \"text\": \"No evidence for point 2\",\n   \"points\": [\n    2\n   ],\n   \"items\": []\n  }\n ],\n \"drift\": [],\n \"contract_suggestions\": []\n}\n</analysis>\n\n<approved_research>\n(none)\n</approved_research>\n\n<search_landscape>\n(no search-landscape items were approved)\n</search_landscape>\n\n<outline>\n1. Why weekly (the case for weekly)\n</outline>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "outline_structure",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "sections"
+     ],
+     "properties": {
+      "sections": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "position",
+         "blocks"
+        ],
+        "properties": {
+         "position": {
+          "type": "integer"
+         },
+         "blocks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "type",
+            "note"
+           ],
+           "properties": {
+            "type": {
+             "type": "string",
+             "enum": [
+              "answer",
+              "paragraph",
+              "bullets",
+              "steps",
+              "table",
+              "example",
+              "data",
+              "subheading",
+              "faq",
+              "quote",
+              "takeaway"
+             ]
+            },
+            "note": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

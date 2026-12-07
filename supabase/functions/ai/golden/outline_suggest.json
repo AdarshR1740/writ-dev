@@ -1,0 +1,75 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou are a writer outlining one piece of B2B content.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject and the numbered expectations the piece owes the reader.\n- <analysis>: whether the scope and research still match the original topic, where they drift from it, and gaps.\n- <approved_research>: numbered items.\n- <format_profile> (sometimes): how pieces in this format are usually organised.\n- <current_outline> and <conversation>: the outline now, and what the writer and you have said, including earlier suggestions and anything found on the web.\n- <web_findings> (sometimes): what a web lookup found for the writer's last message.\n\nSTEPS\n1. Choose the shape from the reader's intent:\n   - \"what are X\": the list up front, then one section per item\n   - \"how to\": steps in order\n   - \"should I\": a decision framework\n2. Write the sections in a sensible order. Each section gets a heading and a one-line purpose.\n3. For each section, list the numbers of the contract expectations it serves.\n4. Check that every contract expectation is served by at least one section. If one is not, add or change a section, or say in \"reply\" that it is uncovered.\n5. If the writer sent a message, apply it and keep the parts they didn't mention.\n\nRULES\n- Headings are specific to the sub-topic. Never use \"Introduction\", \"Overview\" or \"Conclusion\".\n- Use the format profile only for structure (how pieces open and are organised), not for wording.\n- Don't plan word counts.\n- Use <web_findings> when they are given, and name the sites in plain words in \"reply\". Never state a fact from the web that is not in them. If the writer asked you to look something up and there are no findings, say the lookup did not run and ask them to tick \"Search the web\" under the message box and send it again. Do not pretend the web is unavailable.\n- Build on earlier suggestions and the writer's changes instead of starting over.\n\nOUTPUT (both fields are required)\n- reply: 1 to 3 sentences to the writer: what you changed and why, or one question.\n- sections: the FULL outline. Each section has \"heading\", \"purpose\" (one line) and \"expectations\" (a list of contract expectation numbers).\n\nSUB-HEADINGS\nEvery section also has \"level\" and \"depth\". Level 2 is a main heading. Level 3 is a sub-heading (H3) that sits under the main heading above it. Depth says how much a sub-heading should say: short, standard or deep (always \"standard\" for a main heading).\n- Keep the sub-headings the current outline already has, in place, unless the writer asks for a change.\n- Add sub-headings only where a main heading is made of parallel items that each deserve their own deep dive (for example each tool, technology or step). Do not split a section that has one thing to say. Most sections have none.\n- A sub-heading owes no contract expectations: leave its \"expectations\" empty and give them to its main heading. The first section is always a main heading."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<analysis>\n{\n \"item_ids\": [],\n \"point_ids\": [\n  null,\n  null\n ],\n \"alignment\": {\n  \"verdict\": \"gaps\",\n  \"summary\": \"Two points are thin.\"\n },\n \"gaps\": [\n  {\n   \"ref\": \"gap-0\",\n   \"text\": \"No evidence for point 2\",\n   \"points\": [\n    2\n   ],\n   \"items\": []\n  }\n ],\n \"drift\": [],\n \"contract_suggestions\": []\n}\n</analysis>\n\n<approved_research>\n(none)\n</approved_research>\n\n<current_outline>\n1. Why weekly (the case for weekly)\n</current_outline>\n\n<conversation>\n(No messages yet. Suggest a first outline.)\n</conversation>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "outline_suggest",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reply",
+      "sections"
+     ],
+     "properties": {
+      "reply": {
+       "type": "string"
+      },
+      "sections": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "heading",
+         "purpose",
+         "expectations",
+         "level",
+         "depth"
+        ],
+        "properties": {
+         "heading": {
+          "type": "string"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "expectations": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "level": {
+          "type": "integer"
+         },
+         "depth": {
+          "type": "string",
+          "enum": [
+           "short",
+           "standard",
+           "deep"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

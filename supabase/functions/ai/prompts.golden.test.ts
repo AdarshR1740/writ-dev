@@ -1,0 +1,94 @@
+// Golden prompts: for each writing task, the exact system and user text sent to the model, saved in ai/golden/<task>.json.
+// A refactor must not change them. After a deliberate prompt change, refresh the files with:
+//   UPDATE_GOLDEN=1 deno test --allow-env --allow-net=127.0.0.1,192.0.2.1 --allow-read=supabase/functions --allow-write=supabase/functions/ai/golden supabase/functions/ai/prompts.golden.test.ts
+import assert from "node:assert/strict";
+import { call, COMPANY, jsonResponse, loadHandler, PIECE, post, SECTION, signIn, stubPublicNet, useFakeDb, USER } from "../_shared/test-harness.ts";
+import { world, writeOf, type WorldOptions } from "../_shared/test-world.ts";
+
+const handler = await loadHandler(new URL("./index.ts", import.meta.url).href);
+const GOLDEN = new URL("./golden/", import.meta.url);
+const update = Deno.env.get("UPDATE_GOLDEN") === "1";
+
+const POINTS = { titles: [], points: [{ point: "Weekly beats monthly", direction: "Show the stock-out drop", evidence: "18% fewer stock-outs", refs: [], sub_section: "" }], extra_sub_sections: [], thin: [], prepared_at: "2026-03-01T00:00:00Z" };
+// Every step switched on, so each task reaches its model call.
+const RECIPE = {
+  research: { enabled: true, web_search: true, manual: true, library: true, serp: true, max_searches: 6 },
+  sections: { research: true, brief: true },
+  outline: { mode: "free", ai_thread: true, seo_geo_check: true },
+  contract: { mode: "full", ai_thread: true },
+  analysis: { enabled: true },
+  checks: { grammar: true, fact: true, seo: true, geo: true, contract: true },
+  writing: { ai_draft: true },
+  signoff: { learn: true },
+};
+const CHECKS = { checks: [{ check: "kw_title", label: "Keyword in title", area: "seo", status: "improve", fix: "Add the keyword", evidence: "Missing", ignored: false }] };
+const ANALYSIS = {
+  item_ids: [], point_ids: [null, null], alignment: { verdict: "gaps", summary: "Two points are thin." },
+  gaps: [{ text: "No evidence for point 2", points: [2], items: [] }], drift: [], contract_suggestions: [],
+};
+const ROWS = [{
+  id: SECTION, piece_id: PIECE, company_id: COMPANY, position: 1, level: 2, depth: "standard", heading: "Why weekly", purpose: "the case for weekly",
+  expectation_ids: [], status: "writing", content: "Weekly planning cut stock-outs by 18%. Teams reorder faster.", ai_draft: "Weekly planning cut stock-outs by 18%.",
+  structure: [{ type: "answer", note: "Short answer" }], brief: null, points: null, content_rev: 1,
+}];
+/** Several-row questions about sections get one row; a single-section lookup falls back to the world's section. */
+const sectionRows = (q: Parameters<typeof writeOf>[0]) => (writeOf(q) || q.single ? undefined : { data: ROWS });
+const TABLES = { piece_sections: sectionRows };
+const PIECE_STATE = { recipe: RECIPE, analysis: ANALYSIS, seo_geo_outline: CHECKS, seo_geo_final: CHECKS, final_text: "Weekly planning cut stock-outs by 18%." };
+const IN_OUTLINE: WorldOptions = { piece: { ...PIECE_STATE, stage: "outline" }, tables: TABLES };
+const WRITTEN: WorldOptions = {
+  piece: { ...PIECE_STATE, stage: "writing" },
+  tables: TABLES,
+  section: { status: "writing", content: "Weekly planning cut stock-outs by 18%. Teams reorder faster.", points: POINTS, brief: [{ text: "Say why weekly", refs: [] }] },
+};
+
+const base = { piece_id: PIECE, section_id: SECTION };
+const CASES: [string, Record<string, unknown>, WorldOptions][] = [
+  ["analysis", { piece_id: PIECE }, WRITTEN],
+  ["analysis_fix", { piece_id: PIECE, check: "tone", where: "Weekly planning", text: "Weekly planning cut stock-outs by 18%." }, IN_OUTLINE],
+  ["analysis_verify", { piece_id: PIECE, check: "tone", original: "Weekly planning cut stock-outs.", replacement: "Weekly planning cut stock-outs by 18%." }, IN_OUTLINE],
+  ["seo_geo_check", { piece_id: PIECE, scope: "final" }, WRITTEN],
+  ["seo_geo_check_section", { ...base, scope: "section" }, { ...IN_OUTLINE, section: WRITTEN.section}],
+  ["seo_fix_outline", { ...base, scope: "outline" }, { ...IN_OUTLINE, section: WRITTEN.section }],
+  ["seo_fix_final", { ...base, scope: "final", text: "Weekly planning cut stock-outs by 18%." }, WRITTEN],
+  ["seo_geo_verify", { ...base, original: "Weekly planning cut stock-outs.", replacement: "Weekly planning cut stock-outs by 18%." }, { ...IN_OUTLINE, section: WRITTEN.section}],
+  ["outline_suggest", { piece_id: PIECE }, { ...IN_OUTLINE, section: WRITTEN.section}],
+  ["outline_build", { piece_id: PIECE }, { ...IN_OUTLINE, section: WRITTEN.section}],
+  ["outline_structure", { ...base }, { ...IN_OUTLINE, section: WRITTEN.section}],
+  ["section_brief", { ...base }, { ...WRITTEN, section: { ...WRITTEN.section, status: "brief" } }],
+  ["section_points", { ...base }, WRITTEN],
+  ["section_draft", { ...base }, WRITTEN],
+  ["section_revise", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, WRITTEN],
+  ["section_voice", { ...base, text: "Weekly planning cut stock-outs by 18%.", voice_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, leader_voices: () => ({ data: { name: "Priya", role: "COO", profile: "Short, direct, numbers first." } }) } }],
+  ["image_prompts", { piece_id: PIECE }, WRITTEN],
+  ["grammar_check", { ...base }, WRITTEN],
+  ["fact_check", { ...base }, WRITTEN],
+  ["contract_check", { piece_id: PIECE }, WRITTEN],
+  ["learn_voice", { company_id: COMPANY, piece_id: PIECE, text: "We moved to weekly planning. It worked." }, WRITTEN],
+  ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],
+];
+
+for (const [name, extra, opts] of CASES) {
+  const task = name.replace(/_(section|outline|final)$/, "");
+  Deno.test(`ai prompt: ${name} sends the same text to the model`, async () => {
+    signIn(USER);
+    const w = await world({ provider: "openai", ...opts });
+    useFakeDb(w.answer, w.rpc);
+    const net = stubPublicNet(() => jsonResponse({}, 500));
+    try {
+      await call(handler, post({ task, ...extra }));
+    } finally {
+      net.restore();
+    }
+    const sent = net.calls.filter((c) => /api\.openai\.com/.test(c.url)).map((c) => JSON.parse(String(c.init?.body ?? "{}")));
+    assert.ok(sent.length > 0, `${name}: no model call was made`);
+    const text = JSON.stringify(sent, null, 1);
+    const file = new URL(`${name}.json`, GOLDEN);
+    if (update) {
+      await Deno.mkdir(GOLDEN, { recursive: true });
+      await Deno.writeTextFile(file, text + "\n");
+      return;
+    }
+    assert.equal(text + "\n", await Deno.readTextFile(file), `${name}: the prompt changed`);
+  });
+}

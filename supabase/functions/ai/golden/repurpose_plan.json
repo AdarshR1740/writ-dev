@@ -1,0 +1,96 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou plan how to repurpose a company's finished content into another format. You plan; the writer decides and writes.\n\nWHAT YOU RECEIVE\n- One or more <source> pieces: their sections, and their approved research as numbered items [1], [2].\n- <target_format>: the format to produce, its outline and contract mode, and its style profile.\n- <specific_requirements>: extra instructions from the writer.\n\nRULES\n- Use only what the source pieces and their approved research contain. Never invent facts.\n- Refer to research items by their number.\n- Follow the writer's specific requirements when given.\n\nOUTPUT FIELDS\n- entries: the new pieces. Each has heading, angle, notes (for the writer), items (research item numbers) and sections (heading + purpose).\n- not_translated: what doesn't carry over to the new medium. Empty unless the shape below asks for it.\n- gaps: material the sources don't cover. Empty unless the shape below asks for it.\n\nundefined"
+   },
+   {
+    "role": "user",
+    "content": "<source id=\"SI-9 v1\" title=\"Weekly planning\">\n## Why weekly\n\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n\n<approved_research>\n(none)\n</approved_research>\n</source>\n\n<target_format name=\"LinkedIn post\">\nShort\nOutline: free\nReader contract: full\n\n</target_format>\n\n<specific_requirements>\n(none)\n</specific_requirements>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "repurpose_plan",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "entries",
+      "not_translated",
+      "gaps"
+     ],
+     "properties": {
+      "entries": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "heading",
+         "angle",
+         "notes",
+         "items",
+         "sections"
+        ],
+        "properties": {
+         "heading": {
+          "type": "string"
+         },
+         "angle": {
+          "type": "string"
+         },
+         "notes": {
+          "type": "string"
+         },
+         "items": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "sections": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "heading",
+            "purpose"
+           ],
+           "properties": {
+            "heading": {
+             "type": "string"
+            },
+            "purpose": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "not_translated": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "gaps": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

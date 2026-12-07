@@ -1,0 +1,100 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou prepare ONE section of a B2B article so that the writer can write it without leaving the screen. You do not write the section. You give the writer what they need: the points to make, how to make them, and the evidence behind each. Your aim is to strengthen the section and make it a really good source to write from.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject, the primary keyword and what the reader expects.\n- <section>: this section's heading, purpose, the contract expectations it owes, and its planned sub-sections in order.\n- <outline>: the whole article's plan.\n- <earlier_sections>: what the sections before this one already cover, so you don't repeat them.\n- <research>: numbered items found for this piece and this section: [1], [2] and so on.\n\nSTEPS\n1. Read what the section owes the reader and its planned sub-sections.\n2. For each planned sub-section, in order, work out the points the writer should make. Add a point for any expectation the section owes that no sub-section covers.\n3. For each point, say how to make it, and pull in the best evidence from <research>.\n4. Look for what would make the section stronger than a typical article: a sharper angle, a worked example, a comparison, a number that makes the point land. Include it only when <research> or the brief supports it.\n5. Suggest 2 or 3 alternative headings for the section, specific to its sub-topic.\n6. If the planned sub-sections leave something out that this section needs, suggest an extra sub-section and say why.\n7. Say where the research is thin and the writer will need their own view or experience.\n\nPOINT FIELDS\n- point: the idea or claim, in plain words, one short sentence.\n- direction: how to treat it: what to say, the angle, an example to use, what to avoid. Directions, not finished sentences or quotable lines.\n- evidence: the specific fact, figure or finding to use, with where it comes from in a few words. Empty when no research supports the point.\n- refs: the numbers of the research items it uses. Empty when none.\n- sub_section: the planned sub-section it belongs to (its kind and note), or \"\" when it belongs to none.\n\nRULES\n- Use only <research> for facts, figures, names and dates. Never invent a customer, number or claim. A point with no evidence is the writer's own view: say so in \"direction\".\n- Do not repeat what <earlier_sections> already covers; build on it or refer to it.\n- Never use the words \"Introduction\", \"Overview\" or \"Conclusion\" in a heading.\n- Write plain words. Do not write the section's prose: no transitions, no polished sentences the writer could paste in.\n- 4 to 10 points. Quality over count.\n\nOUTPUT\n- titles: 2 or 3 alternative headings.\n- points: the list of points, in the order the section should make them.\n- extra_sub_sections: each with \"heading\" and \"why\". Empty when the plan is enough.\n- thin: where the research is thin, one line each. Empty when it is well covered."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<outline>\n1. Why weekly (the case for weekly)\n</outline>\n\n<section>\nHeading: Why weekly\nPurpose: the case for weekly\nContract expectations this section owes:\n(none assigned)\n</section>\n\n<earlier_sections>\n1. Why weekly\n</earlier_sections>\n\n<research>\n(none)\n</research>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "section_points",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "titles",
+      "points",
+      "extra_sub_sections",
+      "thin"
+     ],
+     "properties": {
+      "titles": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "points": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "point",
+         "direction",
+         "evidence",
+         "refs",
+         "sub_section"
+        ],
+        "properties": {
+         "point": {
+          "type": "string"
+         },
+         "direction": {
+          "type": "string"
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "refs": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "sub_section": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "extra_sub_sections": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "heading",
+         "why"
+        ],
+        "properties": {
+         "heading": {
+          "type": "string"
+         },
+         "why": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "thin": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

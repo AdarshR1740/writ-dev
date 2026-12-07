@@ -1,0 +1,63 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou check a section a writer wrote against the research they approved. You do not edit the text.\n\nWHAT YOU RECEIVE\n- <section_research> (or <approved_research>): numbered approved items, [1], [2], and so on.\n- <written_section>: the writer's text.\n\nSTEPS\n1. Go through the written section sentence by sentence.\n2. Pick out each sentence that states a number, date, name, ranking or other factual claim.\n3. For each one, look for an approved item that supports it.\n   - Found and it matches: say nothing.\n   - Found but the text gets it wrong (wrong figure, year, scope or attribution): flag it as \"mismatch\".\n   - Not found in any approved item: flag it as \"unsupported\".\n\nRULES\n- Opinions, arguments and the writer's own experience are fine. Don't flag them.\n- Judge only against the approved items. Do not use your own knowledge to decide what is true.\n- If everything checks out, return an empty list.\n\nOUTPUT (for each flag)\n- sentence: the sentence copied exactly from the written section.\n- kind: \"unsupported\" or \"mismatch\".\n- issue: one plain sentence saying what is wrong. For a mismatch, say what the item says.\n- item: the item number for a mismatch. Use 0 for \"unsupported\"."
+   },
+   {
+    "role": "user",
+    "content": "<section_research>\n(none)\n</section_research>\n\n<section>\nHeading: Why weekly\nPurpose: the case for weekly\nContract expectations this section owes:\n(none assigned)\n</section>\n\n<written_section>\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</written_section>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "fact_check",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "flags"
+     ],
+     "properties": {
+      "flags": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "sentence",
+         "kind",
+         "issue",
+         "item"
+        ],
+        "properties": {
+         "sentence": {
+          "type": "string"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "unsupported",
+           "mismatch"
+          ]
+         },
+         "issue": {
+          "type": "string"
+         },
+         "item": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

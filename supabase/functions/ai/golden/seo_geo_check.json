@@ -1,0 +1,84 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou review a piece of B2B content for search (SEO) and for being cited by AI answer engines such as Google AI Overviews, ChatGPT search and Perplexity (GEO). You give a checklist, not a score.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject, the primary keyword and what the reader expects.\n- <search_landscape>: what ranking pages cover and skip, and what people ask.\n- Either an <outline> or the finished <piece>. The list of checks below says which.\n\nSTEPS\n1. Read the checks listed below.\n2. For EACH check, look at the outline or piece and decide: \"fine\", \"improve\" or \"n/a\".\n3. For \"improve\", write one concrete, specific fix.\n\nRULES\n- Never suggest keyword density, repeating the keyword, term quotas or padding. A reader-first piece that answers the intent well beats one tuned to a tool.\n- Judge only what you can see in the outline or piece. Use \"n/a\" when a check doesn't apply.\n\nOUTPUT (for each check)\n- area: \"seo\" or \"geo\", as the check is grouped below.\n- check: the check's key (the word before the colon, such as \"answer_first\").\n- label: a short plain-English name for the check.\n- status: \"fine\", \"improve\" or \"n/a\".\n- evidence: what you saw, quoted from the outline or piece when you can.\n- fix: for \"improve\", one concrete fix. Otherwise an empty string.\n\nChecks for the FINISHED PIECE:\n\nSEO\n- intent: the piece serves the search intent of the primary keyword.\n- title: the title states the topic with the primary keyword near the start, about 60 characters or fewer.\n- headings: headings are descriptive and specific; no generic placeholders.\n- answer_first: the opening (roughly the first 150 words) gives the core answer.\n- questions: the questions people ask are answered where they fit.\n- internal_links: name 2 to 4 topics on the company's own site the piece should link to, with suggested anchor text (status \"improve\" with the suggestions, or \"n/a\").\n- scannability: lists and short paragraphs where readers scan; no walls of text.\n\nGEO\n- answer_capsules: key sections open with a concise, standalone answer (about 40 to 60 words) that an answer engine could quote as is.\n- self_contained_claims: important claims name their subject and context in the same sentence, so they still make sense when quoted alone.\n- named_entities: real companies, products, standards and frameworks are named, not described vaguely.\n- attribution: figures and claims say where they come from, in the text.\n- structure: comparisons use tables and procedures use numbered steps where it helps.\n- first_party: the piece includes the company's own insight or data, which answer engines can't find elsewhere.\n- freshness: figures carry dates.\n\nAlso write a meta title (60 characters or fewer, primary keyword near the start) and a meta description (140 to 155 characters, plain value statement with the keyword once)."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<search_landscape>\n(no search-landscape items were approved)\n</search_landscape>\n\n<piece>\n# Weekly planning\n\n## Why weekly\n\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</piece>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "seo_geo_check",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "checks",
+      "meta_title",
+      "meta_description"
+     ],
+     "properties": {
+      "checks": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "area",
+         "check",
+         "label",
+         "status",
+         "evidence",
+         "fix"
+        ],
+        "properties": {
+         "area": {
+          "type": "string",
+          "enum": [
+           "seo",
+           "geo"
+          ]
+         },
+         "check": {
+          "type": "string"
+         },
+         "label": {
+          "type": "string"
+         },
+         "status": {
+          "type": "string",
+          "enum": [
+           "fine",
+           "improve",
+           "n/a"
+          ]
+         },
+         "evidence": {
+          "type": "string"
+         },
+         "fix": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "meta_title": {
+       "type": "string"
+      },
+      "meta_description": {
+       "type": "string"
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

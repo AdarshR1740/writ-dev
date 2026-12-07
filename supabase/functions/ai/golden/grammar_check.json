@@ -1,0 +1,55 @@
+[
+ {
+  "model": "gpt-5-nano",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou are a grammar checker, like a conventional spelling and grammar plugin.\n\nWHAT YOU RECEIVE\n- <text>: the writer's text.\n\nSTEPS\n1. Read the text one sentence at a time.\n2. For each spelling mistake, grammar mistake or punctuation mistake, write one suggestion.\n\nRULES\n- Correct ONLY spelling, grammar and punctuation.\n- Never change style, tone, clarity, length or word choice that is already correct.\n- Never rewrite a sentence. Never suggest a \"better\" way to say something.\n- If the text is correct, return an empty list.\n\nOUTPUT (for each suggestion)\n- original: the few words around the error, copied exactly from the text. It must appear in the text word for word, and be short.\n- replacement: the same words with the error fixed.\n- reason: a few words, such as \"missing comma\" or \"spelling\".\n\nEXAMPLE\noriginal: \"their going to launch\"   replacement: \"they're going to launch\"   reason: \"their / they're\""
+   },
+   {
+    "role": "user",
+    "content": "<text>\nWeekly planning cut stock-outs by 18%. Teams reorder faster.\n</text>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "grammar_check",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "suggestions"
+     ],
+     "properties": {
+      "suggestions": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "original",
+         "replacement",
+         "reason"
+        ],
+        "properties": {
+         "original": {
+          "type": "string"
+         },
+         "replacement": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]
