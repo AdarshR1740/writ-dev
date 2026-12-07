@@ -74,7 +74,7 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
     let field: string | undefined;
     // The browser got no response at all: offline, the function was being redeployed, or the run took too long.
     if (/failed to send a request|failed to fetch/i.test(message)) {
-      message = "Couldn't reach the server, so nothing was saved by this step. This usually passes: wait a few seconds and try again. If it keeps happening on the same piece, the run may be taking too long.";
+      message = "Couldn't reach the server. Nothing was saved by this step. Wait a few seconds and try again.";
       code = "unreachable";
     }
     const ctx = (error as { context?: Response }).context;

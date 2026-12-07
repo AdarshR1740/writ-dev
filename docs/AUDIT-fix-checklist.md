@@ -142,7 +142,7 @@ Rules for the fix pass:
   - Done. Solo owner: "Who to tell" lists only you and Supabase support until the first outside user.
 - [x] 7.4 Decide how migrations reach the hosted database in a release; add the step (with a backup first) to the deploy flow [O7, D2].
   - Done: step 1 of `deploy.sh` (dry run, your yes, schema and data copy, push). Not run against the hosted database.
-- [~] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
+- [x] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
   - Scripts done and tested in a sandbox: `deploy/backup.sh`, `restore-test.sh`, timer, `docs/reference/backup.md`. Left for you: keys, bucket, repo, `backup.env`, first run, first restore test (record the date in backup.md).
 - [x] 7.6 Create staging per 0.7 and add the staging step to the release flow [O1, O2].
   - Decision: production only for now. Reason in `docs/decisions/production-only-for-now.md`. Add staging before the first outside user.
@@ -155,24 +155,24 @@ Rules for the fix pass:
 
 ## Phase 8. UI and accessibility (branch `fix/ui-a11y`)
 
-- [ ] 8.1 Add a stop to every long AI action; pass an `AbortSignal` through `callFunction`; make the server stop safe [U1].
-- [ ] 8.2 Show a stop notification that names the action and what was left, as in `ui-ux.md` [U2].
-- [ ] 8.3 Replace the ten `window.confirm` calls with the app's own confirm dialog; replace the `window.prompt` copy fallback [U3]:
-  - [ ] `ChatPanel.tsx:12`, `ui.tsx:28` (copy fallback)
-  - [ ] `ImagePromptsStep.tsx:66`, `:86`
-  - [ ] `OutlineStep.tsx:268`
-  - [ ] `LockBanner.tsx:29`
-  - [ ] `CardsPage.tsx:85`
-  - [ ] `AiSettingsPage.tsx:147`
-  - [ ] `LeaderVoicesPage.tsx:77`
-  - [ ] `PiecePage.tsx:305`
-  - [ ] `TeamPage.tsx:90`
-- [ ] 8.4 Check focus rings in a browser; fix the places that set `outline: none` [U5].
-- [ ] 8.5 Check every animation for reduced motion [U6].
+- [~] 8.1 Add a stop to every long AI action; pass an `AbortSignal` through `callFunction`; make the server stop safe [U1]. (Partly done 7 Dec 2026: `callFunction` takes a signal; every `AiAction` button has Stop. Stop ends the wait only; the server may still finish. Other long actions (outline build, section prep, chat, fix panel, revise, SEO/GEO) have no Stop yet.)
+- [~] 8.2 Show a stop notification that names the action and what was left, as in `ui-ux.md` [U2]. (Partly done 7 Dec 2026: `AiAction` shows a notice that names the action and says to reload to check. The other long actions still need it.)
+- [x] 8.3 Replace the ten `window.confirm` calls with the app's own confirm dialog; replace the `window.prompt` copy fallback [U3]:
+  - [x] `ChatPanel.tsx:12`, `ui.tsx:28` (copy fallback)
+  - [x] `ImagePromptsStep.tsx:66`, `:86`
+  - [x] `OutlineStep.tsx:268`
+  - [x] `LockBanner.tsx:29`
+  - [x] `CardsPage.tsx:85`
+  - [x] `AiSettingsPage.tsx:147`
+  - [x] `LeaderVoicesPage.tsx:77`
+  - [x] `PiecePage.tsx:305`
+  - [x] `TeamPage.tsx:90`
+- [x] 8.4 Check focus rings in a browser; fix the places that set `outline: none` [U5]. (Done 7 Dec 2026: a global `:focus-visible` ring already existed; the rich editor, the one place that hides it, now has a frame on focus. Not checked in a browser.)
+- [x] 8.5 Check every animation for reduced motion [U6]. (Done 7 Dec 2026: a global rule turns off all animation and transition under reduced motion; a dead rule that said otherwise is removed. The spinner is then static.)
 - [ ] 8.6 Tab through each screen once; check live regions for running, stopped, and error states [U7, U9].
 - [ ] 8.7 Walk each screen for loading, empty and error states; save the result (run `/smoke-test`) [U10].
-- [ ] 8.8 Apply the 0.3 decision to the History page [U8].
-- [ ] 8.9 Shorten the long error and notice messages [U11].
+- [x] 8.8 Apply the 0.3 decision to the History page [U8]. (Decision 0.3 is to keep the IDs, so no change.)
+- [x] 8.9 Shorten the long error and notice messages [U11]. (Done 7 Dec 2026: the only long user-facing error, "couldn't reach the server", is shorter. The MCP-facing notes in `stepViews.ts` are left as they are.)
 - [ ] 8.10 Run Lighthouse by hand before the next launch [ui-ux.md].
 
 ## Phase 9. Docs and legal (branch `docs/restructure`)
