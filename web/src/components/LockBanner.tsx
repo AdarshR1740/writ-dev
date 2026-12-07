@@ -1,3 +1,4 @@
+import { useDialogs } from "./Dialogs";
 import { holderText, type LockHolder } from "../lib/locks";
 
 /**
@@ -16,6 +17,7 @@ export function LockBanner({ holder, what, unsaved = false, problem = null, onTa
   /** Throw away the unsaved changes and show what is saved. */
   onDiscard?: () => void;
 }) {
+  const { confirm } = useDialogs();
   return (
     <div className="notice row lock-banner" role="status" style={{ alignItems: "center", flexWrap: "wrap" }}>
       <span className="small">
@@ -25,8 +27,8 @@ export function LockBanner({ holder, what, unsaved = false, problem = null, onTa
       </span>
       {problem && <span className="small" style={{ color: "var(--flag)" }}>{problem}</span>}
       <span className="spacer" />
-      <button type="button" className="btn btn-small" onClick={() => {
-        if (window.confirm(`Take over from ${holder.label}? Anything they have not saved yet may be lost.`)) onTakeOver();
+      <button type="button" className="btn btn-small" onClick={async () => {
+        if (await confirm({ title: `Take over from ${holder.label}?`, message: "Anything they have not saved yet may be lost.", confirmLabel: "Take over", danger: true })) onTakeOver();
       }}>Take over</button>
       {unsaved && onDiscard && <button type="button" className="btn btn-quiet btn-small" onClick={onDiscard}>Discard my changes</button>}
     </div>

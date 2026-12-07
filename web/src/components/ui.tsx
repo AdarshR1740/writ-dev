@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { callFunction, errorMessage } from "../lib/supabase";
 import { cleanPaste } from "../lib/paste";
+import { useDialogs } from "./Dialogs";
 
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
@@ -31,6 +32,7 @@ export function LoadMore({ paged, count, what }: {
 
 export function CopyButton({ text, label = "Copy", disabled = false, title }: { text: string; label?: string; disabled?: boolean; title?: string }) {
   const [done, setDone] = useState(false);
+  const { showText } = useDialogs();
   return (
     <button
       type="button"
@@ -43,7 +45,7 @@ export function CopyButton({ text, label = "Copy", disabled = false, title }: { 
           setDone(true);
           setTimeout(() => setDone(false), 1600);
         } catch {
-          window.prompt("Copy this text:", text);
+          showText("Copy this text", text);
         }
       }}
     >

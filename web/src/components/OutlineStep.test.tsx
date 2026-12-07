@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "../test/render";
 import { fakeDb, type Answer, type Asked } from "../test/fakeDb";
 import type { Contract, Piece, Section } from "../lib/types";
 

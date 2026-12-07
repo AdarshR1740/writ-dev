@@ -5,8 +5,10 @@ import { must, useLoad } from "../lib/useLoad";
 import { formatDate } from "../lib/format";
 import type { Invitation, Member, Role } from "../lib/types";
 import { CopyButton, ErrorText, Loading, Lede } from "../components/ui";
+import { useDialogs } from "../components/Dialogs";
 
 export function TeamPage() {
+  const { confirm } = useDialogs();
   const company = useCompany();
   const { session, refreshCompanies } = useSession();
   const isEditor = company.role === "editor";
@@ -86,8 +88,8 @@ export function TeamPage() {
                     </td>
                     <td style={{ textAlign: "right" }}>
                       {(isEditor || me) && (
-                        <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={() => {
-                          if (!window.confirm(me ? `Leave ${company.name}?` : `Remove ${m.profiles?.email}?`)) return;
+                        <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
+                          if (!(await confirm({ title: me ? `Leave ${company.name}?` : `Remove ${m.profiles?.email}?`, confirmLabel: me ? "Leave" : "Remove", danger: true }))) return;
                           act(async () => {
                             must(await supabase.from("memberships").delete().eq("company_id", company.id).eq("user_id", m.user_id).select("user_id"));
                             if (me) await refreshCompanies();

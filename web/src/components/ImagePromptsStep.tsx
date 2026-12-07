@@ -12,6 +12,7 @@ import {
   isImagePromptsReadOnly,
 } from "../lib/imagePrompts";
 import { CleanTextarea, CopyButton, ErrorText, Loading } from "./ui";
+import { useDialogs } from "./Dialogs";
 
 export function ImagePromptsStep({
   piece,
@@ -22,6 +23,7 @@ export function ImagePromptsStep({
   onChanged: () => void;
   onContinue: () => void;
 }) {
+  const { confirm } = useDialogs();
   const { data: sections, error: sectionsError } = useLoad(
     async () => must<Section[]>(await supabase.from("piece_sections").select("*").eq("piece_id", piece.id).order("position")),
     [piece.id],
@@ -63,7 +65,7 @@ export function ImagePromptsStep({
     if (locked || busy || readOnly) return;
     if (hasPrompts) {
       const anyEdited = storedPrompts.some((v) => v.edited);
-      if (anyEdited && !window.confirm("Edited prompts will be replaced. Continue?")) {
+      if (anyEdited && !(await confirm({ title: "Replace your edited prompts?", message: "Your edits to the prompts will be lost.", confirmLabel: "Replace", danger: true }))) {
         return;
       }
     }
@@ -83,7 +85,7 @@ export function ImagePromptsStep({
   async function handleRedo(kind: ImagePromptKind) {
     if (busy || readOnly) return;
     const variant = storedPrompts.find((v) => v.kind === kind);
-    if (variant?.edited && !window.confirm("This prompt was edited and will be replaced. Continue?")) {
+    if (variant?.edited && !(await confirm({ title: "Replace this edited prompt?", message: "Your edits to it will be lost.", confirmLabel: "Replace", danger: true }))) {
       return;
     }
     setRedoingKind(kind);

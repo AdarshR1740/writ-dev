@@ -16,6 +16,7 @@ import {
 } from "../lib/types";
 import { useSetupStatus } from "../components/Layout";
 import { ErrorText, Loading, Lede } from "../components/ui";
+import { useDialogs } from "../components/Dialogs";
 
 const TASK_NAMES: Record<string, string> = {
   consolidate: "Merge document",
@@ -56,6 +57,7 @@ interface UsageRow {
 }
 
 export function AiSettingsPage() {
+  const { confirm } = useDialogs();
   const company = useCompany();
   const { refresh } = useSetupStatus();
   const isEditor = company.role === "editor";
@@ -143,8 +145,8 @@ export function AiSettingsPage() {
                   </button>
                 )}
                 {isEditor && k && (
-                  <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={() => {
-                    if (window.confirm(`Remove the ${PROVIDER_LABELS[p]} key?`)) {
+                  <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
+                    if (await confirm({ title: `Remove the ${PROVIDER_LABELS[p]} key?`, confirmLabel: "Remove", danger: true })) {
                       act(() => callFunction("provider-keys", { action: "remove", company_id: company.id, provider: p }));
                     }
                   }}>

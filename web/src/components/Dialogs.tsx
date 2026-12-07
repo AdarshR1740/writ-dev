@@ -1,0 +1,81 @@
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { Modal } from "./ui";
+
+export type ConfirmOptions = {
+  /** Dialog title, for example "Delete this card?". */
+  title: string;
+  /** What happens, in one or two sentences. */
+  message?: string;
+  /** Label of the action button. Default "Continue". */
+  confirmLabel?: string;
+  /** Style the action button as dangerous. */
+  danger?: boolean;
+};
+
+type Dialogs = {
+  /** Resolves true when the writer confirms, false on Cancel, Esc or a click outside. */
+  confirm: (options: ConfirmOptions) => Promise<boolean>;
+  /** Shows text the writer can select and copy by hand (where the clipboard is blocked). */
+  showText: (title: string, text: string) => void;
+};
+
+const Ctx = createContext<Dialogs | null>(null);
+
+export function useDialogs(): Dialogs {
+  const value = useContext(Ctx);
+  if (!value) throw new Error("useDialogs needs <DialogProvider>");
+  return value;
+}
+
+type Open = { kind: "confirm"; options: ConfirmOptions; resolve: (ok: boolean) => void } | { kind: "text"; title: string; text: string };
+
+/** The app's own confirm and copy dialogs, in place of window.confirm and window.prompt. */
+export function DialogProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState<Open | null>(null);
+  const openRef = useRef<Open | null>(null);
+  openRef.current = open;
+
+  const confirm = useCallback((options: ConfirmOptions) => new Promise<boolean>((resolve) => {
+    // A second dialog while one is open cancels the first.
+    const current = openRef.current;
+    if (current?.kind === "confirm") current.resolve(false);
+    setOpen({ kind: "confirm", options, resolve });
+  }), []);
+  const showText = useCallback((title: string, text: string) => setOpen({ kind: "text", title, text }), []);
+  const value = useMemo(() => ({ confirm, showText }), [confirm, showText]);
+
+  const answer = (ok: boolean) => {
+    if (open?.kind === "confirm") open.resolve(ok);
+    setOpen(null);
+  };
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {open?.kind === "confirm" && (
+        <Modal title={open.options.title} onClose={() => answer(false)}>
+          <div className="stack" style={{ gap: 14 }}>
+            {open.options.message && <p>{open.options.message}</p>}
+            <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="btn" onClick={() => answer(false)} autoFocus>Cancel</button>
+              <button type="button" className={`btn${open.options.danger ? " btn-danger" : " btn-primary"}`} onClick={() => answer(true)}>
+                {open.options.confirmLabel ?? "Continue"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {open?.kind === "text" && (
+        <Modal title={open.title} onClose={() => setOpen(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <p className="small muted">Your browser blocked the clipboard. Select the text and copy it yourself.</p>
+            <textarea readOnly rows={8} defaultValue={open.text} onFocus={(e) => e.currentTarget.select()} aria-label={open.title} />
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button type="button" className="btn" onClick={() => setOpen(null)}>Close</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </Ctx.Provider>
+  );
+}

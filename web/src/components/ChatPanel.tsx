@@ -3,20 +3,22 @@ import type { ThreadMessage } from "../lib/types";
 import { callFunction, errorMessage } from "../lib/supabase";
 import { CleanTextarea, ErrorText } from "./ui";
 import { RichText } from "./RichText";
+import { useDialogs } from "./Dialogs";
 
-/** Copies text to the clipboard, with a prompt as the fallback where the clipboard is blocked. */
-async function copy(text: string) {
+/** Copies text to the clipboard, with a dialog to copy by hand where the clipboard is blocked. */
+async function copy(text: string, showText: (title: string, text: string) => void) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    window.prompt("Copy this text:", text);
+    showText("Copy this text", text);
   }
 }
 
 function CopyAction({ text }: { text: string }) {
+  const { showText } = useDialogs();
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="chat-act" onClick={async () => { await copy(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
+    <button type="button" className="chat-act" onClick={async () => { await copy(text, showText); setDone(true); setTimeout(() => setDone(false), 1500); }}>
       {done ? "Copied" : "Copy"}
     </button>
   );

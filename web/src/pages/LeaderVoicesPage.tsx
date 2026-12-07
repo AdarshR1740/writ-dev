@@ -8,6 +8,7 @@ import { useCompany, useSession } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { LEADER_VOICE_PROMPT } from "../lib/sections";
 import type { LeaderVoice } from "../lib/types";
+import { useDialogs } from "../components/Dialogs";
 
 interface Draft {
   id: string | null;
@@ -20,6 +21,7 @@ const EMPTY: Draft = { id: null, name: "", role: "", profile: "" };
 
 /** How particular people at the company write. Editors define them; writers use one to restyle a text. */
 export function LeaderVoicesPage() {
+  const { confirm } = useDialogs();
   const company = useCompany();
   const { session } = useSession();
   const canEdit = company.role === "editor";
@@ -73,8 +75,8 @@ export function LeaderVoicesPage() {
                 {canEdit && (
                   <>
                     <button type="button" className="btn btn-quiet btn-small" onClick={() => setDraft({ id: v.id, name: v.name, role: v.role, profile: v.profile })}>Edit</button>
-                    <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={() => {
-                      if (window.confirm(`Delete ${v.name}'s voice?`)) void act(async () => must(await supabase.from("leader_voices").delete().eq("id", v.id).select("id")));
+                    <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
+                      if (await confirm({ title: `Delete ${v.name}'s voice?`, confirmLabel: "Delete", danger: true })) void act(async () => must(await supabase.from("leader_voices").delete().eq("id", v.id).select("id")));
                     }}>Delete</button>
                   </>
                 )}
