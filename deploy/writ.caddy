@@ -46,6 +46,8 @@ writ-v1.duckdns.org {
 		root * /srv/writ/current/web/dist
 		try_files {path} /index.html
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# The health check file holds the commit of the release being served (deploy.sh writes it). Never cache it.
+		header /healthz Cache-Control "no-store"
 		file_server
 	}
 }
