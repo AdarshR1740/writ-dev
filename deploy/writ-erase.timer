@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the Writ account erase daily
+
+[Timer]
+# After the 03:30 backup.
+OnCalendar=*-*-* 04:30:00 UTC
+RandomizedDelaySec=10m
+# If the VM was off at 04:30, run once when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

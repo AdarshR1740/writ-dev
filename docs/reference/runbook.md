@@ -59,6 +59,25 @@ Daily encrypted backups go to an Oracle bucket and a private GitHub repo. Setup,
 
 After any rotation: sign in, run one AI action, and check `/healthz`.
 
+## Delete an account
+
+Spec: `docs/specs/account-deletion.md`. Only an owner can do this. A person asks the owner by email.
+
+1. Make the first owner once, with SQL in the Supabase SQL editor (replace the two values):
+   `update memberships set role = 'owner' where company_id = '<company id>' and user_id = '<user id>';`
+   After that, an owner can make other owners on the Team page.
+2. The owner opens Team, chooses "Delete account" for the person, and confirms. The person is locked out at once and erased in 30 days.
+3. To undo it inside the 30 days: Team, "Deletion requests", Cancel.
+4. Daily at 04:30 UTC a timer on the VM runs `deploy/erase.sh`. It calls `erase_due_accounts()`. It prints "Erased accounts: N".
+   Check it with `journalctl --user -u writ-erase.service -n 20`. A line "erase failed for profile <id>" means that person stays locked and
+   the next run retries. Read the cause in the database log, and fix it.
+5. Install the timer (once, like the backup timer; same settings file `/srv/writ/backup.env`):
+   `mkdir -p ~/.config/systemd/user && cp /srv/writ/repo/deploy/writ-erase.service /srv/writ/repo/deploy/writ-erase.timer ~/.config/systemd/user/`
+   then `systemctl --user daemon-reload && systemctl --user enable --now writ-erase.timer`.
+6. A locked person's open session still works until its token expires (about 1 hour). The ban stops sign-in and refresh.
+7. Backups made before the erase still hold the old data until they expire (see `docs/reference/backup.md`: Oracle 30 days, the
+   private repo keeps the last 14 files).
+
 ## Incident log
 
 For anything that hurt users or data (outage over 15 minutes, data lost or exposed, a secret leaked, a bad migration):
