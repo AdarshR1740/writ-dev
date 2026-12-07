@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEV_EMAIL, SEED_PIECE, expectNoSeriousA11yIssues, signIn } from "./helpers";
+import { DEV_EMAIL, SEED_PIECE_LINK, expectNoSeriousA11yIssues, signIn } from "./helpers";
 
 // These cover what needs no AI provider: signing in, the piece list, starting a piece, and moving around a piece.
 // The steps that call an AI model (analysis, research, drafting) are covered by the handler tests, not here.
@@ -26,12 +26,12 @@ test.describe("signed in", () => {
 
   test("lands on the piece list and shows the seeded piece", async ({ page }) => {
     await expect(page).toHaveURL(/\/pieces$/);
-    await expect(page.getByText(SEED_PIECE)).toBeVisible();
+    await expect(page.getByRole("link", { name: SEED_PIECE_LINK })).toBeVisible();
     await expectNoSeriousA11yIssues(page);
   });
 
   test("opens a piece at its first step", async ({ page }) => {
-    await page.getByText(SEED_PIECE).first().click();
+    await page.getByRole("link", { name: SEED_PIECE_LINK }).first().click();
     await expect(page).toHaveURL(/\/pieces\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("region", { name: "Scope" })).toBeVisible();
     await expectNoSeriousA11yIssues(page);

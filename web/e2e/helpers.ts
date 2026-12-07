@@ -4,7 +4,8 @@ import { expect, type Page } from "@playwright/test";
 // The development user that supabase/seed.sql makes in a local database. It exists nowhere else.
 export const DEV_EMAIL = "dev@writ.test";
 export const DEV_PASSWORD = "dev-password-1";
-export const SEED_PIECE = "Why weekly demand planning works";
+// The list shows a piece's keyword as its headline when it has one; the seeded piece's keyword is "demand planning".
+export const SEED_PIECE_LINK = /demand planning/;
 
 export async function signIn(page: Page) {
   await page.goto("/");
