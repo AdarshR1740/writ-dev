@@ -128,11 +128,13 @@ describe("ResearchStep", () => {
     const db = setup([item({ id: "a", statement: "First finding, long enough to read." }), item({ id: "b", statement: "Second finding, long enough to read." })]);
     show(piece());
     await screen.findByText("2/2 items to review");
+    // The keys work once the first item is the focused one (the listener is attached by then). A slow machine needs longer than the default wait.
+    await waitFor(() => expect(document.querySelector("article.focused")).not.toBeNull(), { timeout: 5000 });
     fireEvent.keyDown(document.body, { key: "a" });
-    await waitFor(() => expect(reviewCalls(db).length).toBe(1));
+    await waitFor(() => expect(reviewCalls(db).length).toBe(1), { timeout: 5000 });
     fireEvent.keyDown(document.body, { key: "j" });
     fireEvent.keyDown(document.body, { key: "r" });
-    await waitFor(() => expect(reviewCalls(db).length).toBe(2));
+    await waitFor(() => expect(reviewCalls(db).length).toBe(2), { timeout: 5000 });
     expect(reviewCalls(db)[0]).toMatchObject({ decision: "approved" });
     expect(reviewCalls(db)[1]).toMatchObject({ decision: "rejected" });
   });

@@ -41,7 +41,8 @@ test.describe("signed in", () => {
     await page.getByRole("button", { name: /Start (a|your first) piece/ }).click();
     const dialog = page.getByRole("dialog", { name: "Start a piece" });
     await dialog.getByRole("combobox").click();
-    await page.getByRole("option", { name: /No format/ }).click();
+    // The picker also holds a hidden native select with the same option, so look inside the open list.
+    await page.getByRole("listbox", { name: "Format" }).getByRole("option", { name: /No format/ }).click();
     await dialog.getByLabel(/Working title/).fill("E2E test piece");
     await expectNoSeriousA11yIssues(page);
     await dialog.getByRole("button", { name: "Start piece" }).click();

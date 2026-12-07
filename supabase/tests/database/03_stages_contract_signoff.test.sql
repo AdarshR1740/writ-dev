@@ -56,8 +56,9 @@ select is(public.enter_stage((select id from public.pieces where title = 'Stage 
   'a switched-off contract step is skipped');
 
 update public.pieces set recipe = '{"research":{"enabled":false},"outline":{"mode":"free"}}'::jsonb where title = 'Stage test';
-select is(public.enter_stage((select id from public.pieces where title = 'Stage test'), 'research'), 'outline',
-  'a switched-off research step is skipped');
+-- Research is always on (migration 20261110): a trigger puts `research.enabled` back to true, so the step is never skipped.
+select is(public.enter_stage((select id from public.pieces where title = 'Stage test'), 'research'), 'research',
+  'research is never skipped: a recipe that switches it off is corrected');
 
 update public.pieces set recipe = '{"outline":{"mode":"off"},"sections":{"research":false,"brief":false}}'::jsonb where title = 'Stage test';
 select is(public.enter_stage((select id from public.pieces where title = 'Stage test'), 'outline'), 'writing',
