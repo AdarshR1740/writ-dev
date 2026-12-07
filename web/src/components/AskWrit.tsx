@@ -73,19 +73,17 @@ export function AskWrit({ onClose }: { onClose: () => void }) {
     setPending(text);
     setQuestion("");
     setError(null);
-    let wasStopped = false;
     try {
       await callFunction("ai", { task: "ask", company_id: company.id, question: text }, { signal: stoppable.begin() });
       await reload();
     } catch (err) {
-      wasStopped = stoppable.handleStop(err, "Stopped the question. Your text is back in the box. If the server had already saved an answer, it shows above.");
-      if (!wasStopped) setError(errorMessage(err));
+      if (!stoppable.handleStop(err, "Stopped the question. Your text is back in the box. If the server had already saved an answer, it shows above.")) setError(errorMessage(err));
       setQuestion(text);
+      // A stop, a timeout or a lost connection may come after the server saved the answer: show whatever is saved.
+      await reload().catch(() => undefined);
     } finally {
       setPending(null);
     }
-    // A stop may come after the server saved the answer: show whatever is saved.
-    if (wasStopped) await reload().catch(() => undefined);
   }
 
   async function clear() {
@@ -158,7 +156,7 @@ export function AskWrit({ onClose }: { onClose: () => void }) {
         <div className="row">
           <span className="small faint">{estimate ? (showCosts ? `${perQuestion(estimate.cost_usd)} a question, on ${estimate.model}.` : `On ${estimate.model}.`) : "Needs an AI key."}</span>
           <span className="spacer" />
-          {pending !== null && <StopButton onClick={stoppable.stop} />}
+          {pending !== null && !stoppable.notice && <StopButton onClick={stoppable.stop} />}
           <button type="submit" className="btn btn-primary btn-small" disabled={!question.trim() || pending !== null}>Ask</button>
         </div>
       </form>
