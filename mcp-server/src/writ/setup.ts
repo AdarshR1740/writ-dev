@@ -130,6 +130,10 @@ export async function addFormats(db: SupabaseClient, a: { company?: string; temp
   if (toAdd.length) {
     const rows = toAdd.map((p) => ({ company_id: co.company_id, name: p.name, description: p.description, template_key: p.key, recipe: p.recipe }));
     const r = await db.from("formats").insert(rows).select("id");
+    // Only editors may add formats. A member's insert is refused by row-level security (code 42501).
+    if (r.error && (r.error.code === "42501" || /row-level security/i.test(r.error.message))) {
+      throw new WritError("Only an editor can add formats. Ask an editor of this company to do it.");
+    }
     if (r.error) throw new WritError(`Could not add the formats: ${r.error.message}`);
   }
   return {

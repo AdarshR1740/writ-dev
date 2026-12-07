@@ -623,6 +623,10 @@ describe("addFormats", () => {
     await expect(addFormats(fakeSetup(two).db, {})).rejects.toThrow(/which company/i);
     await expect(addFormats(fakeSetup({ insertError: "permission denied" }).db, {})).rejects.toThrow(/permission denied/);
   });
+  it("tells a member that only an editor can add formats, instead of showing the database error", async () => {
+    const member = fakeSetup({ insertError: 'new row violates row-level security policy for table "formats"' });
+    await expect(addFormats(member.db, {})).rejects.toThrow("Only an editor can add formats. Ask an editor of this company to do it.");
+  });
 });
 
 describe("draft revisions", () => {
