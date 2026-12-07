@@ -43,7 +43,7 @@ export interface Query {
   calls: { name: string; args: unknown[] }[];
   single: boolean;
 }
-export type Reply = { data?: unknown; error?: { code?: string; message: string } | null };
+export type Reply = { data?: unknown; count?: number | null; error?: { code?: string; message: string } | null };
 
 /** True when the query chained `name(...args)`. */
 export const asked = (q: Query, name: string, ...args: unknown[]) =>
@@ -66,7 +66,7 @@ export function useFakeDb(
     const finish = () => {
       log.push(q);
       const r = answer(q) ?? {};
-      return Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
+      return Promise.resolve({ data: r.data ?? null, count: r.count ?? null, error: r.error ?? null });
     };
     const proxy: unknown = new Proxy({}, {
       get: (_t, name: string) => {
