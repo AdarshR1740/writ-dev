@@ -68,5 +68,5 @@ jobs:
         with:
           node-version: 22
       # `start` applies every file in supabase/migrations to a new database, so a migration that does not apply fails here.
-      - run: npx -y supabase@2.122.1 start
+      - run: npx -y supabase@2.122.1 start -x studio,imgproxy,logflare,vector,supavisor,realtime,storage-api,postgres-meta
       - run: npx -y supabase@2.122.1 test db
