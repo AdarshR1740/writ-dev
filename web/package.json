@@ -19,7 +19,7 @@
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
-    "diff": "^8.0.2",
+    "diff": "^9.0.0",
     "docx": "9.16.2",
     "mammoth": "^1.13.0",
     "papaparse": "^5.7.1",
