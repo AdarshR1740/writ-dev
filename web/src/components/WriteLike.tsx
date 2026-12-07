@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { callFunction, errorMessage, StoppedError, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { must, useLoad } from "../lib/useLoad";
 import { useCompany } from "../lib/session";
 import { writeLikePrompt } from "../lib/sections";
@@ -25,7 +26,7 @@ export function WriteLike({ text, what = "section" }: { text: string; what?: str
   if (voices.length === 0) {
     return (
       <p className="small muted">
-        No leader voices are defined yet. {company.role === "editor"
+        No leader voices are defined yet. {isEditorRole(company.role)
           ? <>Add one on the <Link to="/voices">Leader voices</Link> page.</>
           : "An editor can add them on the Leader voices page."}
       </p>
@@ -183,7 +184,7 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
           : !voices ? <span className="check-state">Loading voices…</span>
           : !hasVoices ? (
             <span className="check-state">
-              No leader voices yet. {company.role === "editor" ? <>Add one on the <Link to="/voices">Leader voices</Link> page.</> : "An editor can add them on the Leader voices page."}
+              No leader voices yet. {isEditorRole(company.role) ? <>Add one on the <Link to="/voices">Leader voices</Link> page.</> : "An editor can add them on the Leader voices page."}
             </span>
           ) : (
             <span className="write-like-controls">

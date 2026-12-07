@@ -3,6 +3,7 @@ import { BudgetAlert } from "../components/Budget";
 import { EmptyState } from "../components/EmptyState";
 import { Link, useNavigate } from "react-router-dom";
 import { errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate } from "../lib/format";
@@ -203,7 +204,7 @@ function NewPiece({ onClose }: { onClose: () => void }) {
   // Templates not added yet can be picked straight away; the format is created with the piece.
   const template = format.startsWith("tpl:") ? FORMAT_TEMPLATES.find((t) => t.key === format.slice(4)) : undefined;
   // A template not added yet creates a format, which only an editor may do.
-  const unused = company.role === "editor" ? FORMAT_TEMPLATES.filter((t) => !(formats ?? []).some((f) => f.template_key === t.key)) : [];
+  const unused = isEditorRole(company.role) ? FORMAT_TEMPLATES.filter((t) => !(formats ?? []).some((f) => f.template_key === t.key)) : [];
   const recipe = template ? presetFor(template.key) : chosen ? normalise(chosen.recipe) : LONG_FORM;
   const hasSections = recipe.outline.mode !== "off" && recipe.sections.research;
   const [busy, setBusy] = useState(false);
@@ -217,7 +218,7 @@ function NewPiece({ onClose }: { onClose: () => void }) {
       let formatId = template || format === "none" ? null : format || null;
       if (template) {
         // A template not added yet creates a format, which only an editor may do (the database refuses a member too).
-        if (company.role !== "editor") throw new Error("Only an editor can add formats. Ask an editor to add this one first.");
+        if (!isEditorRole(company.role)) throw new Error("Only an editor can add formats. Ask an editor to add this one first.");
         const [created] = must<{ id: string }[]>(await supabase.from("formats").insert({
           company_id: company.id, name: template.name, description: template.description,
           template_key: template.key, recipe: presetFor(template.key),

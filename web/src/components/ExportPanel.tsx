@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { callFunction, errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { must, useLoad } from "../lib/useLoad";
 import { useCompany } from "../lib/session";
 import { bodyHtml, copyFormatted, docxBlob, documentHtml, download, fileName, markdown, type ExportPiece } from "../lib/exportDoc";
@@ -105,7 +106,7 @@ export function ExportPanel({ piece, sections, disclosure }: {
         </button>
       ) : data && (
         <p className="small muted">
-          {company.role === "editor" ? <>Publish to WordPress? <Link to="/team">Connect your site</Link> in Team &amp; settings.</> : "An editor can connect a WordPress site in Team & settings."}
+          {isEditorRole(company.role) ? <>Publish to WordPress? <Link to="/team">Connect your site</Link> in Team &amp; settings.</> : "An editor can connect a WordPress site in Team & settings."}
         </p>
       )}
       {done && (

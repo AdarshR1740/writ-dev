@@ -2,6 +2,7 @@ import { useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { Link, useParams } from "react-router-dom";
 import { errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { FORMAT_PROMPT, FORMAT_TEMPLATES, formatMaterial } from "../lib/sections";
@@ -18,7 +19,7 @@ export function FormatsPage() {
   const { status, refresh } = useSetupStatus();
   const [adding, setAdding] = useState(false);
   // Only editors add formats (the database enforces it too).
-  const isEditor = company.role === "editor";
+  const isEditor = isEditorRole(company.role);
   if (!status) return <Loading />;
   const taken = new Set(status.formats.map((f) => f.name.toLowerCase()));
   const ready = status.formats.filter((f) => f.filled && !f.pending).length;
@@ -242,7 +243,7 @@ export function FormatDetailPage() {
         <RecipeEditor
           key={JSON.stringify(format.recipe)}
           initial={normalise(format.recipe)}
-          editable={company.role === "editor"}
+          editable={isEditorRole(company.role)}
           onSave={async (recipe) => {
             must(await supabase.from("formats").update({ recipe }).eq("id", format.id).select("id"));
             await reload();

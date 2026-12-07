@@ -1,4 +1,4 @@
-export type Role = "editor" | "member";
+export type Role = "owner" | "editor" | "member";
 export type Provider = "anthropic" | "openai" | "gemini" | "local";
 export type TaskType = "extract" | "research" | "reason" | "write";
 export type DocKind = "icp" | "positioning" | "strategy_notes" | "core_voice" | "format_profile" | "visual_style";

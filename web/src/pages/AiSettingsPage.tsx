@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { BudgetSection } from "../components/Budget";
 import { callFunction, errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { formatCost } from "../lib/format";
@@ -60,7 +61,7 @@ export function AiSettingsPage() {
   const { confirm } = useDialogs();
   const company = useCompany();
   const { refresh } = useSetupStatus();
-  const isEditor = company.role === "editor";
+  const isEditor = isEditorRole(company.role);
   // Calendar month in UTC, matching the server's budget.
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();

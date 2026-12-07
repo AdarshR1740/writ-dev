@@ -33,7 +33,7 @@ export async function requireRole(
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new UserError("You're not a member of this company.", 403);
-  if (role === "editor" && data.role !== "editor") {
+  if (role === "editor" && data.role !== "editor" && data.role !== "owner") {
     throw new UserError("Only editors can do this.", 403);
   }
 }

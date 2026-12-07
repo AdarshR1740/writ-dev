@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { callFunction, errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany, useSession } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate } from "../lib/format";
@@ -7,11 +8,16 @@ import type { Invitation, Member, Role } from "../lib/types";
 import { CopyButton, ErrorText, Loading, Lede } from "../components/ui";
 import { useDialogs } from "../components/Dialogs";
 
+function roleLabel(role: Role): string {
+  return role === "owner" ? "Owner" : role === "editor" ? "Editor" : "Member";
+}
+
 export function TeamPage() {
   const { confirm } = useDialogs();
   const company = useCompany();
   const { session, refreshCompanies } = useSession();
-  const isEditor = company.role === "editor";
+  const isEditor = isEditorRole(company.role);
+  const isOwner = company.role === "owner";
   const { data, error, reload } = useLoad(async () => {
     const [members, invites] = await Promise.all([
       supabase.from("memberships").select("user_id, role, profiles(email, display_name)").eq("company_id", company.id)
@@ -76,18 +82,19 @@ export function TeamPage() {
                       <div className="small muted">{m.profiles?.email}</div>
                     </td>
                     <td>
-                      {isEditor ? (
+                      {isEditor && (isOwner || m.role !== "owner") ? (
                         <select value={m.role} disabled={busy} aria-label={`Role for ${m.profiles?.email}`} onChange={(e) => act(async () => {
                           must(await supabase.from("memberships").update({ role: e.target.value }).eq("company_id", company.id).eq("user_id", m.user_id).select("user_id"));
                           if (me) await refreshCompanies();
                         })}>
+                          {isOwner && <option value="owner">Owner</option>}
                           <option value="editor">Editor</option>
                           <option value="member">Member</option>
                         </select>
-                      ) : m.role === "editor" ? "Editor" : "Member"}
+                      ) : roleLabel(m.role)}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      {isEditor && (
+                      {isEditor && (isOwner || m.role !== "owner") && (
                         <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
                           if (!(await confirm({ title: me ? `Leave ${company.name}?` : `Remove ${m.profiles?.email}?`, confirmLabel: me ? "Leave" : "Remove", danger: true }))) return;
                           act(async () => {
@@ -116,6 +123,7 @@ export function TeamPage() {
                 <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Role" style={{ width: "auto" }}>
                   <option value="member">Member</option>
                   <option value="editor">Editor</option>
+                  {isOwner && <option value="owner">Owner</option>}
                 </select>
                 <button type="submit" className="btn btn-primary" disabled={busy}>Create invite link</button>
               </form>
@@ -124,7 +132,7 @@ export function TeamPage() {
                 <div key={i.id} className="card row">
                   <div className="stack" style={{ gap: 2 }}>
                     <strong>{i.email}</strong>
-                    <span className="small muted">{i.role === "editor" ? "Editor" : "Member"} · expires {formatDate(i.expires_at)}</span>
+                    <span className="small muted">{roleLabel(i.role)} · expires {formatDate(i.expires_at)}</span>
                   </div>
                   <span className="spacer" />
                   <CopyButton text={link(i.token)} label="Copy link" />
