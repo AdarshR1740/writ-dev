@@ -142,7 +142,8 @@ Rules for the fix pass:
   - Done. Solo owner: "Who to tell" lists only you and Supabase support until the first outside user.
 - [x] 7.4 Decide how migrations reach the hosted database in a release; add the step (with a backup first) to the deploy flow [O7, D2].
   - Done: step 1 of `deploy.sh` (dry run, your yes, schema and data copy, push). Not run against the hosted database.
-- [ ] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
+- [~] 7.5 Set up a daily encrypted backup of the hosted database plus one cloud copy; run one restore test; record the date [O3, D3, O15]. Needs you for keys and storage.
+  - Scripts done and tested in a sandbox: `deploy/backup.sh`, `restore-test.sh`, timer, `docs/reference/backup.md`. Left for you: keys, bucket, repo, `backup.env`, first run, first restore test (record the date in backup.md).
 - [x] 7.6 Create staging per 0.7 and add the staging step to the release flow [O1, O2].
   - Decision: production only for now. Reason in `docs/decisions/production-only-for-now.md`. Add staging before the first outside user.
 - [x] 7.7 Write the monthly cost and free-limit check into the README; set a reminder [O9].

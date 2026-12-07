@@ -33,8 +33,12 @@ It switches `/srv/writ/current`, restarts the MCP server and checks the site ans
 
 **A rollback does not undo a migration.** The old app then runs on the new database. That works only if the migration was safe for the old
 app (the rule in `docs/hosting.md`). If it was not, write a new migration that fixes the database (never edit an applied one), then deploy.
-To restore data, use the safety copy in `backups/pre-migrate-<time>/` on the machine that deployed, or the daily backup once it exists (checklist 7.5).
+To restore data, use the safety copy in `backups/pre-migrate-<time>/` on the machine that deployed, or the daily backup (`docs/reference/backup.md`).
 Restoring replaces data written since the copy. Decide that with care and write it in the incident log.
+
+## Restore data
+
+Daily encrypted backups go to an Oracle bucket and a private GitHub repo. Setup, the restore test and the disaster steps are in `docs/reference/backup.md`.
 
 ## Site up but blank or sign-in fails
 

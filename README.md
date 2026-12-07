@@ -294,6 +294,7 @@ Writ runs on free tiers, so a limit hit is the risk. Once a month (first Monday)
 | Oracle console, Billing | cost shows $0; budget alert at $1 still set; instance says "Always Free-eligible" | Always Free shape | |
 | The VM | `df -h /` and `free -m` | disk and memory left for jobdeck too | |
 | GitHub, Actions | minutes used this month | 2,000 minutes (private repo, free plan) | |
+| Backups | newest file in the Oracle bucket and in the backup repo is under 2 days old; bucket usage; the Oracle write URL's expiry date; last restore test (every 3 months, `docs/reference/backup.md`) | Oracle Always Free: about 20 GB, 50,000 requests a month | |
 | AI providers, in Writ | spend per workspace against its budget | your own budgets | |
 
 If a number is above 70% of its limit, write the date and the plan (trim data, change tier, or move) in `docs/decisions/`.
