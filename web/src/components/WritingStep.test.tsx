@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDb, type Answer, type Asked } from "../test/fakeDb";
+import { markDeleting, unmarkDeleting } from "../lib/deleting";
+import type { Contract, Piece, Section } from "../lib/types";
+
+// The editor, the panels and the AI buttons have their own tests; here they are plain stand-ins.
+vi.mock("./RichEditor", () => ({
+  RichEditor: ({ value, onChange, label, readOnly }: { value: string; onChange: (v: string) => void; label: string; readOnly?: boolean }) => (
+    <textarea aria-label={label} value={value} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+vi.mock("./ResearchStep", () => ({ ResearchStep: () => <div data-testid="research-step" /> }));
+vi.mock("./Revise", () => ({ RevisePanel: () => null }));
+vi.mock("./WriteLike", () => ({ WriteLikeRow: () => null }));
+vi.mock("./Links", () => ({ SourceLinks: () => null }));
+vi.mock("./SectionPrep", async (orig) => {
+  const real = await orig<typeof import("./SectionPrep")>();
+  return {
+    ...real,
+    AiWritePanel: () => null,
+    DraftOverview: () => <div data-testid="overview" />,
+    FullDraft: () => <div data-testid="full-draft" />,
+    PointsList: () => null,
+    PreparePanel: () => <div data-testid="prepare" />,
+    StartChoice: () => <div data-testid="start-choice" />,
+  };
+});
+vi.mock("./LockBanner", () => ({
+  LockBanner: ({ holder }: { holder: { label: string } }) => <div role="status">{holder.label} is editing this section</div>,
+}));
+vi.mock("../lib/showCosts", () => ({ useShowCosts: () => false }));
+const ctx = vi.hoisted(() => ({
+  lock: { other: null as null | { label: string; kind: "person"; since: string }, problem: null, takeOver: async () => {}, ensure: async () => true },
+}));
+vi.mock("../lib/locks", () => ({ useEditLock: () => ctx.lock }));
+vi.mock("./ui", async (orig) => {
+  const real = await orig<typeof import("./ui")>();
+  return {
+    ...real,
+    AiAction: ({ label, disabled }: { label: string; disabled?: boolean }) => <button type="button" disabled={disabled}>{label}</button>,
+    ClearButton: ({ label, disabledReason }: { label: string; disabledReason: string | null }) => <button type="button" disabled={disabledReason !== null}>{label}</button>,
+    CopyButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
+  };
+});
+
+import { WritingStep } from "./WritingStep";
+
+const section = (over: Partial<Section> = {}): Section => ({
+  id: "s1", piece_id: "p1", position: 1, level: 2, depth: "standard", heading: "Why plans fail", purpose: "", expectation_ids: [], status: "writing",
+  brief: null, content: "", ai_draft: null, written_by: null, contract_check: null, fact_check: null, grammar_check: null, content_rev: 1,
+  structure: null, points: null, updated_at: "2026-03-01T00:00:00Z", ...over,
+});
+const contract: Contract = { piece_id: "p1", core_question: "Why?", expectations: [], confirmed_at: "2026-03-01T00:00:00Z" };
+const piece = (over: Partial<Piece> = {}): Piece => ({
+  id: "p1", company_id: "c1", code: "SI-1", version: 1, lineage_id: "l1", revised_by: null, review_due_at: null, last_reviewed_at: null, origin_notes: "",
+  title: "Weekly planning", topic: "weekly planning", primary_keyword: "", format_id: null, goal: "", audience_notes: "", section_timing: "just_in_time", stage: "writing",
+  analysis: null, recipe: { outline: { mode: "off" }, sections: { research: false } }, brief_extra: {}, customer_approval: null, outline_confirmed_at: null,
+  final_check: null, final_text: null, seo_geo_outline: null, seo_geo_final: null, memory_check: null, signed_off_by: null, signed_off_at: null,
+  created_at: "2026-03-01T00:00:00Z", updated_at: "2026-03-01T00:00:00Z", ...over,
+});
+
+/** `serverText` is what a read of one section's content returns; `rows` are the sections of the piece. */
+function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updateError?: string; rpc?: (n: string) => Answer | undefined } = {}) {
+  const db = fakeDb((q) => {
+    if (q.table === "piece_sections") {
+      const names = q.calls.map((c) => c.name);
+      if (names.includes("update")) return opts.updateError ? { error: { message: opts.updateError } } : { data: [{ id: "s1" }] };
+      if (names.includes("single")) return { data: { content: opts.serverText ? opts.serverText(q) : rows[0].content } };
+      return { data: rows };
+    }
+    if (q.table === "piece_contracts") return { data: contract };
+    return { data: [] };
+  }, (n) => opts.rpc?.(n));
+  return db;
+}
+const updates = (db: ReturnType<typeof fakeDb>) =>
+  db.queries.filter((q) => q.table === "piece_sections" && q.calls.some((c) => c.name === "update"))
+    .map((q) => q.calls.find((c) => c.name === "update")!.args[0] as Record<string, unknown>);
+const editor = () => screen.getByLabelText("Section text") as HTMLTextAreaElement;
+const type = (text: string) => fireEvent.change(editor(), { target: { value: text } });
+
+beforeEach(() => {
+  ctx.lock.other = null;
+  ctx.lock.ensure = async () => true;
+  Element.prototype.scrollIntoView = () => {};
+  localStorage.clear();
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); unmarkDeleting("p1"); });
+
+describe("WritingStep", () => {
+  it("says so when the piece has no sections", async () => {
+    setup([]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    expect(await screen.findByText(/This piece has no sections/)).toBeTruthy();
+  });
+
+  it("opens the first section not yet written and shows the progress", async () => {
+    setup([section({ id: "a", position: 1, heading: "First", status: "written", content: "Done text" }), section({ id: "b", position: 2, heading: "Second", content: "" })]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    expect(await screen.findByText("Section 2 of 2")).toBeTruthy();
+    expect(screen.getByText("1 of 2 written")).toBeTruthy();
+    expect((screen.getByLabelText("Section heading (H2)") as HTMLInputElement).value).toBe("Second");
+  });
+
+  it("shows the count in the finish bar and sends the writer on", async () => {
+    setup([section({ id: "a", status: "written", content: "x" }), section({ id: "b", position: 2 })]);
+    const onContinue = vi.fn();
+    render(<WritingStep piece={piece()} onChanged={() => {}} onContinue={onContinue} />);
+    expect(await screen.findByText("1 of 2 sections written")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Send to/ }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("says writing is complete when every section is written", async () => {
+    setup([section({ status: "written", content: "All done" })]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} onContinue={() => {}} />);
+    expect(await screen.findByText("Writing is complete.")).toBeTruthy();
+  });
+
+  it("saves the text 900 ms after typing stops", async () => {
+    const db = setup([section()]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("Hello there");
+    expect(screen.getByText(/unsaved/)).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(899); });
+    expect(updates(db)).toHaveLength(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2); });
+    vi.useRealTimers();
+    await waitFor(() => expect(updates(db)).toEqual([{ content: "Hello there" }]));
+    await waitFor(() => expect(screen.getByText(/· saved/)).toBeTruthy());
+  });
+
+  it("restarts the wait while the writer keeps typing, so only the last text is saved", async () => {
+    const db = setup([section()]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("One");
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    type("One two");
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(updates(db)).toHaveLength(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    vi.useRealTimers();
+    await waitFor(() => expect(updates(db)).toEqual([{ content: "One two" }]));
+  });
+
+  it("does not save for a piece that is being deleted", async () => {
+    const db = setup([section()]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    markDeleting("p1");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("Typed while deleting");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    vi.useRealTimers();
+    expect(updates(db)).toHaveLength(0);
+  });
+
+  it("does not save when someone else holds the section, and shows the banner", async () => {
+    const db = setup([section()]);
+    ctx.lock.other = { label: "Sam", kind: "person", since: "2026-03-01T00:00:00Z" };
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    expect(await screen.findByText("Sam is editing this section")).toBeTruthy();
+    expect(editor().readOnly).toBe(true);
+    expect(updates(db)).toHaveLength(0);
+  });
+
+  it("does not save when the lock cannot be taken", async () => {
+    const db = setup([section()]);
+    ctx.lock.ensure = async () => false;
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("Refused");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    vi.useRealTimers();
+    expect(updates(db)).toHaveLength(0);
+  });
+
+  it("shows a conflict instead of overwriting when the server text changed", async () => {
+    const db = setup([section({ content: "Original" })], { serverText: () => "Someone else wrote this" });
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("My edit");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    vi.useRealTimers();
+    expect(await screen.findByText("This section changed while you were editing.")).toBeTruthy();
+    expect(updates(db)).toHaveLength(0);
+  });
+
+  it("takes the saved version when the writer chooses it", async () => {
+    setup([section({ content: "Original" })], { serverText: () => "Someone else wrote this" });
+    const onChanged = vi.fn();
+    render(<WritingStep piece={piece()} onChanged={onChanged} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("My edit");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    vi.useRealTimers();
+    fireEvent.click(await screen.findByRole("button", { name: "Use the saved version" }));
+    await waitFor(() => expect(editor().value).toBe("Someone else wrote this"));
+    expect(screen.queryByText("This section changed while you were editing.")).toBeNull();
+  });
+
+  it("keeps the writer's version when they choose that, and then saves it", async () => {
+    let server = "Someone else wrote this";
+    const db = setup([section({ content: "Original" })], { serverText: () => server });
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("My edit");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    vi.useRealTimers();
+    fireEvent.click(await screen.findByRole("button", { name: "Keep my version" }));
+    expect(editor().value).toBe("My edit");
+    // The writer's version is now compared with what the server holds, so the save goes through.
+    server = "Someone else wrote this";
+    await waitFor(() => expect(updates(db)).toEqual([{ content: "My edit" }]));
+  });
+
+  it("shows the error when a save fails", async () => {
+    setup([section()], { updateError: "permission denied" });
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("Will fail");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    vi.useRealTimers();
+    expect(await screen.findByText(/permission denied/)).toBeTruthy();
+  });
+
+  it("marks the section written: saves first, then calls complete_section", async () => {
+    const db = setup([section()]);
+    const onChanged = vi.fn();
+    render(<WritingStep piece={piece()} onChanged={onChanged} />);
+    await screen.findByLabelText("Section text");
+    type("Final words");
+    fireEvent.click(screen.getByRole("button", { name: "Mark section written" }));
+    await waitFor(() => expect(db.rpcs).toEqual([{ name: "complete_section", args: { target_section: "s1" } }]));
+    expect(updates(db)).toEqual([{ content: "Final words" }]);
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("will not mark an empty section written", async () => {
+    setup([section()]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    expect((screen.getByRole("button", { name: "Mark section written" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("does not mark written, and says why, when the lock is lost", async () => {
+    const db = setup([section()]);
+    ctx.lock.ensure = async () => false;
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    type("Words");
+    fireEvent.click(screen.getByRole("button", { name: "Mark section written" }));
+    expect(await screen.findByText(/Someone else is editing this section/)).toBeTruthy();
+    expect(db.rpcs).toHaveLength(0);
+  });
+
+  it("shows the database's error when complete_section fails", async () => {
+    setup([section({ content: "Text" })], { rpc: () => ({ error: { message: "section_not_ready" } }) });
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    fireEvent.click(screen.getByRole("button", { name: "Mark section written" }));
+    expect(await screen.findByText(/section_not_ready/)).toBeTruthy();
+  });
+
+  it("reopens a written section", async () => {
+    const db = setup([section({ status: "written", content: "Done" })]);
+    const onChanged = vi.fn();
+    render(<WritingStep piece={piece()} onChanged={onChanged} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(updates(db)).toEqual([{ status: "writing" }]));
+    expect(onChanged).toHaveBeenCalled();
+    expect(editor().readOnly).toBe(true);
+  });
+
+  it("saves a changed heading when the writer leaves the box, and restores an empty one", async () => {
+    const db = setup([section()]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    const h = (await screen.findByLabelText("Section heading (H2)")) as HTMLInputElement;
+    fireEvent.change(h, { target: { value: "  A better heading " } });
+    fireEvent.blur(h);
+    await waitFor(() => expect(updates(db)).toEqual([{ heading: "A better heading" }]));
+    fireEvent.change(h, { target: { value: "   " } });
+    fireEvent.blur(h);
+    expect(h.value).toBe("Why plans fail");
+    expect(updates(db)).toHaveLength(1);
+  });
+
+  it("shows the research step for a section still in research", async () => {
+    setup([section({ status: "research" })]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    expect(await screen.findByTestId("research-step")).toBeTruthy();
+    expect(screen.queryByLabelText("Section text")).toBeNull();
+  });
+
+  it("moves to another section from the list", async () => {
+    setup([section({ id: "a", position: 1, heading: "First", content: "one" }), section({ id: "b", position: 2, heading: "Second" })]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByText("Section 1 of 2");
+    fireEvent.click(screen.getByRole("button", { name: /2\. Second/ }));
+    expect(await screen.findByText("Section 2 of 2")).toBeTruthy();
+  });
+
+  it("does not offer to delete the only section", async () => {
+    setup([section()]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    expect((screen.getByRole("button", { name: "Delete section" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
