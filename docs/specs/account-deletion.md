@@ -89,6 +89,8 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 24. An owner reads an audit row only when they own every company in its company ids. Nobody else reads any. Test: DB.
 
 ## Edge cases
+- A person with no memberships cannot be deleted by anyone (no owner relation to check). They hold no company data; only the owner of the database can remove them by hand.
+- The "already erased" message shows to any signed-in caller who names an erased id. It reveals nothing but that state.
 - Two owners request the same person at once: one wins, the other gets criterion 9.
 - The person is deleted while holding an edit lock: the lock is released at lock time (request) and again at erase (criterion 13).
 - The person is the only author of a signed-off piece: the piece stays signed off. The sign-off name shows "Deleted user N".

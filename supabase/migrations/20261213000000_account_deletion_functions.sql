@@ -36,7 +36,12 @@ begin
   if tg_op in ('INSERT', 'UPDATE') and new.role = 'owner'
      and (tg_op = 'INSERT' or old.role <> 'owner')
      and auth.uid() is not null and not is_owner(new.company_id)
-     and (select count(*) from memberships where company_id = new.company_id and role = 'owner') > 0 then
+     -- An owner's invitation (only an owner can create one) lets the invited person join as owner.
+     and not exists (
+       select 1 from invitations i join profiles pr on lower(pr.email) = lower(i.email)
+       where i.company_id = new.company_id and i.role = 'owner' and pr.id = new.user_id
+         and i.accepted_at is null and i.expires_at > now()
+     ) then
     raise exception 'Only an owner can make an owner.';
   end if;
   return coalesce(new, old);

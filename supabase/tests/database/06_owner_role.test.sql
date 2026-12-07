@@ -2,7 +2,7 @@
 -- the last owner stays. Spec: docs/specs/account-deletion.md criteria 1-3.
 -- Run with: npx -y supabase@2.122.1 test db
 begin;
-select plan(12);
+select plan(13);
 
 insert into auth.users (id, email) values
   ('0a000000-0000-4000-8000-0000000000a1', 'olive@example.com'),
@@ -55,6 +55,20 @@ reset role;
 -- Put Olive back as owner for the next checks (service-level update, no sign-in).
 update public.memberships set role = 'owner'
   where company_id = 'aaaaaaaa-0000-4000-8000-00000000000a' and user_id = '0a000000-0000-4000-8000-0000000000a1';
+update public.memberships set role = 'member'
+  where company_id = 'aaaaaaaa-0000-4000-8000-00000000000a' and user_id = '0b000000-0000-4000-8000-0000000000b1';
+
+-- An invited owner can accept the invitation (Mia accepts the owner invite sent to her email).
+insert into public.invitations (company_id, email, role, invited_by, token)
+  values ('aaaaaaaa-0000-4000-8000-00000000000a', 'mia@example.com', 'owner', '0a000000-0000-4000-8000-0000000000a1',
+          '11111111-1111-4111-8111-111111111111');
+delete from public.memberships
+  where company_id = 'aaaaaaaa-0000-4000-8000-00000000000a' and user_id = '0b000000-0000-4000-8000-0000000000b1';
+select set_config('request.jwt.claims', '{"sub":"0b000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select public.accept_invitation('11111111-1111-4111-8111-111111111111') $$,
+  'a person invited as owner can accept and join as owner');
+reset role;
 update public.memberships set role = 'member'
   where company_id = 'aaaaaaaa-0000-4000-8000-00000000000a' and user_id = '0b000000-0000-4000-8000-0000000000b1';
 
