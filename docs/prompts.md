@@ -78,10 +78,10 @@ The `ai` tasks live in `supabase/functions/ai/`. Research lives in `supabase/fun
 | Variant | Where | When |
 |---|---|---|
 | `CONTRACT_LITE` | `ai/prompts.ts` | The contract is "lite": one point, at most 2 expectations (also enforced in `confirm_contract`). |
-| `BRIEF_SHORT` | `ai/writing.ts` | The outline is off: single-section brief built as hook / answer / proof / close, from piece research. |
-| Analysis parts | `ai/writing.ts` | Parts the recipe switches off are told to return empty lists. |
+| `BRIEF_SHORT` | `ai/writing/section.ts` | The outline is off: single-section brief built as hook / answer / proof / close, from piece research. |
+| Analysis parts | `ai/writing/analysis.ts` | Parts the recipe switches off are told to return empty lists. |
 | `searchSystem(withSerp, quoted)` | `research/index.ts` | The search landscape is included only when `research.serp` is on. The search count comes from `research.max_searches`. |
-| SEO/GEO areas | `ai/writing.ts` | Only the SEO or GEO checks the recipe enables are requested and kept. |
+| SEO/GEO areas | `ai/writing/seo.ts` | Only the SEO or GEO checks the recipe enables are requested and kept. |
 
 Every AI task also refuses to run when its step is switched off in the piece's
 recipe (`requireStep`), so a switched-off step can't be called through the API.
@@ -90,7 +90,7 @@ recipe (`requireStep`), so a switched-off step can't be called through the API.
 
 | Task / prompt | Context blocks | Tier |
 |---|---|---|
-| `repurpose_plan` / `REPURPOSE_BASE` + `REPURPOSE_SHAPES[split \| adapt \| combine]` (`ai/writing.ts`) | Each source piece's sections and approved research (numbered across sources), the target format (outline mode, contract mode, style profile), the specific requirements | reason |
+| `repurpose_plan` / `REPURPOSE_BASE` + `REPURPOSE_SHAPES[split \| adapt \| combine]` (`ai/writing/repurpose.ts`) | Each source piece's sections and approved research (numbered across sources), the target format (outline mode, contract mode, style profile), the specific requirements | reason |
 
 The plan only proposes. The writer edits the entries, sections and carried items, and `create_from_plan` then creates the pieces.
 

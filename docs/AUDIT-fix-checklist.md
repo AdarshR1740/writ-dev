@@ -124,6 +124,7 @@ Rules for the fix pass:
 - [ ] 6.1 Split `OutlineStep.tsx` (1,709 lines): move logic to `web/src/lib/`, split `FixPanel` and `AnalysisPanel` into their own files, shrink `OutlineStep()` (696 lines) [A3, A6].
 - [ ] 6.2 Split `WritingStep.tsx` (804) and `ResearchStep.tsx` (620) the same way [A3].
 - [ ] 6.3 Split `supabase/functions/ai/writing.ts` (2,154 lines); break the eight 100 to 148 line `prepare…` functions into steps [A4].
+  - Done 7 Dec 2026 (file split only): `writing.ts` is now a 51-line list of tasks; the code is in `ai/writing/` (nine files, 64 to 516 lines). Same exports, same function text, same prompts. Not done: breaking the long `prepare…` functions into steps. Add tests for their prompts first.
 - [ ] 6.4 Split `mcp-server/src/writ.ts` (1,572) and `format-presets.ts` (940) [A5].
 - [ ] 6.5 Fix the "in writ-mcp-server" comments in the four generated or copied files and their generator scripts [A2].
 - [ ] 6.6 Record package approvals: add one line per package in `docs/decisions/` (why, license, checked real) [A12, L4].

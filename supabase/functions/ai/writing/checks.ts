@@ -1,0 +1,192 @@
+// Checks on the writer's text: grammar, facts and the scope (contract) check.
+// Moved out of ai/writing.ts without changes to what the tasks do.
+
+import { UserError } from "../../_shared/cors.ts";
+import { admin } from "../../_shared/supabase.ts";
+import { approvedItems, sectionTexts, contextFor, on, requireStep, setting, logEvent } from "../../_shared/context.ts";
+import { type Prepared } from "../prepared.ts";
+import { promptSet } from "../../_shared/prompt-overrides.ts";
+import { assemble } from "../../_shared/assemble.ts";
+import { type AiBody } from "../../_shared/schemas.ts";
+import { str, obj, list, pieceFor, sectionFor, task } from "./common.ts";
+
+// Checks on the writer's text
+// ---------------------------------------------------------------------------
+
+export const GRAMMAR_SYSTEM = `ROLE
+You are a grammar checker, like a conventional spelling and grammar plugin.
+
+WHAT YOU RECEIVE
+- <text>: the writer's text.
+
+STEPS
+1. Read the text one sentence at a time.
+2. For each spelling mistake, grammar mistake or punctuation mistake, write one suggestion.
+
+RULES
+- Correct ONLY spelling, grammar and punctuation.
+- Never change style, tone, clarity, length or word choice that is already correct.
+- Never rewrite a sentence. Never suggest a "better" way to say something.
+- If the text is correct, return an empty list.
+
+OUTPUT (for each suggestion)
+- original: the few words around the error, copied exactly from the text. It must appear in the text word for word, and be short.
+- replacement: the same words with the error fixed.
+- reason: a few words, such as "missing comma" or "spelling".
+
+EXAMPLE
+original: "their going to launch"   replacement: "they're going to launch"   reason: "their / they're"`;
+
+const grammarSchema = obj({ suggestions: list(obj({ original: str, replacement: str, reason: str })) });
+
+export async function prepareGrammar(userId: string, body: AiBody): Promise<Prepared> {
+  const { piece, section } = await sectionFor(userId, body);
+  requireStep(piece, on(piece, "checks.grammar"), "The grammar check");
+  const text = (body.text ?? section.content).trim();
+  if (!text) throw new UserError("Write something first.");
+  return task<{ suggestions: { original: string; replacement: string; reason: string }[] }>("grammar_check", "extract",
+    piece, userId, (await promptSet(piece.company_id))("grammar", GRAMMAR_SYSTEM), `<text>\n${text}\n</text>`, grammarSchema, 800, async (data, cost, model) => {
+      const suggestions = data.suggestions.filter((s) => s.original && s.original !== s.replacement && text.includes(s.original));
+      // Remember which revision of the text was checked, so the tick goes away on the next edit.
+      // A check of text that wasn't saved yet can't be tied to a revision, so it isn't recorded.
+      if (text === section.content.trim()) {
+        await admin.from("piece_sections").update({
+          grammar_check: { checked_at: new Date().toISOString(), rev: section.content_rev, found: suggestions.length },
+        }).eq("id", section.id);
+      }
+      return { suggestions, cost_usd: cost, model };
+    });
+}
+
+export const FACT_SYSTEM = `ROLE
+You check a section a writer wrote against the research they approved. You do not edit the text.
+
+WHAT YOU RECEIVE
+- <section_research> (or <approved_research>): numbered approved items, [1], [2], and so on.
+- <written_section>: the writer's text.
+
+STEPS
+1. Go through the written section sentence by sentence.
+2. Pick out each sentence that states a number, date, name, ranking or other factual claim.
+3. For each one, look for an approved item that supports it.
+   - Found and it matches: say nothing.
+   - Found but the text gets it wrong (wrong figure, year, scope or attribution): flag it as "mismatch".
+   - Not found in any approved item: flag it as "unsupported".
+
+RULES
+- Opinions, arguments and the writer's own experience are fine. Don't flag them.
+- Judge only against the approved items. Do not use your own knowledge to decide what is true.
+- If everything checks out, return an empty list.
+
+OUTPUT (for each flag)
+- sentence: the sentence copied exactly from the written section.
+- kind: "unsupported" or "mismatch".
+- issue: one plain sentence saying what is wrong. For a mismatch, say what the item says.
+- item: the item number for a mismatch. Use 0 for "unsupported".`;
+
+const factSchema = obj({
+  flags: list(obj({ sentence: str, kind: { type: "string", enum: ["unsupported", "mismatch"] }, issue: str, item: { type: "integer" } })),
+});
+
+export async function prepareFacts(userId: string, body: AiBody): Promise<Prepared> {
+  const { piece, section } = await sectionFor(userId, body);
+  requireStep(piece, on(piece, "checks.fact"), "The fact check");
+  if (!section.content.trim()) throw new UserError("Write the section first.");
+  // Single-section formats check against piece research; others against the section's.
+  const single = setting<string>(piece, "outline.mode") === "off" || !on(piece, "sections.research");
+  const items = await approvedItems(piece.id, single ? undefined : section.id);
+  const context = await contextFor(piece, [single ? "piece_items" : "section_items"], section);
+  const user = `${context}\n\n<written_section>\n${section.content}\n</written_section>`;
+  return task<{ flags: { sentence: string; kind: string; issue: string; item: number }[] }>("fact_check", "reason", piece,
+    userId, (await promptSet(piece.company_id))("fact", FACT_SYSTEM), user, factSchema, 1000, async (data, cost, model) => {
+      const result = {
+        checked_at: new Date().toISOString(),
+        rev: section.content_rev,
+        flags: data.flags.map((f) => ({ ...f, item_id: items.find((i) => i.n === f.item)?.id ?? null })),
+      };
+      await admin.from("piece_sections").update({ fact_check: result }).eq("id", section.id);
+      await logEvent(piece, userId, "fact_check_run", { section: section.id, flags: result.flags.length });
+      return { ...result, cost_usd: cost, model };
+    });
+}
+
+export const CONTRACT_CHECK_SYSTEM = `ROLE
+You check written text against a reader contract. There is no score.
+
+WHAT YOU RECEIVE
+- <reader_contract>: the core question and a numbered list of expectations.
+- <text>: the text to check.
+
+STEPS
+For EACH numbered expectation, in order:
+1. Search the text for what delivers it.
+2. Decide the status:
+   - "met": the text fully delivers it.
+   - "partly": the text delivers some of it.
+   - "missing": the text does not deliver it.
+3. Fill in the evidence and the gap as described below.
+
+RULES
+- Judge only what the text actually says, not what it might mean or what the writer probably intended.
+- Return one result for every expectation, using its number.
+
+OUTPUT (for each expectation)
+- expectation: its number.
+- status: "met", "partly" or "missing".
+- evidence: for met and partly, the shortest passage from the text that shows it, copied exactly. For missing, an empty string.
+- gap: for partly and missing, one plain sentence saying what is missing. For met, an empty string.`;
+
+const contractCheckSchema = obj({
+  results: list(obj({ expectation: { type: "integer" }, status: { type: "string", enum: ["met", "partly", "missing"] }, evidence: str, gap: str })),
+});
+
+export async function prepareContractCheck(userId: string, body: AiBody): Promise<Prepared> {
+  const sectionId = body.section_id ?? null;
+  const { piece, section } = sectionId
+    ? await sectionFor(userId, body)
+    : { piece: await pieceFor(userId, body), section: null };
+  requireStep(piece, on(piece, "checks.contract") && setting<string>(piece, "contract.mode") !== "off", "The contract check");
+  const { data: c } = await admin.from("piece_contracts").select("core_question, expectations").eq("piece_id", piece.id).single();
+  const all = (c?.expectations ?? []) as { id: string; text: string }[];
+  const owed = section ? all.filter((e) => section.expectation_ids.includes(e.id)) : all;
+  if (!owed.length) throw new UserError(section ? "This section doesn't owe any expectations. Assign some in the outline." : "The contract is empty.");
+
+  let text: string;
+  if (section) {
+    if (!section.content.trim()) throw new UserError("Write the section first.");
+    text = assemble([section]);
+  } else {
+    const { data: secs } = await sectionTexts(piece.id, "heading, content");
+    text = assemble(secs ?? []);
+    if (!text.trim()) throw new UserError("Nothing written yet.");
+  }
+  const user = `<reader_contract>
+Core question: ${c?.core_question}
+${owed.map((e, i) => `${i + 1}. ${e.text}`).join("\n")}
+</reader_contract>
+
+<text>
+${text}
+</text>`;
+  return task<{ results: { expectation: number; status: string; evidence: string; gap: string }[] }>("contract_check", "reason",
+    piece, userId, (await promptSet(piece.company_id))("contract_check", CONTRACT_CHECK_SYSTEM), user, contractCheckSchema, 1200, async (data, cost, model) => {
+      const result = {
+        checked_at: new Date().toISOString(),
+        rev: section?.content_rev ?? null,
+        results: owed.map((e, i) => {
+          const r = data.results.find((x) => x.expectation === i + 1);
+          return { expectation_id: e.id, text: e.text, status: r?.status ?? "missing", evidence: r?.evidence ?? "", gap: r?.gap ?? "Not assessed." };
+        }),
+      };
+      if (section) await admin.from("piece_sections").update({ contract_check: result }).eq("id", section.id);
+      else await admin.from("pieces").update({ final_check: result }).eq("id", piece.id);
+      await logEvent(piece, userId, section ? "section_contract_check" : "final_contract_check", {
+        section: section?.id ?? null,
+        met: result.results.filter((r) => r.status === "met").length,
+        total: result.results.length,
+      });
+      return { ...result, cost_usd: cost, model };
+    });
+}
+
+// ---------------------------------------------------------------------------
