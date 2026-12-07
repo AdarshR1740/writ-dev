@@ -8,7 +8,7 @@ Written after the code (checklist 9.6). Test paths are relative to the repo root
 A company stores its own AI provider keys safely, activates one provider, and routes each task to a model.
 
 ## Acceptance criteria
-1. Only an editor can save, activate, remove or list keys. A call with no provider or an unknown action is refused.
+1. Only an editor can save, activate or remove a key, or fetch a provider's model list. These four actions are all the function offers. A member can see which providers have a key (from the database), never the key. A call with no provider or an unknown action is refused.
    Test: `supabase/functions/provider-keys/index.test.ts`
 2. A key that is too short is refused before any provider is asked. A key the provider rejects is not stored. A provider that cannot be reached gives a 502 and nothing is stored.
    Test: same file.

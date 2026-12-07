@@ -10,7 +10,7 @@ A company keeps its ICP, positioning, strategy notes, core voice and one style p
 ## Acceptance criteria
 1. There is one section per kind of document. The ICP, positioning and core voice are marked required.
    Test: `web/src/lib/sections.test.ts`
-2. Raw material comes from pasted text, uploaded files (.txt, .md, .docx, .pdf) or fetched URLs. A file of another type, or over 15 MB, is refused and the file is named.
+2. Raw material comes from pasted text, uploaded files (.txt, .md, .markdown, .csv, .json, .docx, .pdf) or fetched URLs. A file of another type, or over 15 MB, is refused and the file is named.
    Test: `web/src/lib/files.test.ts`
 3. Pasted text is cleaned: blank lines collapse, line endings are normalised, invisible characters are removed.
    Test: `web/src/lib/paste.test.ts`

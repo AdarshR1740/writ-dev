@@ -14,7 +14,7 @@ A finished piece is signed off by a named person, with a plain summary of how it
    Test: same file.
 3. When the format needs the customer, sign-off needs it.
    Test: same file.
-4. When the company keeps an editorial record, a member cannot sign off and the page says so. The database enforces the same rule in `sign_off`.
+4. When the company keeps an editorial record, or the format's recipe requires an editor to sign off (for example the case study), a member cannot sign off and the page says so. The database enforces the same rule in `sign_off`.
    Tests: same file; `supabase/migrations/20261108000000_recipes.sql` (function, applied in CI by the `database` job). Database test of this rule: none.
 5. Sign-off stops while someone else holds the final-checks lock, and when the lock cannot be taken.
    Test: `web/src/components/SignOffStep.test.tsx`

@@ -24,11 +24,15 @@ Each company is an isolated workspace. People join by invite as an editor or a m
    Test: same file.
 8. Only editors can remove people, delete cards and delete house-file inputs. A member does not see Leave, Remove or Delete for these.
    Tests: `supabase/tests/database/04_editor_only_removal.test.sql` (database), `web/src/pages/TeamPage.test.tsx` (team), `web/src/components/DocumentWorkbench.test.tsx` (house-file inputs). Card Delete hiding: no test.
-9. A person can belong to several companies. The app remembers the chosen company and falls back to the first when it is gone.
+9. Only editors add, rename or delete formats. A member can read formats and start pieces in them. A member sees no "Add formats" button and, on the new-piece page, no template that the company has not added yet.
+   Tests: `supabase/tests/database/05_editor_only_formats.test.sql` (database), `web/src/pages/FormatsPage.test.tsx` (button). The hidden templates on the new-piece page: no test. Known gaps: adding a format through Claude (`writ_add_formats`) shows a member a raw database error instead of "Only an editor can add formats", and the new-piece page has no role check on the insert itself.
+10. Only an editor can save, activate or remove an AI provider key (see ai-providers-and-keys).
+    Test: `supabase/functions/provider-keys/index.test.ts`
+11. A person can belong to several companies. The app remembers the chosen company and falls back to the first when it is gone.
    Test: `web/src/lib/session.test.tsx`
-10. A wrong password shows an error and stays on the sign-in page. Sign-out works.
+12. A wrong password shows an error and stays on the sign-in page. Sign-out works.
     Test: `web/e2e/app.e2e.ts` (needs the local stack).
-11. An invite produces a link to copy. No email is sent.
+13. An invite produces a link to copy. No email is sent.
     Test: none.
 
 ## Out of scope
