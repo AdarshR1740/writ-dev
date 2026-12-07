@@ -21,10 +21,10 @@ create table public.account_deletion_audit (
 create index account_deletion_audit_target_idx on public.account_deletion_audit (target);
 
 alter table public.account_deletion_audit enable row level security;
--- An owner reads rows that involve a company they own. Nobody writes through the API:
--- only the security definer functions in the next migration insert rows.
+-- An owner reads a row only when they own every company in it (so no other company's id is shown).
+-- Nobody writes through the API: only the security definer functions in the next migration insert rows.
 create policy account_deletion_audit_select on public.account_deletion_audit for select to authenticated
-  using (exists (select 1 from unnest(company_ids) c where is_owner(c)));
+  using (cardinality(company_ids) > 0 and not exists (select 1 from unnest(company_ids) c where not is_owner(c)));
 
 -- People update their own profile row (profiles_update), so block the deletion columns.
 create function public.protect_deletion_columns() returns trigger

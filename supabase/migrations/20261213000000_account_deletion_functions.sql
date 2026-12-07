@@ -7,7 +7,7 @@
 create or replace function public.protect_last_editor() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if current_setting('writ.erasing', true) = 'on' then return coalesce(new, old); end if;
+  if current_setting('writ.erasing', true) = 'on' and auth.uid() is null then return coalesce(new, old); end if;
   if old.role in ('editor', 'owner') and (tg_op = 'DELETE' or new.role not in ('editor', 'owner')) then
     if (select count(*) from memberships where company_id = old.company_id and role in ('editor', 'owner')) <= 1 then
       raise exception 'a company needs at least one editor';
@@ -20,7 +20,7 @@ $$;
 create or replace function public.protect_owners() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if current_setting('writ.erasing', true) = 'on' then return coalesce(new, old); end if;
+  if current_setting('writ.erasing', true) = 'on' and auth.uid() is null then return coalesce(new, old); end if;
   -- An editor cannot remove or demote an owner.
   if tg_op in ('UPDATE', 'DELETE') and old.role = 'owner' and (tg_op = 'DELETE' or new.role <> 'owner')
      and auth.uid() is not null and not is_owner(old.company_id) then
@@ -183,7 +183,8 @@ begin
   placeholder := 'deleted-' || target || '@deleted.invalid';
   select coalesce(array_agg(company_id), '{}') into companies from memberships where user_id = target;
 
-  -- The triggers that protect the last editor or owner step aside for this call.
+  -- The triggers that protect the last editor or owner step aside for this call (and only when no
+  -- user is signed in, so a signed-in person setting this value gains nothing).
   perform set_config('writ.erasing', 'on', true);
 
   update profiles set email = placeholder, display_name = label, erased_at = now() where id = target;
@@ -194,11 +195,22 @@ begin
     raw_app_meta_data = '{}'::jsonb,
     encrypted_password = '',
     phone = null,
+    last_sign_in_at = null,
+    email_change = '',
+    email_change_token_new = '',
+    email_change_token_current = '',
+    confirmation_token = '',
+    recovery_token = '',
     banned_until = now() + interval '100 years'
   where id = target;
   delete from auth.identities where user_id = target;
   delete from auth.refresh_tokens where user_id = target::text;
   delete from auth.sessions where user_id = target;
+  -- Sign-in log entries name the person (email, IP). Remove them where the tables exist.
+  if to_regclass('auth.audit_log_entries') is not null then
+    execute 'delete from auth.audit_log_entries where payload ->> ''actor_id'' = $1' using target::text;
+  end if;
+  if to_regclass('auth.flow_state') is not null then execute 'delete from auth.flow_state where user_id = $1' using target; end if;
   if to_regclass('auth.mfa_factors') is not null then execute 'delete from auth.mfa_factors where user_id = $1' using target; end if;
   if to_regclass('auth.one_time_tokens') is not null then execute 'delete from auth.one_time_tokens where user_id = $1' using target; end if;
 

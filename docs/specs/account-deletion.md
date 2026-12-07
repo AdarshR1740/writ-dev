@@ -86,7 +86,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 
 ### Audit
 23. Each audit row has: action, requester id, target id, the company ids the requester owned that the target belonged to, time. It has no email and no name. Test: DB.
-24. An owner reads audit rows whose company ids include a company they own. Nobody else reads any. Test: DB.
+24. An owner reads an audit row only when they own every company in its company ids. Nobody else reads any. Test: DB.
 
 ## Edge cases
 - Two owners request the same person at once: one wins, the other gets criterion 9.
