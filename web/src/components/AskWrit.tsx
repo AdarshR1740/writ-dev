@@ -73,17 +73,19 @@ export function AskWrit({ onClose }: { onClose: () => void }) {
     setPending(text);
     setQuestion("");
     setError(null);
+    let wasStopped = false;
     try {
       await callFunction("ai", { task: "ask", company_id: company.id, question: text }, { signal: stoppable.begin() });
       await reload();
     } catch (err) {
-      if (!stoppable.handleStop(err, "Stopped the question. Your text is back in the box. If the server had already saved an answer, it shows above.")) setError(errorMessage(err));
+      wasStopped = stoppable.handleStop(err, "Stopped the question. Your text is back in the box. If the server had already saved an answer, it shows above.");
+      if (!wasStopped) setError(errorMessage(err));
       setQuestion(text);
-      // A stop may come after the server saved the answer: show whatever is saved.
-      await reload();
     } finally {
       setPending(null);
     }
+    // A stop may come after the server saved the answer: show whatever is saved.
+    if (wasStopped) await reload().catch(() => undefined);
   }
 
   async function clear() {

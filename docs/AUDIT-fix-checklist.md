@@ -169,11 +169,11 @@ Rules for the fix pass:
   - [x] `TeamPage.tsx:90`
 - [x] 8.4 Check focus rings in a browser; fix the places that set `outline: none` [U5]. (Done 7 Dec 2026: a global `:focus-visible` ring already existed; the rich editor, the one place that hides it, now has a frame on focus. Not checked in a browser.)
 - [x] 8.5 Check every animation for reduced motion [U6]. (Done 7 Dec 2026: a global rule turns off all animation and transition under reduced motion; a dead rule that said otherwise is removed. The spinner is then static.)
-- [ ] 8.6 Tab through each screen once; check live regions for running, stopped, and error states [U7, U9].
-- [ ] 8.7 Walk each screen for loading, empty and error states; save the result (run `/smoke-test`) [U10].
+- [~] 8.6 Tab through each screen once; check live regions for running, stopped, and error states [U7, U9]. (Partly done 7 Dec 2026: all 14 screens scanned (headings, names, labels, no stuck loading); real Tab walk and focus outlines checked on `/team` and the editor; live regions for stopped and error states seen. Open: Tab walk of the other screens, no skip link. See `docs/reference/ui-check-2026-12-07.md`.)
+- [~] 8.7 Walk each screen for loading, empty and error states; save the result (run `/smoke-test`) [U10]. (Partly done 7 Dec 2026: loading and error states seen across the screens (empty states not: the test company has data). `/smoke-test` for the piece steps is not run. See `docs/reference/ui-check-2026-12-07.md`.)
 - [x] 8.8 Apply the 0.3 decision to the History page [U8]. (Decision 0.3 is to keep the IDs, so no change.)
 - [x] 8.9 Shorten the long error and notice messages [U11]. (Done 7 Dec 2026: the only long user-facing error, "couldn't reach the server", is shorter. The MCP-facing notes in `stepViews.ts` are left as they are.)
-- [ ] 8.10 Run Lighthouse by hand before the next launch [ui-ux.md].
+- [~] 8.10 Run Lighthouse by hand before the next launch [ui-ux.md]. (Partly done 7 Dec 2026: Lighthouse on the live sign-in page scored 86, 100, 100, 91; `robots.txt` is invalid. Signed-in pages not covered. See `docs/reference/ui-check-2026-12-07.md`.)
 
 ## Phase 9. Docs and legal (branch `docs/restructure`)
 
