@@ -1,5 +1,28 @@
 # Specs
 
-One short spec per feature: the goal and the acceptance criteria. Write the spec before the code (use `/spec`). Link each test to the criterion it proves.
+One short spec per feature: the goal and the acceptance criteria. Write the spec before the code (use `/spec`). Link each test to the criterion it proves, or write "Test: none".
 
-No spec files exist yet. Specs for features already built are listed in `docs/AUDIT-fix-checklist.md` (item 9.6).
+The specs below were written after the code (checklist 9.6). They describe what the app does now. Status is `built`. Where a criterion says "Test: none", no automated test proves it. That list is the gap to close.
+
+| Spec | Covers |
+|---|---|
+| [accounts-and-teams](accounts-and-teams.md) | Companies, invites, roles, isolation, editor-only removal |
+| [ai-providers-and-keys](ai-providers-and-keys.md) | Provider keys, active provider, model routing |
+| [spending-and-budget](spending-and-budget.md) | Monthly budget, hard limit, cost display |
+| [house-file](house-file.md) | ICP, positioning, voice and style documents, redline |
+| [insight-cards](insight-cards.md) | Insight and data cards, import and extraction |
+| [pieces-and-scope](pieces-and-scope.md) | Start a piece, scope step, delete a piece |
+| [piece-research](piece-research.md) | Web research, quotes, review, library |
+| [analysis-and-outline](analysis-and-outline.md) | Gap analysis, outline, sub-headings |
+| [section-writing](section-writing.md) | Section research, brief, writing, checks |
+| [sign-off-and-provenance](sign-off-and-provenance.md) | Sign-off, provenance summary, locking a finished piece |
+| [voice-memory](voice-memory.md) | Voice rules, learn from a piece |
+| [workflow-recipes](workflow-recipes.md) | Per-format recipes and templates |
+| [history-revisions-repurposing](history-revisions-repurposing.md) | IDs, versions, review dates, revise, repurpose |
+| [memory-and-ask-writ](memory-and-ask-writ.md) | Checks against published work, Ask Writ |
+| [export-and-publish](export-and-publish.md) | Copy, Word, HTML, Markdown, WordPress draft |
+| [mcp-server](mcp-server.md) | Writ in Claude, hosted and local |
+| [edit-locks](edit-locks.md) | Locks for outline, sections and AI runs |
+| [image-prompts](image-prompts.md) | Image prompts for the Instagram image post |
+
+Not specced yet: account and data deletion (checklist 9.9, spec first).

@@ -182,7 +182,7 @@ Rules for the fix pass:
 - [x] 9.3 Rewrite the README as a current guide (run, test, deploy, free limits); drop the "slice" build-log layout [A9].
 - [x] 9.4 Replace "Reader contract" with "Scope" in README, docs and code comments (9 places) [P7]. Done in docs. Code strings, golden files, tests and applied migrations keep the old words on purpose.
 - [x] 9.5 Expand the project `CLAUDE.md`: how to run, test, deploy; links to `docs/` [A8].
-- [ ] 9.6 Write one spec per feature built so far, sized small (goal + acceptance criteria) for the active ones; link tests to criteria [S1, T5].
+- [x] 9.6 Write one spec per feature built so far, sized small (goal + acceptance criteria) for the active ones; link tests to criteria [S1, T5].
 - [x] 9.7 Review `docs/feature-audit.md` and `docs/design-critique.md`: close or move open items [S5].
 - [ ] 9.8 Write `PRIVACY.md` (what is stored, why, deletion) and terms of service [L1, L6]. Needs you.
 - [ ] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒
