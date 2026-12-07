@@ -177,17 +177,17 @@ Rules for the fix pass:
 
 ## Phase 9. Docs and legal (branch `docs/restructure`)
 
-- [ ] 9.1 Create `docs/specs/`, `docs/reference/`, `docs/decisions/` (one file per decision), `docs/style-guide/` [A7].
-- [ ] 9.2 Split `docs/decisions.md` (852 lines) into one file per decision, or move it whole to `docs/reference/` with a note [A7].
-- [ ] 9.3 Rewrite the README as a current guide (run, test, deploy, free limits); drop the "slice" build-log layout [A9].
-- [ ] 9.4 Replace "Reader contract" with "Scope" in README, docs and code comments (9 places) [P7].
-- [ ] 9.5 Expand the project `CLAUDE.md`: how to run, test, deploy; links to `docs/` [A8].
+- [x] 9.1 Create `docs/specs/`, `docs/reference/`, `docs/decisions/` (one file per decision), `docs/style-guide/` [A7].
+- [x] 9.2 Split `docs/decisions.md` (852 lines) into one file per decision, or move it whole to `docs/reference/` with a note [A7].
+- [x] 9.3 Rewrite the README as a current guide (run, test, deploy, free limits); drop the "slice" build-log layout [A9].
+- [x] 9.4 Replace "Reader contract" with "Scope" in README, docs and code comments (9 places) [P7]. Done in docs. Code strings, golden files, tests and applied migrations keep the old words on purpose.
+- [x] 9.5 Expand the project `CLAUDE.md`: how to run, test, deploy; links to `docs/` [A8].
 - [ ] 9.6 Write one spec per feature built so far, sized small (goal + acceptance criteria) for the active ones; link tests to criteria [S1, T5].
-- [ ] 9.7 Review `docs/feature-audit.md` and `docs/design-critique.md`: close or move open items [S5].
+- [x] 9.7 Review `docs/feature-audit.md` and `docs/design-critique.md`: close or move open items [S5].
 - [ ] 9.8 Write `PRIVACY.md` (what is stored, why, deletion) and terms of service [L1, L6]. Needs you.
 - [ ] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒
 - [ ] 9.10 Check India's data protection law with a professional before launch [L3]. Needs you.
-- [ ] 9.11 Add a `LICENSE` or a note that the repo is private; check licenses of web packages [L4].
+- [x] 9.11 Add a `LICENSE` or a note that the repo is private; check licenses of web packages [L4].
 - [ ] 9.12 Check `docs/prompts.md` and `skills/content-strategy` for copied text [L5]. Needs you.
 - [ ] 9.13 Write the lessons: add an entry for each past mistake that needs a rule (reserved word "both", lock bugs, hook comments without ESLint) to the brain's `lessons.md`, after you approve [F2]. Needs you.
 

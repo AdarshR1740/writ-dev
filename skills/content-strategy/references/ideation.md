@@ -51,7 +51,7 @@ four questions:
 Output a ranked table of the top 10: pillar, format, source (story bank, trend, and so on), one-line hook, the reason
 for its rank. Flag the 1 or 2 flagship ideas worth turning into several channel cuts.
 
-For each flagship, also draft the **reader contract** for the piece: the one question it answers and 2 to 4 expectations
+For each flagship, also draft the **scope** for the piece: the one question it answers and 2 to 4 expectations
 specific enough to fail.
 
 ## Balance check

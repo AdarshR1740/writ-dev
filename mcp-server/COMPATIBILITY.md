@@ -94,7 +94,7 @@ One person (or one Claude) at a time works on each step of a piece. A lock is ta
 
 | Lock | What it covers | Tools that take it |
 |---|---|---|
-| `scope` | the reader contract (core question, points, confirming), the piece's setup (topic, goal, audience, format, recipe, brief) | `writ_save_scope`, `writ_confirm_scope`, `writ_apply_alignment_fixes` |
+| `scope` | the scope (core question, points, confirming), the piece's setup (topic, goal, audience, format, recipe, brief) | `writ_save_scope`, `writ_confirm_scope`, `writ_apply_alignment_fixes` |
 | `research` | a piece's research items: adding, reviewing, finishing | `writ_add_research`, `writ_review_research`, `writ_complete_research`, `writ_use_research`, `writ_add_expert_answer` |
 | `outline` | sections' structure, title, keyword, benchmark, the outline's SEO/GEO check, confirming | `writ_save_outline`, `writ_confirm_outline`, `writ_save_analysis`, `writ_mark_findings`, `writ_apply_alignment_fixes`, `writ_add_expert_answer`, `writ_save_outline_checks` |
 | `section` | one section's text, heading, brief, points, and its grammar/fact/contract check results | `writ_save_section_draft`, `writ_save_section_points`, `writ_save_section_checks` |

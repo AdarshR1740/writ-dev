@@ -8,7 +8,7 @@ Stage: first full build, before real users. The feedback is aimed at refinement,
 
 Contrast ratios were computed from the tokens in `web/src/styles/app.css`.
 
-**Status: all fixes below are applied** (see "Applied" at the end). Mock-data artifacts are not reported as bugs, for example "By on Jan 1, 1970" on the sign-off card.
+**Status (Dec 2026): closed. All fixes below are applied** (see "Applied" at the end). Mock-data artifacts are not reported as bugs, for example "By on Jan 1, 1970" on the sign-off card.
 
 ---
 
@@ -32,7 +32,7 @@ So the important thing on each screen (the next action, or the flag that needs a
 | Finding | Severity | Recommendation |
 |---|---|---|
 | History is a six-column table that overflows on mobile. The "Came from / made into" column is cut off mid-word, and the IDs wrap ("NL-" / "0001"). | 🔴 Critical | Below 720px, render each piece as a card: ID and title, then format and stage, then version chips, then lineage. Keep the table for desktop. |
-| On the Writing stage, the Grammar / Facts / Reader contract checks sit **below** a tall editor. A writer only sees the fact mismatch ("approved item says 23%, not 30%") after scrolling past the text it refers to. | 🔴 Critical | Move the checks into the right rail under the brief as collapsible panels, or add a sticky "3 flags" count to the editor header that jumps to them. Flags should sit beside the text they question. |
+| On the Writing stage, the Grammar / Facts / Scope checks sit **below** a tall editor. A writer only sees the fact mismatch ("approved item says 23%, not 30%") after scrolling past the text it refers to. | 🔴 Critical | Move the checks into the right rail under the brief as collapsible panels, or add a sticky "3 flags" count to the editor header that jumps to them. Flags should sit beside the text they question. |
 | The sign-off preview shows raw Markdown (`#`, `##`). When the section heading matches the title, the heading appears twice. | 🟡 Moderate | Render the preview as formatted text with the Markdown export behind "Copy as Markdown". Skip the H2 when the piece has a single section with the same heading as the title. |
 | Up to three notices can stack above the stage tabs before any work appears: review due, the lineage row, and "source updated". Origin notes can add more on repurposed pieces. On mobile this pushes the stage content below the first screen. | 🟡 Moderate | Merge them into one "About this version" strip that collapses to a single line, for example "v2 · review due · split into 2". Show the full banner only for "review due" and "source updated". |
 | Disabled primary buttons ("Run check", "Save workflow", "Start piece") use 50% opacity and give no reason. "Save workflow" looks broken when nothing has changed. | 🟡 Moderate | Show a one-line reason next to the button ("No changes yet", "Write every section first"). Give disabled primaries a neutral grey fill, not a faded blue. |
@@ -73,7 +73,7 @@ So the important thing on each screen (the next action, or the flag that needs a
 |---|---|---|
 | Monospace | Used for IDs (good), but also for eyebrows, tags, brief bullets, keywords in piece meta, and verdict chips (`partly`, `met`). | Keep mono for IDs, versions and citation numbers `[1]` only. Set brief bullets in the UI sans, and tags in sans at 12px/600. |
 | Button sizes | Rail buttons are stretched to full width ("Copy summary", "Export audit trail") while the same-weight "Suggest voice rules" button is content-width; header buttons are 34px and "Still accurate" is 28px. | One rule: rail actions are content-width and left-aligned. Use `.btn-small` only inside dense rows such as tables and notices. |
-| Card titles | Check cards mix a serif H2 ("Final check against the reader contract", "Search & answer engines") with a sans-bold inline title ("Grammar", "Facts", "Reader contract"). | Use one card-header pattern: sans 600 15px title, with the explanation inline in muted text, as on Writing. |
+| Card titles | Check cards mix a serif H2 ("Final check against the scope", "Search & answer engines") with a sans-bold inline title ("Grammar", "Facts", "Scope"). | Use one card-header pattern: sans 600 15px title, with the explanation inline in muted text, as on Writing. |
 | Status colour | Green numbered circles on the stage tabs mean "reachable/done", green tags mean "approved" or "this version", and blue "pencil" tags mean "linked piece" or "current version" (History). The same blue also marks the active nav dot ("changes to review"). | Write down the mapping: green = done/approved, amber = needs attention, pencil blue = link/interactive only. Recolour the "changes to review" dot amber. |
 | Notices | Amber left-border notices are used for "review due" (an action), "write every section first" (a blocker) and "house file isn't finished" (advice). | Keep amber for action needed. Use a neutral sunken notice for advice and blockers that explain a disabled button. |
 | Version chips | On the piece page the current version is a green "v2 (this)"; in History the current version is a blue "v2". | Use the same treatment in both: current = outlined ink chip, older = plain. |
