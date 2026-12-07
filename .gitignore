@@ -22,3 +22,7 @@ HANDOFF.md
 # Local tools and recordings
 video/
 .claude/launch.json
+
+# Browser test output
+web/playwright-report
+web/test-results
