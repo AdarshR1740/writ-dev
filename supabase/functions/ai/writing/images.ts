@@ -48,6 +48,48 @@ const imagePromptsSchema = obj({
   })),
 });
 
+type ImageVariant = { kind: string; shows: string; prompt: string; edited?: boolean };
+
+/**
+ * Checks what the model returned and builds the list to save. Redoing one kind keeps the others as they were
+ * (and the writer's own edits to them); a full run replaces all three.
+ */
+export function buildImageVariants(
+  returned: { kind: "literal" | "metaphor" | "graphic"; shows: string; prompt: string }[],
+  only: "literal" | "metaphor" | "graphic" | null,
+  existing: { variants?: ImageVariant[] } | null,
+): { kind: string; shows: string; prompt: string; edited: boolean }[] {
+  const kinds = returned.map((v) => v.kind);
+  if (only) {
+    if (!existing?.variants?.length) throw new UserError("Generate all three image prompts first, then redo one.");
+    if (!kinds.includes(only)) throw new UserError("The AI did not return that image prompt. Try again.");
+  } else if (returned.length !== 3 || !(["literal", "metaphor", "graphic"] as const).every((k) => kinds.includes(k))) {
+    throw new UserError("The AI did not return all three image prompts. Try again.");
+  }
+
+  let variants: { kind: string; shows: string; prompt: string; edited: boolean }[];
+  if (only && existing?.variants?.length) {
+    const replacement = returned.find((v) => v.kind === only) ?? returned[0];
+    variants = existing.variants.map((v) => {
+      if (v.kind === only && replacement) {
+        return { kind: only, shows: replacement.shows.trim(), prompt: replacement.prompt.trim(), edited: false };
+      }
+      return { kind: v.kind, shows: v.shows, prompt: v.prompt, edited: Boolean(v.edited) };
+    });
+    if (!variants.some((v) => v.kind === only) && replacement) {
+      variants.push({ kind: only, shows: replacement.shows.trim(), prompt: replacement.prompt.trim(), edited: false });
+    }
+  } else {
+    variants = returned.map((v) => ({
+      kind: v.kind,
+      shows: v.shows.trim(),
+      prompt: v.prompt.trim(),
+      edited: false,
+    }));
+  }
+  return variants;
+}
+
 export async function prepareImagePrompts(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   if (piece.stage === "done") throw new UserError("This piece is signed off. Revise it to change image prompts.");
@@ -68,34 +110,7 @@ export async function prepareImagePrompts(userId: string, body: AiBody): Promise
       const { data: existingPiece } = await admin.from("pieces").select("image_prompts").eq("id", piece.id).single();
       const existing = existingPiece?.image_prompts as { format?: string; variants?: { kind: string; shows: string; prompt: string; edited?: boolean }[] } | null;
 
-      const kinds = data.variants.map((v) => v.kind);
-      if (only) {
-        if (!existing?.variants?.length) throw new UserError("Generate all three image prompts first, then redo one.");
-        if (!kinds.includes(only)) throw new UserError("The AI did not return that image prompt. Try again.");
-      } else if (data.variants.length !== 3 || !(["literal", "metaphor", "graphic"] as const).every((k) => kinds.includes(k))) {
-        throw new UserError("The AI did not return all three image prompts. Try again.");
-      }
-
-      let variants: { kind: string; shows: string; prompt: string; edited: boolean }[];
-      if (only && existing?.variants?.length) {
-        const replacement = data.variants.find((v) => v.kind === only) ?? data.variants[0];
-        variants = existing.variants.map((v) => {
-          if (v.kind === only && replacement) {
-            return { kind: only, shows: replacement.shows.trim(), prompt: replacement.prompt.trim(), edited: false };
-          }
-          return { kind: v.kind, shows: v.shows, prompt: v.prompt, edited: Boolean(v.edited) };
-        });
-        if (!variants.some((v) => v.kind === only) && replacement) {
-          variants.push({ kind: only, shows: replacement.shows.trim(), prompt: replacement.prompt.trim(), edited: false });
-        }
-      } else {
-        variants = data.variants.map((v) => ({
-          kind: v.kind,
-          shows: v.shows.trim(),
-          prompt: v.prompt.trim(),
-          edited: false,
-        }));
-      }
+      const variants = buildImageVariants(data.variants, only, existing);
 
       const saved = {
         format: only && existing?.format ? existing.format : format,

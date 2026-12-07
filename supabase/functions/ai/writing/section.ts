@@ -3,7 +3,7 @@
 
 import { UserError } from "../../_shared/cors.ts";
 import { admin } from "../../_shared/supabase.ts";
-import { type Piece, approvedItems, sectionTexts, contextFor, on, requireStep, setting, logEvent } from "../../_shared/context.ts";
+import { type Piece, type SectionRow, approvedItems, sectionTexts, contextFor, on, requireStep, setting, logEvent } from "../../_shared/context.ts";
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { type FamilyRow, sectionFamily } from "../../_shared/outline.ts";
@@ -135,6 +135,66 @@ async function hasSubHeadings(piece: Piece, section: Awaited<ReturnType<typeof s
   return sectionFamily(data ?? [], section.position).children.length > 0;
 }
 
+type PointsData = {
+  titles: string[];
+  points: { point: string; direction: string; evidence: string; refs: number[]; sub_section: string }[];
+  extra_sub_sections: { heading: string; why: string }[];
+  thin: string[];
+};
+type NumberedItem = Awaited<ReturnType<typeof approvedItems>>[number] & { scope: "section" | "piece"; n: number };
+
+/** Checks the model's talking points, saves them on the section (with the brief that follows from them) and moves it on to writing. */
+async function savePoints(
+  piece: Piece, section: SectionRow, userId: string, parent: boolean,
+  sectionItems: Awaited<ReturnType<typeof approvedItems>>, all: NumberedItem[],
+  data: PointsData, cost: number | null, model: string,
+) {
+  // A piece-level item the points lean on is copied into this section's research, so the fact check can see it.
+  const sectionStatements = new Map(sectionItems.map((i) => [i.statement, i.id]));
+  const idOf = async (n: number): Promise<string | null> => {
+    const item = all.find((i) => i.n === n);
+    if (!item) return null;
+    if (item.scope === "section") return item.id;
+    const known = sectionStatements.get(item.statement);
+    if (known) return known;
+    const { data: src } = await admin.from("research_items").select("*").eq("id", item.id).single();
+    if (!src) return null;
+    const { data: copy, error } = await admin.from("research_items").insert({
+      company_id: src.company_id, piece_id: src.piece_id, scope: "section", section_key: section.id, source_id: src.source_id,
+      card_id: src.card_id, statement: src.statement, quote: src.quote, source_type: src.source_type, secondary: src.secondary,
+      status: "approved", edited: src.edited, reviewed_by: userId, reviewed_at: new Date().toISOString(),
+    }).select("id").single();
+    if (error) throw error;
+    sectionStatements.set(item.statement, copy.id);
+    return copy.id as string;
+  };
+  const points: { point: string; direction: string; evidence: string; refs: string[]; sub_section: string }[] = [];
+  for (const p of data.points.slice(0, 12)) {
+    const point = p.point.trim();
+    if (!point) continue;
+    const refs = [...new Set((await Promise.all([...new Set(p.refs)].map(idOf))).filter((x): x is string => Boolean(x)))];
+    points.push({ point, direction: p.direction.trim(), evidence: p.evidence.trim(), refs, sub_section: p.sub_section.trim() });
+  }
+  if (!points.length) throw new UserError("The AI didn't return any talking points. Try again.");
+  const stored = {
+    titles: [...new Set(data.titles.map((t) => t.trim()).filter((t) => t && t !== section.heading))].slice(0, 4),
+    points,
+    extra_sub_sections: (parent ? [] : data.extra_sub_sections).map((e) => ({ heading: e.heading.trim(), why: e.why.trim() })).filter((e) => e.heading).slice(0, 5),
+    thin: data.thin.map((t) => t.trim()).filter(Boolean).slice(0, 6),
+    prepared_at: new Date().toISOString(),
+  };
+  // The brief is kept in step with the points (it is what an optional AI draft and the checks work from), and the
+  // section moves on to writing: no manual research review or brief confirmation in this flow.
+  const brief = points.slice(0, 10).map((p) => ({ text: `${p.point}${p.direction ? `: ${p.direction}` : ""}`.slice(0, 400), refs: p.refs }));
+  const patch: Record<string, unknown> = { points: stored, brief };
+  if (section.status === "research" || section.status === "brief") patch.status = "writing";
+  const { error } = await admin.from("piece_sections").update(patch).eq("id", section.id);
+  if (error) throw error;
+  await logEvent(piece, userId, "section_prepared", { section: section.id, points: points.length });
+  return { points: stored, cost_usd: cost, model };
+
+}
+
 export async function prepareSectionPoints(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   const parent = await hasSubHeadings(piece, section);
@@ -157,60 +217,11 @@ export async function prepareSectionPoints(userId: string, body: AiBody): Promis
   // Wiring: brief, contract, the section and the outline, what earlier sections cover, and the research. No voice.
   const context = await contextFor(piece, ["brief", "contract", "outline"], section);
   const user = `${context}\n\n<earlier_sections>\n${earlier}\n</earlier_sections>\n\n<research>\n${researchText}\n</research>`;
-  return task<{
-    titles: string[];
-    points: { point: string; direction: string; evidence: string; refs: number[]; sub_section: string }[];
-    extra_sub_sections: { heading: string; why: string }[];
-    thin: string[];
-  }>(
+  return task<PointsData>(
     "section_points", "reason", piece, userId, (await promptSet(piece.company_id))("section_points", SECTION_POINTS_SYSTEM) + (parent ? `
 
 ${POINTS_PARENT_NOTE}` : ""), user, sectionPointsSchema, 3500,
-    async (data, cost, model) => {
-      // A piece-level item the points lean on is copied into this section's research, so the fact check can see it.
-      const sectionStatements = new Map(sectionItems.map((i) => [i.statement, i.id]));
-      const idOf = async (n: number): Promise<string | null> => {
-        const item = all.find((i) => i.n === n);
-        if (!item) return null;
-        if (item.scope === "section") return item.id;
-        const known = sectionStatements.get(item.statement);
-        if (known) return known;
-        const { data: src } = await admin.from("research_items").select("*").eq("id", item.id).single();
-        if (!src) return null;
-        const { data: copy, error } = await admin.from("research_items").insert({
-          company_id: src.company_id, piece_id: src.piece_id, scope: "section", section_key: section.id, source_id: src.source_id,
-          card_id: src.card_id, statement: src.statement, quote: src.quote, source_type: src.source_type, secondary: src.secondary,
-          status: "approved", edited: src.edited, reviewed_by: userId, reviewed_at: new Date().toISOString(),
-        }).select("id").single();
-        if (error) throw error;
-        sectionStatements.set(item.statement, copy.id);
-        return copy.id as string;
-      };
-      const points: { point: string; direction: string; evidence: string; refs: string[]; sub_section: string }[] = [];
-      for (const p of data.points.slice(0, 12)) {
-        const point = p.point.trim();
-        if (!point) continue;
-        const refs = [...new Set((await Promise.all([...new Set(p.refs)].map(idOf))).filter((x): x is string => Boolean(x)))];
-        points.push({ point, direction: p.direction.trim(), evidence: p.evidence.trim(), refs, sub_section: p.sub_section.trim() });
-      }
-      if (!points.length) throw new UserError("The AI didn't return any talking points. Try again.");
-      const stored = {
-        titles: [...new Set(data.titles.map((t) => t.trim()).filter((t) => t && t !== section.heading))].slice(0, 4),
-        points,
-        extra_sub_sections: (parent ? [] : data.extra_sub_sections).map((e) => ({ heading: e.heading.trim(), why: e.why.trim() })).filter((e) => e.heading).slice(0, 5),
-        thin: data.thin.map((t) => t.trim()).filter(Boolean).slice(0, 6),
-        prepared_at: new Date().toISOString(),
-      };
-      // The brief is kept in step with the points (it is what an optional AI draft and the checks work from), and the
-      // section moves on to writing: no manual research review or brief confirmation in this flow.
-      const brief = points.slice(0, 10).map((p) => ({ text: `${p.point}${p.direction ? `: ${p.direction}` : ""}`.slice(0, 400), refs: p.refs }));
-      const patch: Record<string, unknown> = { points: stored, brief };
-      if (section.status === "research" || section.status === "brief") patch.status = "writing";
-      const { error } = await admin.from("piece_sections").update(patch).eq("id", section.id);
-      if (error) throw error;
-      await logEvent(piece, userId, "section_prepared", { section: section.id, points: points.length });
-      return { points: stored, cost_usd: cost, model };
-    });
+    (data, cost, model) => savePoints(piece, section, userId, parent, sectionItems, all, data, cost, model));
 }
 
 // ---------------------------------------------------------------------------
@@ -361,17 +372,18 @@ const reviseSchema = obj({
   edits: list(obj({ original: str, replacement: str, reason: str })),
 });
 
-export async function prepareRevise(userId: string, body: AiBody): Promise<Prepared> {
-  const { piece, section } = await sectionFor(userId, body);
-  requireStep(piece, on(piece, "writing.ai_draft"), "AI revision");
-  if (section.status === "written") throw new UserError("This section is marked written. Reopen it to revise it.");
+export type ReviseScope = "section" | "part" | "selection";
+export interface ReviseRequest { text: string; feedback: string; scope: ReviseScope; excerpt: string }
+
+/** Reads and checks what the writer sent: the text they see now, what they want changed, and how far the change may reach. */
+export function readReviseRequest(body: AiBody): ReviseRequest {
   // What the writer sees now (it may not be saved yet), what they want, and how far the change may reach.
   const text = (body.text ?? "");
   const feedback = (body.feedback ?? "").trim();
   if (!text.trim()) throw new UserError("There is no text to revise yet.");
   if (!feedback) throw new UserError("Say what should change.");
   if (text.length > 60_000 || feedback.length > 4_000) throw new UserError("That is too long to revise in one go.");
-  const scope = body.scope === "selection" ? "selection" : body.scope === "part" ? "part" : "section";
+  const scope: ReviseScope = body.scope === "selection" ? "selection" : body.scope === "part" ? "part" : "section";
   const excerpt = scope === "section" ? "" : (body.excerpt ?? "");
   if (scope !== "section" && !excerpt.trim()) throw new UserError("Select the passage to revise first.");
   if (scope !== "section") {
@@ -380,6 +392,44 @@ export async function prepareRevise(userId: string, body: AiBody): Promise<Prepa
     if (first < 0) throw new UserError("The selected passage has changed. Select it again.");
     if (text.indexOf(excerpt.trim(), first + 1) >= 0) throw new UserError("That passage appears more than once. Select a little more of it, so it is unique.");
   }
+  return { text, feedback, scope, excerpt };
+}
+
+/**
+ * Keeps only the edits that can be applied cleanly: the passage is really there, once, and (for a part or a selection)
+ * inside the passage the writer pointed at. Edits that overlap an earlier one are dropped.
+ */
+export function usableEdits(
+  rawEdits: { original: string; replacement: string; reason: string }[],
+  { text, scope, excerpt }: Pick<ReviseRequest, "text" | "scope" | "excerpt">,
+): { original: string; replacement: string; reason: string }[] {
+  const found = rawEdits.flatMap((e) => {
+    const original = e.original;
+    if (!original.trim() || original === e.replacement) return [];
+    const at = text.indexOf(original);
+    if (at < 0 || text.indexOf(original, at + 1) >= 0) return [];
+    if (scope !== "section") {
+      // For a part or a selection the edit must lie inside the passage the writer chose.
+      const from = text.indexOf(excerpt.trim());
+      if (from < 0 || at < from || at + original.length > from + excerpt.trim().length) return [];
+    }
+    return [{ at, end: at + original.length, original, replacement: e.replacement, reason: e.reason.trim() }];
+  }).sort((a, b) => a.at - b.at);
+  const edits: { original: string; replacement: string; reason: string }[] = [];
+  let upTo = -1;
+  for (const e of found) {
+    if (e.at < upTo) continue;
+    upTo = e.end;
+    edits.push({ original: e.original, replacement: e.replacement, reason: e.reason });
+  }
+  return edits;
+}
+
+export async function prepareRevise(userId: string, body: AiBody): Promise<Prepared> {
+  const { piece, section } = await sectionFor(userId, body);
+  requireStep(piece, on(piece, "writing.ai_draft"), "AI revision");
+  if (section.status === "written") throw new UserError("This section is marked written. Reopen it to revise it.");
+  const { text, feedback, scope, excerpt } = readReviseRequest(body);
 
   const single = setting<string>(piece, "outline.mode") === "off";
   // Wiring: section, outline, section research (with urls), core voice, format profile, voice memory, the points or brief.
@@ -395,27 +445,7 @@ export async function prepareRevise(userId: string, body: AiBody): Promise<Prepa
   return task<{ reply: string; edits: { original: string; replacement: string; reason: string }[] }>(
     "section_revise", "write", piece, userId, system, user, reviseSchema, 3000,
     async (data, cost, model) => {
-      // Keep only edits that can be applied cleanly: the passage is really there, once, and (for a part or a
-      // selection) inside the passage the writer pointed at. Edits that overlap an earlier one are dropped.
-      const found = data.edits.flatMap((e) => {
-        const original = e.original;
-        if (!original.trim() || original === e.replacement) return [];
-        const at = text.indexOf(original);
-        if (at < 0 || text.indexOf(original, at + 1) >= 0) return [];
-        if (scope !== "section") {
-          // For a part or a selection the edit must lie inside the passage the writer chose.
-          const from = text.indexOf(excerpt.trim());
-          if (from < 0 || at < from || at + original.length > from + excerpt.trim().length) return [];
-        }
-        return [{ at, end: at + original.length, original, replacement: e.replacement, reason: e.reason.trim() }];
-      }).sort((a, b) => a.at - b.at);
-      const edits: { original: string; replacement: string; reason: string }[] = [];
-      let upTo = -1;
-      for (const e of found) {
-        if (e.at < upTo) continue;
-        upTo = e.end;
-        edits.push({ original: e.original, replacement: e.replacement, reason: e.reason });
-      }
+      const edits = usableEdits(data.edits, { text, scope, excerpt });
       await logEvent(piece, userId, "section_revision_proposed", { section: section.id, scope, edits: edits.length });
       return { reply: data.reply, edits: edits.slice(0, 10), cost_usd: cost, model };
     });

@@ -3,9 +3,9 @@
 
 import { UserError } from "../../_shared/cors.ts";
 import { admin } from "../../_shared/supabase.ts";
-import { type OutlineRowDb, sectionTexts, contextFor, on, requireStep, logEvent } from "../../_shared/context.ts";
+import { type OutlineRowDb, type Piece, sectionTexts, contextFor, on, requireStep, logEvent } from "../../_shared/context.ts";
 import { type Prepared } from "../prepared.ts";
-import { promptSet } from "../../_shared/prompt-overrides.ts";
+import { type PromptSet, promptSet } from "../../_shared/prompt-overrides.ts";
 import { assemble, outlinePrefix } from "../../_shared/assemble.ts";
 import { type OutlineChange, applyOutlineChanges } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
@@ -240,6 +240,74 @@ const fixFinalSchema = obj({
 
 type Gap = { check: string; label: string; evidence: string; fix: string };
 
+type SavedGap = Gap & { status: string };
+
+/** Asks for small changes to the outline that close the flagged SEO and GEO gaps. */
+async function proposeOutlineFix(piece: Piece, userId: string, gaps: SavedGap[], gapText: string, prompts: PromptSet): Promise<Prepared> {
+  if (piece.stage !== "outline") throw new UserError("The outline can be improved while it is open.");
+  const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "position, heading, purpose, expectation_ids, structure, depth");
+  if (!secs?.length) throw new UserError("Save an outline first.");
+  const { data: c } = await admin.from("piece_contracts").select("expectations").eq("piece_id", piece.id).single();
+  const expectations = (c?.expectations ?? []) as { id: string }[];
+  const { data: serp } = await admin.from("research_items").select("statement").eq("piece_id", piece.id)
+    .eq("source_type", "serp").eq("status", "approved");
+  const landscape = (serp ?? []).map((r) => `- ${r.statement}`).join("\n") || "(none)";
+  const context = await contextFor(piece, ["brief", "contract"]);
+  const numbersOf = (s: { expectation_ids?: unknown }) =>
+    ((s.expectation_ids ?? []) as string[]).map((id) => expectations.findIndex((e) => e.id === id) + 1).filter((n) => n > 0);
+  const blocksOf = (s: { structure?: unknown }) => (Array.isArray(s.structure) ? s.structure : []) as { type: string; note: string }[];
+  // Blocks are numbered within their section so the AI can point at one.
+  const outline = secs.map((s) =>
+    `${outlinePrefix(s, s.position)}${s.heading} (${s.purpose})${blocksOf(s).map((b, i) => `\n   ${i + 1}. ${b.type}: ${b.note}`).join("")}\n   serves expectations: ${numbersOf(s).join(", ") || "none"}`,
+  ).join("\n");
+  const user = `${context}\n\n<search_landscape>\n${landscape}\n</search_landscape>\n\n${gapText}\n\n<outline>\n${outline}\n</outline>`;
+  return task<{ reply: string; changes: OutlineChange[] }>(
+    "seo_fix_outline", "reason", piece, userId,
+    prompts("seo_fix.outline", SEO_FIX_OUTLINE) + (secs.some((s) => s.level === 3) ? `\n\n${SEO_FIX_LEVELS_NOTE}` : ""), user, fixOutlineSchema, 3000,
+    async (data, cost, model) => {
+      // The AI proposes small changes; they are applied here, and nothing in the outline can be removed by them.
+      const { rows, title, summary } = applyOutlineChanges(
+        secs.map((s) => ({ position: s.position, heading: s.heading, purpose: s.purpose, expectations: numbersOf(s), blocks: blocksOf(s), level: s.level, depth: s.depth })),
+        expectations.length,
+        data.changes,
+        piece.title,
+      );
+      await logEvent(piece, userId, "seo_fix_outline_suggested", { gaps: gaps.length, ...summary, title: title !== null });
+      return {
+        reply: data.reply,
+        summary,
+        // A new working title, when the fix changes it. The screen applies it (and can undo it).
+        ...(title !== null ? { title } : {}),
+        sections: rows.map((r) => ({ heading: r.heading, purpose: r.purpose, expectations: r.expectations, blocks: r.blocks, level: r.level, depth: r.depth })),
+        cost_usd: cost,
+        model,
+      };
+    },
+  );
+}
+
+/** Asks for edits to the written sections that close the flagged SEO and GEO gaps. */
+async function proposeFinalFix(piece: Piece, userId: string, gaps: SavedGap[], gapText: string, prompts: PromptSet): Promise<Prepared> {
+const { data: secs } = await admin.from("piece_sections").select("id, position, heading, content").eq("piece_id", piece.id).order("position");
+const text = (secs ?? []).map((s) => `<section n="${s.position}" heading="${s.heading}">\n${s.content}\n</section>`).join("\n\n");
+if (!text.trim()) throw new UserError("Nothing written yet.");
+const user = `${gapText}\n\n<piece>\n# ${piece.title}\n\n${text}\n</piece>`;
+return task<{ reply: string; edits: { section: number; where: string; original: string; replacement: string; check: string; reason: string }[] }>(
+  "seo_fix_final", "reason", piece, userId, prompts("seo_fix.final", SEO_FIX_FINAL), user, fixFinalSchema, 3000,
+  async (data, cost, model) => {
+    // Keep only edits that can be applied: a known section, and for "replace" a passage that is really there.
+    const edits = data.edits.flatMap((e) => {
+      const s = secs?.find((x) => x.position === e.section);
+      if (!s || !e.replacement.trim()) return [];
+      if (e.where === "replace" && (!e.original || !s.content.includes(e.original) || e.original === e.replacement)) return [];
+      return [{ ...e, section_id: s.id, heading: s.heading }];
+    }).slice(0, 8);
+    await logEvent(piece, userId, "seo_fix_final_suggested", { gaps: gaps.length, edits: edits.length });
+    return { reply: data.reply, edits, cost_usd: cost, model };
+  },
+);
+}
+
 export async function prepareSeoFix(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
   const scope = body.scope === "final" ? "final" : "outline";
@@ -253,67 +321,9 @@ export async function prepareSeoFix(userId: string, body: AiBody): Promise<Prepa
   const gapText = `<gaps>\n${gaps.map((g) => `- ${g.check} (${g.label}): saw: ${g.evidence || "n/a"} | suggested fix: ${g.fix}`).join("\n")}\n</gaps>`;
   const prompts = await promptSet(piece.company_id);
 
-  if (scope === "outline") {
-    if (piece.stage !== "outline") throw new UserError("The outline can be improved while it is open.");
-    const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "position, heading, purpose, expectation_ids, structure, depth");
-    if (!secs?.length) throw new UserError("Save an outline first.");
-    const { data: c } = await admin.from("piece_contracts").select("expectations").eq("piece_id", piece.id).single();
-    const expectations = (c?.expectations ?? []) as { id: string }[];
-    const { data: serp } = await admin.from("research_items").select("statement").eq("piece_id", piece.id)
-      .eq("source_type", "serp").eq("status", "approved");
-    const landscape = (serp ?? []).map((r) => `- ${r.statement}`).join("\n") || "(none)";
-    const context = await contextFor(piece, ["brief", "contract"]);
-    const numbersOf = (s: { expectation_ids?: unknown }) =>
-      ((s.expectation_ids ?? []) as string[]).map((id) => expectations.findIndex((e) => e.id === id) + 1).filter((n) => n > 0);
-    const blocksOf = (s: { structure?: unknown }) => (Array.isArray(s.structure) ? s.structure : []) as { type: string; note: string }[];
-    // Blocks are numbered within their section so the AI can point at one.
-    const outline = secs.map((s) =>
-      `${outlinePrefix(s, s.position)}${s.heading} (${s.purpose})${blocksOf(s).map((b, i) => `\n   ${i + 1}. ${b.type}: ${b.note}`).join("")}\n   serves expectations: ${numbersOf(s).join(", ") || "none"}`,
-    ).join("\n");
-    const user = `${context}\n\n<search_landscape>\n${landscape}\n</search_landscape>\n\n${gapText}\n\n<outline>\n${outline}\n</outline>`;
-    return task<{ reply: string; changes: OutlineChange[] }>(
-      "seo_fix_outline", "reason", piece, userId,
-      prompts("seo_fix.outline", SEO_FIX_OUTLINE) + (secs.some((s) => s.level === 3) ? `\n\n${SEO_FIX_LEVELS_NOTE}` : ""), user, fixOutlineSchema, 3000,
-      async (data, cost, model) => {
-        // The AI proposes small changes; they are applied here, and nothing in the outline can be removed by them.
-        const { rows, title, summary } = applyOutlineChanges(
-          secs.map((s) => ({ position: s.position, heading: s.heading, purpose: s.purpose, expectations: numbersOf(s), blocks: blocksOf(s), level: s.level, depth: s.depth })),
-          expectations.length,
-          data.changes,
-          piece.title,
-        );
-        await logEvent(piece, userId, "seo_fix_outline_suggested", { gaps: gaps.length, ...summary, title: title !== null });
-        return {
-          reply: data.reply,
-          summary,
-          // A new working title, when the fix changes it. The screen applies it (and can undo it).
-          ...(title !== null ? { title } : {}),
-          sections: rows.map((r) => ({ heading: r.heading, purpose: r.purpose, expectations: r.expectations, blocks: r.blocks, level: r.level, depth: r.depth })),
-          cost_usd: cost,
-          model,
-        };
-      },
-    );
-  }
-
-  const { data: secs } = await admin.from("piece_sections").select("id, position, heading, content").eq("piece_id", piece.id).order("position");
-  const text = (secs ?? []).map((s) => `<section n="${s.position}" heading="${s.heading}">\n${s.content}\n</section>`).join("\n\n");
-  if (!text.trim()) throw new UserError("Nothing written yet.");
-  const user = `${gapText}\n\n<piece>\n# ${piece.title}\n\n${text}\n</piece>`;
-  return task<{ reply: string; edits: { section: number; where: string; original: string; replacement: string; check: string; reason: string }[] }>(
-    "seo_fix_final", "reason", piece, userId, prompts("seo_fix.final", SEO_FIX_FINAL), user, fixFinalSchema, 3000,
-    async (data, cost, model) => {
-      // Keep only edits that can be applied: a known section, and for "replace" a passage that is really there.
-      const edits = data.edits.flatMap((e) => {
-        const s = secs?.find((x) => x.position === e.section);
-        if (!s || !e.replacement.trim()) return [];
-        if (e.where === "replace" && (!e.original || !s.content.includes(e.original) || e.original === e.replacement)) return [];
-        return [{ ...e, section_id: s.id, heading: s.heading }];
-      }).slice(0, 8);
-      await logEvent(piece, userId, "seo_fix_final_suggested", { gaps: gaps.length, edits: edits.length });
-      return { reply: data.reply, edits, cost_usd: cost, model };
-    },
-  );
+  return scope === "outline"
+    ? proposeOutlineFix(piece, userId, gaps, gapText, prompts)
+    : proposeFinalFix(piece, userId, gaps, gapText, prompts);
 }
 
 // ---------------------------------------------------------------------------

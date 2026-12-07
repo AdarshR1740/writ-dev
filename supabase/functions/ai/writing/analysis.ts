@@ -165,32 +165,22 @@ function newPointId(): string {
   return crypto.randomUUID().slice(0, 8);
 }
 
-export async function prepareAnalysisFix(userId: string, body: AiBody): Promise<Prepared> {
-  const piece = await pieceFor(userId, body);
-  requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
-  const { data: row } = await admin.from("pieces").select("analysis, outline_confirmed_at, stage").eq("id", piece.id).single();
-  if (row?.stage !== "outline" || row.outline_confirmed_at) throw new UserError("Fixes can be applied before the outline is confirmed.");
-  if (!row.analysis) throw new UserError("Run the alignment check first.");
-
-  const items = await approvedItems(piece.id);
-  const { data: c } = await admin.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();
-  const points = (c?.expectations ?? []) as { id: string; text: string }[];
-  // The check's numbers ([3], "point 2") belong to the research and scope as they were when it ran. If either has
-  // changed since, they no longer line up, so the check has to be run again first.
-  const ran = row.analysis as { item_ids?: string[]; point_ids?: string[] };
-  if (ran.item_ids?.join() !== items.map((i) => i.id).join() || ran.point_ids?.join() !== points.map((x) => x.id).join()) {
-    throw new UserError("The research or scope has changed since the check. Run the check again first.");
-  }
-  const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "heading, purpose, expectation_ids");
-  const outline = (secs ?? []).map((s, i) => {
+/** The outline, one line per section, with the numbers of the scope points each one covers. */
+function coverageOutline(secs: OutlineRowDb[], points: { id: string }[]): string {
+  return secs.map((s, i) => {
     const covers = points.flatMap((p, j) => (s.expectation_ids ?? []).includes(p.id) ? [j + 1] : []);
     return `${outlinePrefix(s, i + 1)}${s.heading}${s.purpose ? ` (${s.purpose})` : ""} covers points: ${covers.join(", ") || "none"}`;
   }).join("\n");
-  const context = `${await contextFor(piece, ["brief", "contract", "piece_items_plain", "analysis"])}\n\n<outline>\n${outline || "(no sections yet)"}\n</outline>`;
+}
 
-  const canEditScope = setting<string>(piece, "contract.mode") !== "off";
-  const canAddSections = setting<string>(piece, "outline.mode") !== "off";
-  const found = row.analysis as {
+/** What the saved alignment check found, with the entries the writer settled or ignored left out. */
+function openFindings(
+  analysis: unknown,
+  points: { id: string }[],
+  secs: { expectation_ids?: unknown }[] | null,
+  withGaps: boolean,
+) {
+  const found = analysis as {
     alignment?: { verdict?: string };
     drift?: unknown[];
     contract_suggestions?: unknown[];
@@ -208,7 +198,6 @@ export async function prepareAnalysisFix(userId: string, body: AiBody): Promise<
   // A gap already searched for isn't searched for again until the check is run again.
   const openGaps = new Map((found.gaps ?? []).flatMap((g, i) => (settled(g) || (g as { researched?: number }).researched
     ? [] : [[`gap-${i}`, (g as { text?: string }).text ?? ""] as [string, string]])));
-  const withGaps = body.include_gaps === true;
   found.gaps = (found.gaps ?? []).filter((g) => !settled(g));
   found.drift = (found.drift ?? []).filter((d) => !settled(d));
   found.contract_suggestions = (found.contract_suggestions ?? []).filter((c) => !settled(c));
@@ -219,66 +208,117 @@ export async function prepareAnalysisFix(userId: string, body: AiBody): Promise<
     .map((n) => points[n - 1]?.id).filter((id): id is string => Boolean(id) && !covered.has(id)));
   const nothingToFix = found.alignment?.verdict === "aligned" && !found.drift?.length && !found.contract_suggestions?.length
     && gapPointIds.size === 0 && !(withGaps && openGaps.size > 0);
+  return { validRefs, openGaps, gapPointIds, nothingToFix };
+}
+
+/** What the proposal builder needs to know about the piece and the check. */
+export interface FixContext {
+  items: { id: string; statement: string }[];
+  points: { id: string; text: string }[];
+  validRefs: Set<string>;
+  openGaps: Map<string, string>;
+  gapPointIds: Set<string>;
+  canEditScope: boolean;
+  canAddSections: boolean;
+  maxPoints: number;
+  withGaps: boolean;
+  nothingToFix: boolean;
+}
+
+export type RawFix = { type: string; why: string; item: number; point: number; text: string; heading: string; purpose: string; points: number[]; resolves: string[] };
+
+/** Turns the model's numbered proposals into ones the screen can apply, dropping any that don't fit or repeat. */
+export function buildFixProposals(proposals: RawFix[], ctx: FixContext): FixProposal[] {
+  const { items, points, validRefs, openGaps, gapPointIds, canEditScope, canAddSections, maxPoints, withGaps, nothingToFix } = ctx;
+  const out: FixProposal[] = [];
+  const usedItems = new Set<string>();
+  const usedPoints = new Set<string>();
+  const sectionPoints = new Set<string>();
+  const usedGaps = new Set<string>();
+  let removed = 0;
+  let added = 0;
+  // An "aligned" check with nothing under drift or suggestions has nothing to fix, whatever the model says.
+  for (const p of nothingToFix ? [] : proposals.slice(0, 10)) {
+    const why = p.why.trim();
+    const heading = p.heading.trim();
+    const purpose = p.purpose.trim();
+    const text = p.text.trim();
+    const id = `${p.type}-${out.length + 1}`;
+    // Which findings this change settles, kept only when they are real ones.
+    // Only evidence settles a gap, and a search only adds items to review, so no proposal settles one. A
+    // research_gap names its gap here only to say which gap the search is for.
+    const named = [...new Set((p.resolves ?? []).filter((r) => validRefs.has(r)))];
+    const resolves = p.type === "research_gap" ? named : named.filter((r) => !r.startsWith("gap-"));
+    if (p.type === "reject_item") {
+      const it = items[p.item - 1];
+      if (!it || usedItems.has(it.id)) continue;
+      usedItems.add(it.id);
+      out.push({ id, type: p.type, why, item_id: it.id, item_text: it.statement, resolves });
+    } else if (p.type === "edit_point" || p.type === "remove_point") {
+      const pt = points[p.point - 1];
+      if (!canEditScope || !pt || usedPoints.has(pt.id)) continue;
+      if (p.type === "edit_point" && (!text || text === pt.text.trim())) continue;
+      if (p.type === "remove_point" && points.length - removed <= 1) continue;
+      usedPoints.add(pt.id);
+      if (p.type === "remove_point") removed++;
+      out.push({ id, type: p.type, why, point_id: pt.id, point_text: pt.text, resolves, ...(p.type === "edit_point" ? { text } : {}) });
+    } else if (p.type === "add_point") {
+      if (!canEditScope || !text || points.length - removed + added >= maxPoints) continue;
+      added++;
+      out.push({ id, type: p.type, why, text, new_point_id: newPointId(), resolves, ...(canAddSections && heading ? { heading, purpose } : {}) });
+    } else if (p.type === "add_section") {
+      const ids = [...new Set(p.points.map((n) => points[n - 1]?.id).filter((x): x is string => Boolean(x)))]
+        .filter((x) => gapPointIds.has(x) && !sectionPoints.has(x));
+      if (!canAddSections || !heading || !ids.length) continue;
+      ids.forEach((x) => sectionPoints.add(x));
+      out.push({ id, type: p.type, why, heading, purpose, point_ids: ids, resolves });
+    } else if (p.type === "research_gap") {
+      // One search per open gap, and only when the writer asked for it. Never counted as settling the gap here:
+      // the search adds items to review, and the next check says whether the gap is closed.
+      const gapRef = resolves.find((r) => openGaps.has(r) && r.startsWith("gap-"));
+      if (!withGaps || !gapRef || !text || usedGaps.has(gapRef)) continue;
+      usedGaps.add(gapRef);
+      out.push({ id, type: p.type, why, text, gap_text: openGaps.get(gapRef), resolves: [gapRef] });
+    }
+  }
+  return out;
+}
+
+export async function prepareAnalysisFix(userId: string, body: AiBody): Promise<Prepared> {
+  const piece = await pieceFor(userId, body);
+  requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
+  const { data: row } = await admin.from("pieces").select("analysis, outline_confirmed_at, stage").eq("id", piece.id).single();
+  if (row?.stage !== "outline" || row.outline_confirmed_at) throw new UserError("Fixes can be applied before the outline is confirmed.");
+  if (!row.analysis) throw new UserError("Run the alignment check first.");
+
+  const items = await approvedItems(piece.id);
+  const { data: c } = await admin.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();
+  const points = (c?.expectations ?? []) as { id: string; text: string }[];
+  // The check's numbers ([3], "point 2") belong to the research and scope as they were when it ran. If either has
+  // changed since, they no longer line up, so the check has to be run again first.
+  const ran = row.analysis as { item_ids?: string[]; point_ids?: string[] };
+  if (ran.item_ids?.join() !== items.map((i) => i.id).join() || ran.point_ids?.join() !== points.map((x) => x.id).join()) {
+    throw new UserError("The research or scope has changed since the check. Run the check again first.");
+  }
+  const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "heading, purpose, expectation_ids");
+  const outline = coverageOutline(secs ?? [], points);
+  const context = `${await contextFor(piece, ["brief", "contract", "piece_items_plain", "analysis"])}\n\n<outline>\n${outline || "(no sections yet)"}\n</outline>`;
+
+  const canEditScope = setting<string>(piece, "contract.mode") !== "off";
+  const canAddSections = setting<string>(piece, "outline.mode") !== "off";
+  const withGaps = body.include_gaps === true;
+  const { validRefs, openGaps, gapPointIds, nothingToFix } = openFindings(row.analysis, points, secs, withGaps);
   const maxPoints = setting<string>(piece, "contract.mode") === "lite" ? 2 : 7;
+  const ctx: FixContext = { items, points, validRefs, openGaps, gapPointIds, canEditScope, canAddSections, maxPoints, withGaps, nothingToFix };
   const system = (await promptSet(piece.company_id))("analysis_fix", ANALYSIS_FIX_SYSTEM)
     + (canEditScope ? "" : "\n\nThis format has no scope: do not propose edit_point, remove_point or add_point.")
     + (canAddSections ? "" : "\n\nThis format has no outline sections: do not propose add_section, and leave heading and purpose empty.")
     + (withGaps ? RESEARCH_GAP_RULES : "");
 
-  return task<{ proposals: { type: string; why: string; item: number; point: number; text: string; heading: string; purpose: string; points: number[]; resolves: string[] }[] }>(
+  return task<{ proposals: RawFix[] }>(
     "analysis_fix", "reason", piece, userId, system, context, analysisFixSchema, 2500,
     async (data, cost, model) => {
-      const out: FixProposal[] = [];
-      const usedItems = new Set<string>();
-      const usedPoints = new Set<string>();
-      const sectionPoints = new Set<string>();
-      const usedGaps = new Set<string>();
-      let removed = 0;
-      let added = 0;
-      // An "aligned" check with nothing under drift or suggestions has nothing to fix, whatever the model says.
-      for (const p of nothingToFix ? [] : data.proposals.slice(0, 10)) {
-        const why = p.why.trim();
-        const heading = p.heading.trim();
-        const purpose = p.purpose.trim();
-        const text = p.text.trim();
-        const id = `${p.type}-${out.length + 1}`;
-        // Which findings this change settles, kept only when they are real ones.
-        // Only evidence settles a gap, and a search only adds items to review, so no proposal settles one. A
-        // research_gap names its gap here only to say which gap the search is for.
-        const named = [...new Set((p.resolves ?? []).filter((r) => validRefs.has(r)))];
-        const resolves = p.type === "research_gap" ? named : named.filter((r) => !r.startsWith("gap-"));
-        if (p.type === "reject_item") {
-          const it = items[p.item - 1];
-          if (!it || usedItems.has(it.id)) continue;
-          usedItems.add(it.id);
-          out.push({ id, type: p.type, why, item_id: it.id, item_text: it.statement, resolves });
-        } else if (p.type === "edit_point" || p.type === "remove_point") {
-          const pt = points[p.point - 1];
-          if (!canEditScope || !pt || usedPoints.has(pt.id)) continue;
-          if (p.type === "edit_point" && (!text || text === pt.text.trim())) continue;
-          if (p.type === "remove_point" && points.length - removed <= 1) continue;
-          usedPoints.add(pt.id);
-          if (p.type === "remove_point") removed++;
-          out.push({ id, type: p.type, why, point_id: pt.id, point_text: pt.text, resolves, ...(p.type === "edit_point" ? { text } : {}) });
-        } else if (p.type === "add_point") {
-          if (!canEditScope || !text || points.length - removed + added >= maxPoints) continue;
-          added++;
-          out.push({ id, type: p.type, why, text, new_point_id: newPointId(), resolves, ...(canAddSections && heading ? { heading, purpose } : {}) });
-        } else if (p.type === "add_section") {
-          const ids = [...new Set(p.points.map((n) => points[n - 1]?.id).filter((x): x is string => Boolean(x)))]
-            .filter((x) => gapPointIds.has(x) && !sectionPoints.has(x));
-          if (!canAddSections || !heading || !ids.length) continue;
-          ids.forEach((x) => sectionPoints.add(x));
-          out.push({ id, type: p.type, why, heading, purpose, point_ids: ids, resolves });
-        } else if (p.type === "research_gap") {
-          // One search per open gap, and only when the writer asked for it. Never counted as settling the gap here:
-          // the search adds items to review, and the next check says whether the gap is closed.
-          const gapRef = resolves.find((r) => openGaps.has(r) && r.startsWith("gap-"));
-          if (!withGaps || !gapRef || !text || usedGaps.has(gapRef)) continue;
-          usedGaps.add(gapRef);
-          out.push({ id, type: p.type, why, text, gap_text: openGaps.get(gapRef), resolves: [gapRef] });
-        }
-      }
+      const out = buildFixProposals(data.proposals, ctx);
       await logEvent(piece, userId, "analysis_fixes_proposed", { count: out.length });
       return { proposals: out, cost_usd: cost, model };
     });
@@ -311,19 +351,13 @@ const analysisVerifySchema = obj({
   results: list(obj({ ref: str, closed: { type: "boolean" }, reason: str })),
 });
 
-export async function prepareAnalysisVerify(userId: string, body: AiBody): Promise<Prepared> {
-  const piece = await pieceFor(userId, body);
-  requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
-  const { data: row } = await admin.from("pieces").select("analysis, outline_confirmed_at, stage").eq("id", piece.id).single();
-  if (row?.stage !== "outline" || row.outline_confirmed_at) throw new UserError("Checking again works before the outline is confirmed.");
-  if (!row.analysis) throw new UserError("Run the alignment check first.");
+type VerifyEntry = { text?: string; change?: string; why?: string; points?: number[]; items?: number[]; ignored?: boolean; resolved?: boolean; researched?: number; sectioned?: boolean };
+type VerifyFinding = { ref: string; kind: string; description: string; scope_points?: string[]; done_since?: string[] };
 
-  type Entry = { text?: string; change?: string; why?: string; points?: number[]; items?: number[]; ignored?: boolean; resolved?: boolean; researched?: number; sectioned?: boolean };
-  const a = row.analysis as { gaps?: Entry[]; drift?: Entry[]; contract_suggestions?: Entry[]; item_ids?: string[]; point_ids?: string[] };
-  const items = await approvedItems(piece.id);
-  const approvedIds = new Set(items.map((i) => i.id));
-  const { data: c } = await admin.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();
-  const points = (c?.expectations ?? []) as { id: string; text: string }[];
+/** The findings of the saved check that are still open, each with what has been done about it since. */
+function openVerifyFindings(analysis: unknown, approvedIds: Set<string>, points: { id: string; text: string }[]): VerifyFinding[] {
+  type Entry = VerifyEntry;
+  const a = analysis as { gaps?: Entry[]; drift?: Entry[]; contract_suggestions?: Entry[]; item_ids?: string[]; point_ids?: string[] };
   // The check numbered scope points as they were; map each number to the point's current wording.
   const pointTexts = (nums: number[] = []) => nums.flatMap((n) => {
     const p = points.find((x) => x.id === a.point_ids?.[n - 1]);
@@ -331,7 +365,7 @@ export async function prepareAnalysisVerify(userId: string, body: AiBody): Promi
   });
 
   // The refs are positions in the saved lists, counted before anything is skipped (the screen uses the same ones).
-  const findings: { ref: string; kind: string; description: string; scope_points?: string[]; done_since?: string[] }[] = [];
+  const findings: VerifyFinding[] = [];
   const open = (x: Entry) => !x.ignored && !x.resolved;
   (a.gaps ?? []).forEach((g, i) => {
     if (!open(g)) return;
@@ -353,13 +387,25 @@ export async function prepareAnalysisVerify(userId: string, body: AiBody): Promi
     if (!open(s)) return;
     findings.push({ ref: `suggestion-${i}`, kind: "adjustment", description: `${s.change ?? ""} (${s.why ?? ""})` });
   });
+  return findings;
+}
+
+export async function prepareAnalysisVerify(userId: string, body: AiBody): Promise<Prepared> {
+  const piece = await pieceFor(userId, body);
+  requireStep(piece, on(piece, "analysis.enabled"), "Analysis");
+  const { data: row } = await admin.from("pieces").select("analysis, outline_confirmed_at, stage").eq("id", piece.id).single();
+  if (row?.stage !== "outline" || row.outline_confirmed_at) throw new UserError("Checking again works before the outline is confirmed.");
+  if (!row.analysis) throw new UserError("Run the alignment check first.");
+
+  const items = await approvedItems(piece.id);
+  const approvedIds = new Set(items.map((i) => i.id));
+  const { data: c } = await admin.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();
+  const points = (c?.expectations ?? []) as { id: string; text: string }[];
+  const findings = openVerifyFindings(row.analysis, approvedIds, points);
   if (!findings.length) throw new UserError("Nothing is left to check.");
 
   const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "heading, purpose, expectation_ids");
-  const outline = (secs ?? []).map((s, i) => {
-    const covers = points.flatMap((p, j) => (s.expectation_ids ?? []).includes(p.id) ? [j + 1] : []);
-    return `${outlinePrefix(s, i + 1)}${s.heading}${s.purpose ? ` (${s.purpose})` : ""} covers points: ${covers.join(", ") || "none"}`;
-  }).join("\n");
+  const outline = coverageOutline(secs ?? [], points);
   const context = `${await contextFor(piece, ["brief", "contract", "piece_items_plain"])}\n\n<outline>\n${outline || "(no sections yet)"}\n</outline>\n\n<findings_to_check>\n${JSON.stringify(findings, null, 1)}\n</findings_to_check>`;
   const system = (await promptSet(piece.company_id))("analysis_verify", ANALYSIS_VERIFY_SYSTEM);
 

@@ -60,14 +60,8 @@ const repurposeSchema = obj({
   gaps: list(str),
 });
 
-export async function prepareRepurpose(userId: string, body: AiBody): Promise<Prepared> {
-  const { data: plan } = await admin.from("repurpose_plans").select("*").eq("id", (body.plan_id ?? "")).maybeSingle();
-  if (!plan) throw new UserError("Plan not found.", 404);
-  await requireRole(userId, plan.company_id, "member");
-  if (plan.status !== "draft") throw new UserError("This plan was already used.");
-  const { data: format } = await admin.from("formats").select("name, description, recipe").eq("id", plan.target_format_id).single();
-  const { data: profile } = await admin.from("context_documents").select("content").eq("format_id", plan.target_format_id).maybeSingle();
-
+/** The source pieces as prompt text, and the research items they number (so the model's [n] can be mapped back to ids). */
+async function sourceBlocks(plan: { company_id: string; source_piece_ids: unknown }): Promise<{ parts: string[]; items: { n: number; id: string }[] }> {
   // Sources: their text (by section) and approved research, numbered across all sources.
   const items: { n: number; id: string }[] = [];
   const parts: string[] = [];
@@ -94,13 +88,30 @@ ${lines.join("\n") || "(none)"}
 </approved_research>
 </source>`);
   }
+  return { parts, items };
+}
+
+/** The target format as prompt text: its name, outline and contract mode, and its style profile. */
+function targetBlock(format: { name?: string; description?: string; recipe?: unknown } | null, profile: { content?: string } | null): string {
   const recipe = (format?.recipe ?? {}) as { outline?: { mode?: string; template?: string[] }; contract?: { mode?: string } };
-  const target = `<target_format name="${format?.name}">
+  return `<target_format name="${format?.name}">
 ${format?.description ?? ""}
 Outline: ${recipe.outline?.mode === "off" ? "none (single section)" : recipe.outline?.mode === "fixed" ? `fixed: ${(recipe.outline.template ?? []).join(" / ")}` : "free"}
 Reader contract: ${recipe.contract?.mode ?? "full"}
 ${profile?.content?.trim() ? `Style profile:\n${profile.content.trim()}` : ""}
 </target_format>`;
+}
+
+export async function prepareRepurpose(userId: string, body: AiBody): Promise<Prepared> {
+  const { data: plan } = await admin.from("repurpose_plans").select("*").eq("id", (body.plan_id ?? "")).maybeSingle();
+  if (!plan) throw new UserError("Plan not found.", 404);
+  await requireRole(userId, plan.company_id, "member");
+  if (plan.status !== "draft") throw new UserError("This plan was already used.");
+  const { data: format } = await admin.from("formats").select("name, description, recipe").eq("id", plan.target_format_id).single();
+  const { data: profile } = await admin.from("context_documents").select("content").eq("format_id", plan.target_format_id).maybeSingle();
+
+  const { parts, items } = await sourceBlocks(plan);
+  const target = targetBlock(format, profile);
   const user = `${parts.join("\n\n")}\n\n${target}\n\n<specific_requirements>\n${plan.instructions || "(none)"}\n</specific_requirements>`;
   const prompts = await promptSet(plan.company_id);
   const system = `${prompts("repurpose.base", REPURPOSE_BASE)}\n\n${prompts(`repurpose.${plan.shape}`, REPURPOSE_SHAPES[plan.shape])}`;
