@@ -34,6 +34,10 @@ vi.mock("./supabase", () => ({
 
 import { SessionProvider, useCompany, useSession } from "./session";
 
+// Top level, so every test in the file is unmounted, including those in the second block: a provider left mounted would load
+// after the test environment is gone and fail the whole run with "window is not defined".
+afterEach(cleanup);
+
 const wrapper = ({ children }: { children: ReactNode }) => <SessionProvider>{children}</SessionProvider>;
 const member = (id: string, name: string, role: string) => ({ role, companies: { id, name } });
 
@@ -45,7 +49,6 @@ describe("SessionProvider", () => {
     sb.unsubscribe.mockClear();
     localStorage.clear();
   });
-  afterEach(cleanup);
 
   it("is ready with no companies when nobody is signed in", async () => {
     const { result } = renderHook(() => useSession(), { wrapper });
