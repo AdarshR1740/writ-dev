@@ -5,6 +5,8 @@ import { type AnthropicBlock, anthropicReply, openaiReply, RECIPE, type WorldOpt
 
 const handler = await loadHandler(new URL("./index.ts", import.meta.url).href);
 
+/** The host of a URL, so a fake can tell a provider from a page by its host and not by a piece of the text. */
+const host = (url: string) => new URL(url).hostname;
 const GOOD_QUOTE = "Stock-outs fell 18% in 2024 once planning moved from monthly to weekly.";
 const PAGE = `<html><head><title>Acme case study</title></head><body><article><p>${GOOD_QUOTE} ${"Acme runs weekly demand planning across all regions. ".repeat(6)}</p></article></body></html>`;
 const SOURCE_TEXT = `${GOOD_QUOTE} ${"The planning team met every Monday to review forecasts. ".repeat(6)}`;
@@ -88,7 +90,7 @@ Deno.test("research search: a provider with no web search is told so, with an es
 
 Deno.test("research search (Anthropic): saves each cited finding with the API's own passage, then records the usage and the event", async () => {
   const x = await run(search(), {}, (url) =>
-    url.includes("api.anthropic.com")
+    host(url) === "api.anthropic.com"
       ? anthropicReply([cited("[practitioner] Acme Foods cut stock-outs by 18% in 2024 after moving to weekly demand planning.")], { searches: 2 })
       : jsonResponse({}, 404));
   assert.equal(x.r.status, 200, JSON.stringify(x.r.body));
@@ -168,7 +170,7 @@ Deno.test("research search: a gap search is allowed at the outline step, keeps a
 Deno.test("research search (OpenAI): checks each quote against the page and marks it verified or unverified", async () => {
   const answer = `[data] Acme cut stock-outs by 18% in 2024 after moving to weekly planning.\nURL: https://a.test/case\nQUOTE: "${GOOD_QUOTE}"\n\n[web] Another retailer reports the same pattern in its own results.\nURL: https://b.test/other\nQUOTE: "This sentence is not on that page at all."`;
   const x = await run(search(), { provider: "openai" }, (url) =>
-    url.includes("api.openai.com") ? openaiReply(answer, { searches: 3 }) : new Response(url.includes("a.test") ? PAGE : PAGE.replace(GOOD_QUOTE, "Something else entirely."), { headers: { "Content-Type": "text/html" } }));
+    host(url) === "api.openai.com" ? openaiReply(answer, { searches: 3 }) : new Response(url.includes("a.test") ? PAGE : PAGE.replace(GOOD_QUOTE, "Something else entirely."), { headers: { "Content-Type": "text/html" } }));
   assert.equal(x.r.status, 200, JSON.stringify(x.r.body));
   assert.equal(x.r.body.added, 2);
   assert.equal(x.r.body.unverified, 1);
@@ -180,7 +182,7 @@ Deno.test("research search (OpenAI): checks each quote against the page and mark
 Deno.test("research search (OpenAI): a gap search keeps only findings whose quote was found", async () => {
   const answer = `[data] Acme cut stock-outs by 18% in 2024 after moving to weekly planning.\nURL: https://a.test/case\nQUOTE: "${GOOD_QUOTE}"\n\n[web] Another retailer reports the same pattern in its own results.\nURL: https://b.test/other\nQUOTE: "This sentence is not on that page at all."`;
   const x = await run(search({ focus: "retail evidence" }), { provider: "openai" }, (url) =>
-    url.includes("api.openai.com") ? openaiReply(answer) : new Response(PAGE, { headers: { "Content-Type": "text/html" } }));
+    host(url) === "api.openai.com" ? openaiReply(answer) : new Response(PAGE, { headers: { "Content-Type": "text/html" } }));
   assert.equal(x.r.body.added, 1);
 });
 
