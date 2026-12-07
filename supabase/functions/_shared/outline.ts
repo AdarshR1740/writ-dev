@@ -106,7 +106,7 @@ export function applyOutlineChanges(
       if (heading && heading !== row.heading && !headingTaken(heading)) { row.heading = heading; edited.add(row); }
       if (c.purpose.trim() && c.purpose.trim() !== row.purpose) { row.purpose = c.purpose.trim(); edited.add(row); }
       // Contract expectations belong to main headings; a sub-heading owes none.
-      const more = row.level === 3 ? [] : goodNumbers(c.expectations).filter((n) => !row.expectations.includes(n));
+      const more = row.level === 3 ? [] : [...new Set(goodNumbers(c.expectations))].filter((n) => !row.expectations.includes(n));
       if (more.length) { row.expectations.push(...more); edited.add(row); }
     } else if (c.kind === "add_section") {
       const heading = c.heading.trim();

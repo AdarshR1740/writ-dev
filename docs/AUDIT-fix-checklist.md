@@ -108,16 +108,16 @@ Rules for the fix pass:
 
 ## Phase 5. Tests (branch `test/coverage`)
 
-- [ ] 5.1 Add a sync test between `web/src/lib/assemble.ts` and `supabase/functions/_shared/assemble.ts` for the shared parts [A1, T8].
-- [ ] 5.2 Add tests for the untested `web/src/lib` files: `files`, `format`, `links`, `sections`, `session`, `showCosts`, `useLoad`, `clientId`, `supabase` [T7].
-- [ ] 5.3 Add edge function tests (Deno test) for `_shared/web.ts`, `crypto.ts`, `call-locks.ts`, `citations.ts`, `outline.ts`, then `ai`, `research`, `publish`, `provider-keys`, `fetch-url` handlers with a fake model [T1].
-- [ ] 5.4 Add database tests (pgTAP or SQL scripts): RLS per table, lock triggers, `enter_stage`, signed-off text is final [T4].
-- [ ] 5.5 Add a CI job that builds a fresh database from all migrations and runs 5.4 [D1, T4].
-- [ ] 5.6 Add component tests for the highest-risk screens (OutlineStep, WritingStep, SignOffStep, ResearchStep) [T2]. Move logic out of these components into `lib/` first (see 6.1).
-- [ ] 5.7 Add Playwright E2E for the main paths: sign in, create a piece, scope, research, outline, write, sign off, export [T3, C5]. Needs 0.6.
-- [ ] 5.8 Add `@axe-core/playwright` checks to those paths; serious issues fail CI [C5, U9].
-- [ ] 5.9 Add a seed command (`supabase/seed.sql`) and a reset command for dev data [T6].
-- [ ] 5.10 Update the README "Checks" section and the stale "verified" text [T9, T10].
+- [x] 5.1 Add a sync test between `web/src/lib/assemble.ts` and `supabase/functions/_shared/assemble.ts` for the shared parts [A1, T8]. (Done 7 Dec 2026: `web/src/lib/assembleSync.test.ts` compares the shared code of both copies as text and runs both on the same rows; proved by changing one copy.)
+- [x] 5.2 Add tests for the untested `web/src/lib` files: `files`, `format`, `links`, `sections`, `session`, `showCosts`, `useLoad`, `clientId`, `supabase` [T7]. (Done 7 Dec 2026: a test file for each listed `lib` file.)
+- [x] 5.3 Add edge function tests (Deno test) for `_shared/web.ts`, `crypto.ts`, `call-locks.ts`, `citations.ts`, `outline.ts`, then `ai`, `research`, `publish`, `provider-keys`, `fetch-url` handlers with a fake model [T1]. (Done 7 Dec 2026: Deno tests for the five `_shared` files and the five handlers, with a fake database and fake providers (`_shared/test-harness.ts`, `test-world.ts`). Found and fixed one bug in `_shared/outline.ts` (duplicate expectations in `edit_section`). Not tested: the pinned-network path of `fetchPage`.)
+- [x] 5.4 Add database tests (pgTAP or SQL scripts): RLS per table, lock triggers, `enter_stage`, signed-off text is final [T4]. (Written 7 Dec 2026: three pgTAP files in `supabase/tests/database/`. Not run here (no Docker); CI is the first run.)
+- [x] 5.5 Add a CI job that builds a fresh database from all migrations and runs 5.4 [D1, T4]. (Written 7 Dec 2026: `database` job in `ci.yml`. Not run yet. It is not a required check until added in branch protection.)
+- [x] 5.6 Add component tests for the highest-risk screens (OutlineStep, WritingStep, SignOffStep, ResearchStep) [T2]. Move logic out of these components into `lib/` first (see 6.1). (Done 7 Dec 2026 without moving logic out first: tests for SignOffStep, ResearchStep, WritingStep and a smoke test for OutlineStep (jsdom, `@testing-library/react`).)
+- [x] 5.7 Add Playwright E2E for the main paths: sign in, create a piece, scope, research, outline, write, sign off, export [T3, C5]. Needs 0.6. (Written 7 Dec 2026: `web/e2e/app.e2e.ts` and an `e2e` CI job. It covers sign in, the piece list, starting and opening a piece, and sign out. Not covered: scope, research, outline, write, sign-off and export, because they call an AI model. Not run yet.)
+- [x] 5.8 Add `@axe-core/playwright` checks to those paths; serious issues fail CI [C5, U9]. (Written 7 Dec 2026: axe checks (serious and critical fail) on the sign-in page, piece list, piece page and the start dialog. Not run yet.)
+- [x] 5.9 Add a seed command (`supabase/seed.sql`) and a reset command for dev data [T6]. (Written 7 Dec 2026: `supabase/seed.sql` and `scripts/reset-dev-data.sh`. Not run here.)
+- [x] 5.10 Update the README "Checks" section and the stale "verified" text [T9, T10]. (Done 7 Dec 2026: README Checks section now lists the five jobs; the stale 'Partly verified' text is replaced.)
 
 ## Phase 6. Code size and layout (branch `refactor/split-big-files`; refactor commits only)
 

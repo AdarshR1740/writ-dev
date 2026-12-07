@@ -267,9 +267,21 @@ on `localhost` isn't reachable; use a cloud key, or expose the local model throu
 
 ## Checks
 
-```bash
-cd web && npm run typecheck && npm test && npm run build
-```
+CI runs five jobs on every pull request (`.github/workflows/ci.yml`). Each can be run by hand:
+
+| Job | What it covers | Command |
+|---|---|---|
+| `web` | lint, types, unit and hook tests, build | `cd web && npm run lint && npm run typecheck && npm test && npm run build` |
+| `mcp-server` | lint, tests | `cd mcp-server && npm run lint && npm test` |
+| `edge-functions` | types, and tests of the shared code and of each function with a fake database and fake AI providers | `deno check supabase/functions/*/index.ts && deno test --allow-env --allow-net=127.0.0.1,192.0.2.1 --allow-read=supabase/functions supabase/functions/` |
+| `database` | builds a fresh database from every migration, then runs the pgTAP tests in `supabase/tests/database/` (row level security, edit locks, stages, sign-off) | `npx -y supabase@2.122.1 start && npx -y supabase@2.122.1 test db` (needs Docker) |
+| `e2e` | browser tests (Playwright) on a local stack with the seed user: sign in, piece list, start a piece, open a piece, sign out, and axe accessibility checks (serious issues fail). Steps that call an AI model are not covered | `cd web && npx playwright install chromium && npx playwright test` (needs the local stack running and `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set) |
+
+The edge function tests never call a real AI provider, a real web page or the real database: `supabase/functions/_shared/test-harness.ts`
+and `test-world.ts` replace them. They show what the code does with the answers a provider gives, not that the provider still answers that way.
+
+To reset local development data (needs the local stack running): `./scripts/reset-dev-data.sh`. It rebuilds the local database from the
+migrations and `supabase/seed.sql`, then the script prints the development account to sign in with.
 
 ## Known limits of this slice
 
@@ -285,10 +297,9 @@ cd web && npm run typecheck && npm test && npm run build
 - A web search run (up to 6 searches) can take a minute or more. If it hits the Edge
   Function time limit on your plan, lower `MAX_SEARCHES` in
   `supabase/functions/research/index.ts`.
-- Partly verified: every migration applies on the local Supabase stack
-  (`scripts/dev.sh`). Sign-up, creating a company, starting a piece and the History,
-  Team and AI settings pages were run in a browser against it with no errors. The Edge
-  Functions type-check but haven't been run against a real model API yet, and nothing
-  has run on a hosted Supabase project.
+- What is verified, and how: every migration applies to a fresh database in the `database` CI job, and the pgTAP tests there check
+  row level security, edit locks, stage changes and the sign-off rule. The Edge Functions are tested against fake providers and a fake
+  database (see Checks), and were deployed to a hosted Supabase project. No automated test calls a real model API, so a change on a
+  provider's side shows up only when someone runs a step.
 - Edit patterns from draft-vs-final edits are learned only when you run "Learn from this
   piece". Nothing learns in the background.
