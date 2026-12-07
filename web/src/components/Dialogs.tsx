@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "./ui";
 
 export type ConfirmOptions = {
@@ -27,25 +27,33 @@ export function useDialogs(): Dialogs {
   return value;
 }
 
-type Open = { kind: "confirm"; options: ConfirmOptions; resolve: (ok: boolean) => void } | { kind: "text"; title: string; text: string };
+type Open = { kind: "confirm"; options: ConfirmOptions } | { kind: "text"; title: string; text: string };
 
 /** The app's own confirm and copy dialogs, in place of window.confirm and window.prompt. */
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
-  const openRef = useRef<Open | null>(null);
-  openRef.current = open;
+  // The waiting confirm, kept in a ref that changes at once (not at the next render), so none is ever left waiting.
+  const pending = useRef<((ok: boolean) => void) | null>(null);
+  const settle = useCallback((ok: boolean) => {
+    const resolve = pending.current;
+    pending.current = null;
+    resolve?.(ok);
+  }, []);
+  useEffect(() => () => settle(false), [settle]);
 
   const confirm = useCallback((options: ConfirmOptions) => new Promise<boolean>((resolve) => {
-    // A second dialog while one is open cancels the first.
-    const current = openRef.current;
-    if (current?.kind === "confirm") current.resolve(false);
-    setOpen({ kind: "confirm", options, resolve });
-  }), []);
-  const showText = useCallback((title: string, text: string) => setOpen({ kind: "text", title, text }), []);
+    settle(false); // a second dialog cancels the first
+    pending.current = resolve;
+    setOpen({ kind: "confirm", options });
+  }), [settle]);
+  const showText = useCallback((title: string, text: string) => {
+    settle(false);
+    setOpen({ kind: "text", title, text });
+  }, [settle]);
   const value = useMemo(() => ({ confirm, showText }), [confirm, showText]);
 
   const answer = (ok: boolean) => {
-    if (open?.kind === "confirm") open.resolve(ok);
+    settle(ok);
     setOpen(null);
   };
 

@@ -121,7 +121,14 @@ export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; on
     // A main heading takes its sub-headings with it, and each may have research and text waiting: ask first.
     const name = draft[i].heading.trim() || "this section";
     if (gone.length > 1 && !(await confirm({ title: `Remove "${name}"?`, message: `Its ${gone.length - 1} ${gone.length === 2 ? "sub-heading goes" : "sub-headings go"} with it.`, confirmLabel: "Remove", danger: true }))) return;
-    setDraft([...draft.slice(0, i), ...draft.slice(end)]);
+    // The writer may have edited while the dialog was open: remove from the current draft, found again by its key.
+    const rowKey = draft[i].key;
+    setDraft((cur) => {
+      if (!cur) return cur;
+      const at = cur.findIndex((s) => s.key === rowKey);
+      if (at < 0) return cur;
+      return [...cur.slice(0, at), ...cur.slice(cur[at].level === 3 ? at + 1 : groupEnd(cur, at))];
+    });
   };
 
   const createOutline = (progress: (text: string) => void) => createOutlineFlow({

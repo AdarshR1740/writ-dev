@@ -39,4 +39,16 @@ describe("confirm dialog", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(answers).toEqual([false]));
   });
+
+  it("settles the first question as false when a second one opens in the same tick", async () => {
+    const answers: boolean[] = [];
+    function Twice() {
+      const { confirm } = useDialogs();
+      return <button type="button" onClick={() => { void confirm({ title: "One?" }).then((ok) => answers.push(ok)); void confirm({ title: "Two?" }).then((ok) => answers.push(ok)); }}>twice</button>;
+    }
+    render(<DialogProvider><Twice /></DialogProvider>);
+    fireEvent.click(screen.getByText("twice"));
+    await waitFor(() => expect(answers).toEqual([false]));
+    expect(screen.getByRole("dialog", { name: "Two?" })).toBeTruthy();
+  });
 });
