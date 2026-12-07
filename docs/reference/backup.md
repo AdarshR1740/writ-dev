@@ -115,7 +115,7 @@ The repo must hold the deploy script first, so deploy before step 7 (the unit ru
 ### 8. Restore test, once now and every 3 months
 On your own machine (needs docker or podman and the private key in your gpg keyring). Download one backup file from the repo or the bucket, then:
 ```bash
-./deploy/restore-test.sh ~/Downloads/writ-<time>.dump.gpg
+bash deploy/restore-test.sh ~/Downloads/writ-<time>.dump.gpg
 ```
 It decrypts, restores into a throwaway Postgres container and prints row counts. It ends with "Restore finished with no unexpected errors".
 Compare the counts with the app. Then write the date in the table below.
