@@ -3,7 +3,7 @@
  * its own buttons. A piece made somewhere else (the MCP server) has the same data and so gets the same screens.
  *
  * Pure and self-contained (no imports), so the MCP server can carry a generated copy of this file
- * (scripts/export-step-views.mjs in writ-mcp-server) and describe the screens the same way. Keep it free of imports.
+ * (scripts/export-step-views.mjs in mcp-server) and describe the screens the same way. Keep it free of imports.
  *
  * The rule for a screen: if it shows or hides something, that must be a function of the data underneath, and a piece with
  * the data but without a UI-only flag must still show the data. `describePiece` below lists the states that break this.
