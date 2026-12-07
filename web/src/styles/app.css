@@ -1302,3 +1302,8 @@ ol.points-list p { margin: 0; }
 
 /* Text for screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* "Skip to content": off screen until a keyboard user tabs to it. */
+.skip-link { position: absolute; left: 8px; top: -48px; z-index: 100; padding: 8px 14px; background: var(--surface); border: 2px solid var(--pencil); border-radius: 6px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; }
+.main:focus { outline: none; }

@@ -5,6 +5,9 @@ import "./styles/app.css";
 import "./styles/usage.css";
 import { App } from "./App";
 import { DialogProvider } from "./components/Dialogs";
+import { installChunkReload } from "./lib/chunkReload";
+
+installChunkReload();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

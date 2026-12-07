@@ -131,6 +131,8 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <StatusCtx.Provider value={{ status, refresh: reload }}>
       <div className={`shell${navOpen ? " nav-open" : ""}${collapsed ? " collapsed" : ""}`}>
+        {/* First Tab stop: lets a keyboard user jump past the sidebar. Hidden until it has focus. */}
+        <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
         <div className="mobile-bar">
           <button type="button" className="btn btn-small" onClick={() => setNavOpen((v) => !v)} aria-expanded={navOpen}>
             Menu
@@ -254,7 +256,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </nav>
         )}
-        <main className="main">{children}</main>
+        <main className="main" id="main" tabIndex={-1}>{children}</main>
         {asking && <AskWrit onClose={() => setAsking(false)} />}
       </div>
     </StatusCtx.Provider>

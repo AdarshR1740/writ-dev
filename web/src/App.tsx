@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { configured } from "./lib/supabase";
 import { SessionProvider, useSession } from "./lib/session";
@@ -6,24 +7,28 @@ import { Loading } from "./components/ui";
 import { UnsavedResult } from "./components/UnsavedResult";
 import { WarningNotice } from "./components/WarningNotice";
 import { AuthPage } from "./pages/AuthPage";
-import { InvitePage } from "./pages/InvitePage";
-import { NewCompanyPage } from "./pages/NewCompanyPage";
-import { OverviewPage } from "./pages/OverviewPage";
-import { DocSectionPage } from "./pages/DocSectionPage";
-import { FormatDetailPage, FormatsPage } from "./pages/FormatsPage";
-import { CardsPage } from "./pages/CardsPage";
-import { TeamPage } from "./pages/TeamPage";
-import { AiSettingsPage } from "./pages/AiSettingsPage";
-import { PiecesPage } from "./pages/PiecesPage";
-import { PiecePage } from "./pages/PiecePage";
-import { LibraryPage } from "./pages/LibraryPage";
-import { VoiceMemoryPage } from "./pages/VoiceMemoryPage";
-import { LeaderVoicesPage } from "./pages/LeaderVoicesPage";
-import { PromptsPage } from "./pages/PromptsPage";
-import { ClaudePage } from "./pages/ClaudePage";
-import { HistoryPage } from "./pages/HistoryPage";
-import { OAuthConsentPage } from "./pages/OAuthConsentPage";
-import { NewRepurposePage, RepurposePlanPage } from "./pages/RepurposePage";
+
+// Each screen loads when it is first opened, so the first page (sign-in) downloads only what it needs.
+const InvitePage = lazy(() => import("./pages/InvitePage").then((x) => ({ default: x.InvitePage })));
+const NewCompanyPage = lazy(() => import("./pages/NewCompanyPage").then((x) => ({ default: x.NewCompanyPage })));
+const OverviewPage = lazy(() => import("./pages/OverviewPage").then((x) => ({ default: x.OverviewPage })));
+const DocSectionPage = lazy(() => import("./pages/DocSectionPage").then((x) => ({ default: x.DocSectionPage })));
+const FormatDetailPage = lazy(() => import("./pages/FormatsPage").then((x) => ({ default: x.FormatDetailPage })));
+const FormatsPage = lazy(() => import("./pages/FormatsPage").then((x) => ({ default: x.FormatsPage })));
+const CardsPage = lazy(() => import("./pages/CardsPage").then((x) => ({ default: x.CardsPage })));
+const TeamPage = lazy(() => import("./pages/TeamPage").then((x) => ({ default: x.TeamPage })));
+const AiSettingsPage = lazy(() => import("./pages/AiSettingsPage").then((x) => ({ default: x.AiSettingsPage })));
+const PiecesPage = lazy(() => import("./pages/PiecesPage").then((x) => ({ default: x.PiecesPage })));
+const PiecePage = lazy(() => import("./pages/PiecePage").then((x) => ({ default: x.PiecePage })));
+const LibraryPage = lazy(() => import("./pages/LibraryPage").then((x) => ({ default: x.LibraryPage })));
+const VoiceMemoryPage = lazy(() => import("./pages/VoiceMemoryPage").then((x) => ({ default: x.VoiceMemoryPage })));
+const LeaderVoicesPage = lazy(() => import("./pages/LeaderVoicesPage").then((x) => ({ default: x.LeaderVoicesPage })));
+const PromptsPage = lazy(() => import("./pages/PromptsPage").then((x) => ({ default: x.PromptsPage })));
+const ClaudePage = lazy(() => import("./pages/ClaudePage").then((x) => ({ default: x.ClaudePage })));
+const HistoryPage = lazy(() => import("./pages/HistoryPage").then((x) => ({ default: x.HistoryPage })));
+const OAuthConsentPage = lazy(() => import("./pages/OAuthConsentPage").then((x) => ({ default: x.OAuthConsentPage })));
+const NewRepurposePage = lazy(() => import("./pages/RepurposePage").then((x) => ({ default: x.NewRepurposePage })));
+const RepurposePlanPage = lazy(() => import("./pages/RepurposePage").then((x) => ({ default: x.RepurposePlanPage })));
 
 export function App() {
   if (!configured) {
@@ -54,6 +59,7 @@ function Routed() {
   if (!ready) return <div className="auth"><Loading /></div>;
 
   return (
+    <Suspense fallback={<div className="auth"><Loading /></div>}>
     <Routes>
       <Route path="/invite/:token" element={<InvitePage />} />
       {/* Only once signed in: before that the sign-in page shows at this same address, then this. */}
@@ -72,6 +78,7 @@ function Routed() {
             path="*"
             element={
               <Layout key={company!.id}>
+                <Suspense fallback={<Loading />}>
                 <Routes>
                   {/* Writing is home; the house file is the context behind it. */}
                   <Route path="/" element={<Navigate to="/pieces" replace />} />
@@ -95,11 +102,13 @@ function Routed() {
                   <Route path="/claude" element={<ClaudePage />} />
                   <Route path="*" element={<Navigate to="/pieces" replace />} />
                 </Routes>
+                </Suspense>
               </Layout>
             }
           />
         </>
       )}
     </Routes>
+    </Suspense>
   );
 }
