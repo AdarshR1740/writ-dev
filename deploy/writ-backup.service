@@ -4,7 +4,7 @@ Description=Writ database backup (encrypted, to Oracle and GitHub)
 
 [Service]
 Type=oneshot
-ExecStart=/srv/writ/repo/deploy/backup.sh
+ExecStart=/usr/bin/bash /srv/writ/repo/deploy/backup.sh
 # Small on purpose: jobdeck shares this machine. pg_dump itself runs in a container, outside this limit.
 MemoryMax=300M
 NoNewPrivileges=yes
