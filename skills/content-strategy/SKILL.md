@@ -96,7 +96,7 @@ Tables for decisions, no filler, plain language.
 
 ## How this maps to Writ
 
-- Drafting a post is a normal Writ piece in that channel's format. It gets its own reader contract, research review,
+- Drafting a post is a normal Writ piece in that channel's format. It gets its own scope, research review,
   and sign-off, so the strategy never bypasses the review gates.
 - Atomization is Writ's **Repurpose**: Split (one idea to several posts), Adapt (new medium), Combine (several posts
   to one guide).

@@ -1,7 +1,9 @@
 # Writ: philosophy, positioning and the reasoning behind the build
 
-This document pulls the thinking behind Writ into one place. It is drawn from `docs/decisions.md` (the decision log),
-`docs/brand.md`, `README.md`, `docs/design-critique.md`, `docs/hosting.md` and the MCP server's `COMPATIBILITY.md`.
+> **Old name.** The UI step called "Scope" was first called the "reader contract". Older text, code identifiers (`contract_suggest`, `confirm_contract`) and prompts still say "contract". It means the same thing.
+
+This document pulls the thinking behind Writ into one place. It is drawn from `docs/decisions/` (the decision log),
+`docs/brand.md`, `README.md`, `docs/reference/design-critique.md`, `docs/hosting.md` and the MCP server's `COMPATIBILITY.md`.
 Where a point is a decision you made, it says so. Where it is my reading of how the decisions fit together, it is
 marked **(reading)**. Nothing here is new product direction.
 
@@ -41,7 +43,7 @@ principle.
 |---|---|---|
 | 1 | Generic output that slides back into "AI speak" | Feed the AI only specific material from the company, and make the writer, not the model, the author |
 | 2 | Unchecked or invented facts | Separate research from drafting, and make a human review every source |
-| 3 | Chasing a score damages the writing | Replace scores with a *reader contract*: specific, testable expectations |
+| 3 | Chasing a score damages the writing | Replace scores with a *scope*: specific, testable expectations |
 | 4 | Price versus value | Charge for the system, not for seats or credits; the customer brings their own AI key |
 | 5 | Shallow research | Mix source types, analyse before outlining, turn gaps into questions for the expert |
 | 6 | The climate is turning against AI content | Position as expert-owned, and keep an honest record of how each piece was made |
@@ -103,7 +105,7 @@ because it was still scoring, just decomposed. Counting facts is a target; "voic
 keyword research by another name; "format fit" fixes length before research has found anything.
 
 Your principle: **don't score; test whether the content answers the question the reader expects, and make that test
-specific.** That became the **reader contract** (section 5 below). Keywords, competitors and coverage are kept, but as
+specific.** That became the **scope** (section 5 below). Keywords, competitors and coverage are kept, but as
 *research input*, not as an optimisation target. AI detectors are linked out to with a note on their unreliability,
 and no detector score appears in the app.
 
@@ -187,9 +189,9 @@ client" model covers everyone from a solo founder to an agency.
 
 ---
 
-## 5. The reader contract: Writ's central idea
+## 5. The scope: Writ's central idea
 
-A **reader contract** is a short list of specific, testable expectations for one piece, agreed before the outline. It
+A **scope** is a short list of specific, testable expectations for one piece, agreed before the outline. It
 replaces the score.
 
 Worked example (yours): "Emerging supply chain technologies."
@@ -221,7 +223,7 @@ promised this reader", which is something an expert can judge and a model can ch
 
 1. **Brief**: working title, primary keyword (brought from the writer's own keyword tool; Writ does not do keyword
    research or volumes), format, topic, goal, and whether section research runs one at a time or all up front.
-2. **Reader contract** (above).
+2. **Scope** (above).
 3. **Piece research**: web search through the company's own key, guided by the contract, then a mandatory review gate.
 4. **Analysis**: tensions, insight versus consensus, open gaps with expert questions.
 5. **Outline**: owned by the writer, AI suggests in a thread. Optionally "Improve structure" plans each section as an

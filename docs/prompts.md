@@ -1,5 +1,7 @@
 # Writ: Prompt inventory
 
+> **Old name.** The UI step called "Scope" was first called the "reader contract". Older text, code identifiers (`contract_suggest`, `confirm_contract`) and prompts still say "contract". It means the same thing.
+
 Every prompt in Writ, in pipeline order: where it lives, which context blocks it
 receives, which model tier runs it, and what changed in the review pass. Use this to
 check that each step we discussed has a default prompt.
@@ -57,7 +59,7 @@ The `ai` tasks live in `supabase/functions/ai/`. Research lives in `supabase/fun
 |---|---|---|---|---|---|
 | 1 | House file merge | `consolidate` / `consolidateSystem(kind)` | Current document plus new sources | write (format profiles: reason) | Format profiles now quote one or two real openings from the examples. |
 | 2 | Insight extraction in the app | `extract_cards` / `EXTRACT_SYSTEM` | The transcript only | extract | No change. It matches the external prompt. |
-| 3 | Reader contract | `contract_suggest` / `CONTRACT_SYSTEM` | Brief, contract, ICP, positioning, strategy notes, thread | reason | Reads the intent from the primary keyword (adds "X vs Y"), and notes that research may revise the contract. |
+| 3 | Scope | `contract_suggest` / `CONTRACT_SYSTEM` | Brief, contract, ICP, positioning, strategy notes, thread | reason | Reads the intent from the primary keyword (adds "X vs Y"), and notes that research may revise the contract. |
 | 4 | Piece research | `research.search` / `SEARCH_SYSTEM` (Anthropic) or `SEARCH_SYSTEM_QUOTED` (OpenAI) | Brief, contract, ICP | research | **New:** a search-landscape pass (intent, what ranking pages cover and skip, questions people ask), tagged `[serp]`. This is §13.7: SEO feeds research, not scoring. |
 | 5 | Section research | Same as #4, with a section prompt ("deeper, not wider") | Brief, contract, outline, section | research | No change. |
 | 6 | Findings from your own sources | `research.extract_source` / `EXTRACT_SYSTEM` (Anthropic citations) or `EXTRACT_SYSTEM_QUOTED` (others) | Brief, contract, (section), the source | research | **New:** a quoted variant for non-Anthropic providers. The server checks each quote against the source text. |

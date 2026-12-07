@@ -1,5 +1,7 @@
 # Writ: Feature audit
 
+**Status (Dec 2026): closed.** Every row below is OK or fixed; no item is open. This is a record of an early audit, kept for reference. Later changes (for example editor-only removal) are in `docs/decisions/`.
+
 I traced each feature from the screen, through the database calls, server functions and
 prompts, to what gets saved, and back to the screen. Bugs found were fixed before moving
 to the next feature.
@@ -46,7 +48,7 @@ blocked. Each layer was verified separately instead:
 | F15 | Extract cards from a transcript | `ai.extract_cards` → review → insert | OK |
 | F16 | Proprietary data cards | `CardsPage` (data mode) | OK |
 | F17 | Pieces and the brief | `PiecesPage` → `create_piece` | OK |
-| F18 | Reader contract: editor, AI thread, confirm | `ContractStep` → `ai.contract_suggest` → `thread_messages`; `confirm_contract` | OK |
+| F18 | Scope: editor, AI thread, confirm | `ContractStep` → `ai.contract_suggest` → `thread_messages`; `confirm_contract` | OK |
 | F19 | Piece research: web search | `ResearchStep` → `research.search` (Anthropic citations / OpenAI + quote check) | OK (live APIs not run) |
 | F20 | Add a source by URL or paste | `AddSource` → `fetch-url` → `research.extract_source` | OK |
 | F21 | Card and library suggestions | `ResearchStep` → card insert policy / `extract_source` with `source_id` | OK |
