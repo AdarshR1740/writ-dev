@@ -30,12 +30,13 @@ switch_to() {
 }
 
 # healthy <commit>: the site serves that commit's /healthz (deploy.sh writes the commit into it) and the MCP server answers.
-# healthy ""      : the site answers 200 and the MCP server answers (used after a rollback; old releases have no commit in /healthz).
+# healthy ""      : the site's front page answers 200 and the MCP server answers (used after a rollback; old releases have no /healthz file).
 # Tries for about 30 seconds, so a slow restart does not count as a failure.
 healthy() {
-  local want="${1:-}" i body
+  local want="${1:-}" i body url="$HEALTH_URL"
+  [ -z "$want" ] && url="${HEALTH_URL%/healthz}/"
   for i in 1 2 3 4 5 6; do
-    if body=$(curl -fsS --max-time 5 "$HEALTH_URL" 2>/dev/null) && mcp_ok; then
+    if body=$(curl -fsS --max-time 5 "$url" 2>/dev/null) && mcp_ok; then
       [ -z "$want" ] && return 0
       [ "$(printf '%s' "$body" | tr -d '[:space:]')" = "$want" ] && return 0
     fi

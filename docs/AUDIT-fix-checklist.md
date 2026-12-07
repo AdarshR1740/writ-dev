@@ -135,7 +135,7 @@ Rules for the fix pass:
 ## Phase 7. Operations (branch `chore/ops`)
 
 - [~] 7.1 Add a web app health check (a `/healthz` route or file) and an UptimeRobot monitor that emails you. Needs you for the account [O4].
-  - Done: `web/public/healthz` (deploy writes the commit into it), no-store header in Caddy. Left for you: the UptimeRobot monitor.
+  - Done: `web/public/healthz` (deploy writes the commit into it), no-store header in Caddy. The monitor exists (5 minutes, email). `/healthz` answers 404 when the file is missing. Verified on the VM: deploy, no-store, rollback. Left for you: test one alert.
 - [x] 7.2 Add a health check to the end of `deploy/deploy.sh`; roll back to the last release if it fails [O5, O6].
   - Done: `deploy/deploy.sh` checks the site and MCP `/healthz`, rolls back on failure. Tested in a sandbox, not on the VM.
 - [x] 7.3 Write a rollback script and a runbook in `docs/reference/` (rollback, secret rotation, incident log steps, who to tell) [O6, O12, O13].

@@ -23,6 +23,14 @@ writ-v1.duckdns.org {
 		file_server
 	}
 
+	# The health check file holds the commit of the release being served (deploy.sh writes it). No app-page fallback here:
+	# a missing file must answer 404, so the uptime monitor and deploy.sh can tell a bad release from a good one.
+	handle /healthz {
+		root * /srv/writ/current/web/dist
+		header Cache-Control "no-store"
+		file_server
+	}
+
 	# The hosted MCP server, a service on the VM itself (Caddy runs in Docker, hence host.docker.internal).
 	handle /mcp {
 		reverse_proxy host.docker.internal:3100
@@ -46,8 +54,6 @@ writ-v1.duckdns.org {
 		root * /srv/writ/current/web/dist
 		try_files {path} /index.html
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
-		# The health check file holds the commit of the release being served (deploy.sh writes it). Never cache it.
-		header /healthz Cache-Control "no-store"
 		file_server
 	}
 }
