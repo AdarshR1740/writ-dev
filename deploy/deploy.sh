@@ -25,13 +25,18 @@ migrate_step() {
   fi
   echo "Checking for database migrations..."
   local out
-  if ! out=$($SB db push --dry-run 2>&1); then
+  if ! out=$($SB db push --linked --dry-run 2>&1); then
     echo "$out"
     echo "Could not check the migrations. Link the project first (supabase link), then run this again."
     exit 1
   fi
   if printf '%s' "$out" | grep -qi "up to date"; then echo "No pending migrations."; return 0; fi
   echo "$out"
+  if ! command -v docker >/dev/null 2>&1 && ! command -v podman >/dev/null 2>&1; then
+    echo "The safety copy needs Docker or Podman (the Supabase CLI runs pg_dump in a container), and neither is installed here."
+    echo "Install one, or make the copy another way and run again. Nothing was changed."
+    exit 1
+  fi
   read -r -p "Make a safety copy of the database, then apply these migrations? Type yes: " answer || answer=""
   [ "$answer" = yes ] || { echo "Not applied. Deploy stopped."; exit 1; }
   local stamp dir
@@ -42,7 +47,7 @@ migrate_step() {
   $SB db dump --linked -f "$dir/schema.sql"
   $SB db dump --linked --data-only -f "$dir/data.sql"
   echo "Safety copy saved in $dir."
-  $SB db push
+  $SB db push --linked
 }
 
 # From your machine: step 1, then update the VM's clone (so this script and the Caddyfile are current) and run steps 2 and 3 there.
