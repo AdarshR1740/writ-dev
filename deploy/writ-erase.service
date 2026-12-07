@@ -1,0 +1,10 @@
+# User service that erases accounts whose 30 days are over. Install: see docs/reference/runbook.md.
+[Unit]
+Description=Writ account erase (accounts past their 30-day deletion period)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /srv/writ/repo/deploy/erase.sh
+MemoryMax=200M
+NoNewPrivileges=yes
+UMask=0077

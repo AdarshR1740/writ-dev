@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany } from "../lib/session";
 import { must } from "../lib/useLoad";
 import { useLoadAllWhile, usePaged } from "../lib/usePaged";
@@ -180,7 +181,7 @@ export function CardsPage({ mode }: { mode: Mode }) {
               <CardForm initial={c} dataOnly={mode === "data"} submitLabel="Save card" onSubmit={(f) => saveEdit(c.id, f)} onCancel={() => setEditing(null)} />
             </div>
           ) : (
-            <CardView key={c.id} card={c} onEdit={() => setEditing(c)} onDelete={company.role === "editor" ? () => remove(c) : undefined} />
+            <CardView key={c.id} card={c} onEdit={() => setEditing(c)} onDelete={isEditorRole(company.role) ? () => remove(c) : undefined} />
           ))}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { callFunction, errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany, useSession } from "../lib/session";
 import { useLoad } from "../lib/useLoad";
 import { formatDate } from "../lib/format";
@@ -119,7 +120,7 @@ const placeholdersIn = (text: string) => [...new Set(text.match(/\{[A-Z_]+\}/g) 
 export function PromptsPage() {
   const company = useCompany();
   const { session } = useSession();
-  const canEdit = company.role === "editor";
+  const canEdit = isEditorRole(company.role);
   const { data, error, reload } = useLoad(
     async () => (await callFunction<{ prompts: Entry[] }>("ai", { task: "prompts", company_id: company.id })).prompts,
     [company.id],

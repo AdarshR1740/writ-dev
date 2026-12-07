@@ -15,7 +15,7 @@ export interface Write {
 export type TableFn = (q: Query) => Reply | void;
 
 export interface WorldOptions {
-  role?: "member" | "editor";
+  role?: "member" | "editor" | "owner";
   piece?: Record<string, unknown>;
   section?: Record<string, unknown> | null;
   contractConfirmed?: boolean;

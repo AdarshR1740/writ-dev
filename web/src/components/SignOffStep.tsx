@@ -4,6 +4,7 @@ import { MemoryPanel } from "./MemoryPanel";
 import { MarkdownView } from "./Links";
 import { ExportPanel } from "./ExportPanel";
 import { errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { countWords } from "../lib/wordCount";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate, plural } from "../lib/format";
@@ -96,7 +97,7 @@ export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () 
   const recipe = normalise(piece.recipe);
   const summary = provenance(data, signerName, recipe, piece.image_prompts);
   const formalSignOff = recipe.signoff.required || data.company.editorial_record;
-  const needsEditor = (data.company.editorial_record || (recipe.signoff.required && recipe.signoff.editor_required)) && company.role !== "editor";
+  const needsEditor = (data.company.editorial_record || (recipe.signoff.required && recipe.signoff.editor_required)) && !isEditorRole(company.role);
   const contractCheck = recipe.checks.contract && recipe.contract.mode !== "off";
   const needsApproval = recipe.checks.customer_approval && !piece.customer_approval;
   // A single section headed like the piece itself doesn't repeat the title.
@@ -238,7 +239,7 @@ export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () 
                 if (err) setActionError(err.message);
                 else { reload(); onChanged(); }
               }}>
-                {formalSignOff ? `Sign off as ${company.role === "editor" ? "editor" : "approver"}` : "Mark done"}
+                {formalSignOff ? `Sign off as ${isEditorRole(company.role) ? "editor" : "approver"}` : "Mark done"}
               </button>
               {!needsEditor && (unwritten.length > 0 || (contractCheck && !piece.final_check) || editedAfterCheck || needsApproval) && (
                 <span className="small muted disabled-reason">

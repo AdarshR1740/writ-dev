@@ -1,4 +1,4 @@
-export type Role = "editor" | "member";
+export type Role = "owner" | "editor" | "member";
 export type Provider = "anthropic" | "openai" | "gemini" | "local";
 export type TaskType = "extract" | "research" | "reason" | "write";
 export type DocKind = "icp" | "positioning" | "strategy_notes" | "core_voice" | "format_profile" | "visual_style";
@@ -14,7 +14,7 @@ export interface Company {
 export interface Member {
   user_id: string;
   role: Role;
-  profiles: { email: string; display_name: string | null } | null;
+  profiles: { email: string; display_name: string | null; deletion_requested_at?: string | null; erase_after?: string | null } | null;
 }
 
 export interface Invitation {

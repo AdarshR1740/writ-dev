@@ -15,6 +15,13 @@ Deno.test("provider-keys: only an editor may use it", async () => {
   assert.equal(r.body.error, "Only editors can do this.");
 });
 
+Deno.test("provider-keys: an owner passes the editor check", async () => {
+  signIn(USER);
+  useFakeDb(role("owner"));
+  const r = await call(handler, post({ action: "remove", company_id: COMPANY, provider: "openai" }));
+  assert.notEqual(r.status, 403);
+});
+
 Deno.test("provider-keys: a call with no provider, or an unknown action, is refused", async () => {
   signIn(USER);
   useFakeDb(role("editor"));

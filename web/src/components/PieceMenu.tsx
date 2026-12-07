@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { deletePieceById, otherHolders, versionNote, type LockRow } from "../lib/deletePiece";
 import { markDeleting, unmarkDeleting } from "../lib/deleting";
 import { CLIENT_ID } from "../lib/clientId";
@@ -17,7 +18,7 @@ export function PieceMenu({ piece }: { piece: Piece }) {
   const company = useCompany();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  if (company.role !== "editor") return null;
+  if (!isEditorRole(company.role)) return null;
   return (
     <>
       <span className="more-menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMenuOpen(false); }}

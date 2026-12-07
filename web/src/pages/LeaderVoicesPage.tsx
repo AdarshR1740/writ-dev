@@ -4,6 +4,7 @@ import { EmptyState } from "../components/EmptyState";
 import { StepNav } from "../components/StepNav";
 import { CleanTextarea, ErrorText, Lede, Loading, PromptHelper } from "../components/ui";
 import { errorMessage, supabase } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany, useSession } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { LEADER_VOICE_PROMPT } from "../lib/sections";
@@ -24,7 +25,7 @@ export function LeaderVoicesPage() {
   const { confirm } = useDialogs();
   const company = useCompany();
   const { session } = useSession();
-  const canEdit = company.role === "editor";
+  const canEdit = isEditorRole(company.role);
   const { data, error, reload } = useLoad(
     async () => must<LeaderVoice[]>(await supabase.from("leader_voices").select("*").eq("company_id", company.id).order("name")),
     [company.id],

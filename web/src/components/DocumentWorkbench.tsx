@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase, errorMessage } from "../lib/supabase";
+import { isEditorRole } from "../lib/roles";
 import { useCompany } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate, plural } from "../lib/format";
@@ -48,7 +49,7 @@ export function DocumentWorkbench({
   const [reviewEdit, setReviewEdit] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const isEditor = useCompany().role === "editor";
+  const isEditor = isEditorRole(useCompany().role);
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorText>{error ?? "Couldn't load this document."}</ErrorText>;
