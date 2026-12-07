@@ -35,4 +35,4 @@ Other decision files, written after the split, have no number.
 | 25 | Instagram image post: workflow (user decisions, 2026-11-20) | [25-instagram-image-post-workflow-user-decisions-2026.md](25-instagram-image-post-workflow-user-decisions-2026.md) |
 | | Package approvals | [package-approvals.md](package-approvals.md) |
 | | Production only for now | [production-only-for-now.md](production-only-for-now.md) |
-| | Licence: private repository | [licence-and-private-repo.md](licence-and-private-repo.md) |
+| | Licence: public repository, all rights reserved | [licence-and-public-repo.md](licence-and-public-repo.md) |

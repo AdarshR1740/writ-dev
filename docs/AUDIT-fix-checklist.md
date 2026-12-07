@@ -187,7 +187,7 @@ Rules for the fix pass:
 - [ ] 9.8 Write `PRIVACY.md` (what is stored, why, deletion) and terms of service [L1, L6]. Needs you.
 - [ ] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒
 - [ ] 9.10 Check India's data protection law with a professional before launch [L3]. Needs you.
-- [x] 9.11 Add a `LICENSE` or a note that the repo is private; check licenses of web packages [L4].
+- [x] 9.11 Add a `LICENSE` that reserves all rights (the repo is public, not open source); check licenses of web packages [L4].
 - [ ] 9.12 Check `docs/prompts.md` and `skills/content-strategy` for copied text [L5]. Needs you.
 - [ ] 9.13 Write the lessons: add an entry for each past mistake that needs a rule (reserved word "both", lock bugs, hook comments without ESLint) to the brain's `lessons.md`, after you approve [F2]. Needs you.
 
