@@ -1,6 +1,8 @@
 Copyright (c) 2026 Adarsh. All rights reserved.
 
-This repository is private. No licence is granted to copy, change, run, share or
-use this code, in whole or in part, without written permission from the owner.
+This repository is public so that it can use GitHub's free features. Public does not
+mean open source. No licence is granted to copy, change, run, share or use this code,
+in whole or in part, without written permission from the owner. GitHub's Terms of
+Service let others view and fork a public repository on GitHub; that grants no other right.
 
 Third-party packages keep their own licences (see package-lock.json).

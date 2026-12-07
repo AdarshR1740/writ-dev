@@ -90,7 +90,7 @@ Writ runs on free tiers, so a limit hit is the risk. Once a month (first Monday)
 | Supabase dashboard | project not paused | pauses after 7 days of no activity | |
 | Oracle console, Billing | cost shows $0; budget alert at $1 still set; instance says "Always Free-eligible" | Always Free shape | |
 | The VM | `df -h /` and `free -m` | disk and memory left for jobdeck too | |
-| GitHub, Actions | minutes used this month | 2,000 minutes (private repo, free plan) | |
+| GitHub, Actions | minutes used this month | no minute limit while the repo is public (private repos on the free plan get 2,000) | |
 | Backups | newest file in the Oracle bucket and in the backup repo is under 2 days old; bucket usage; the Oracle write URL's expiry date; last restore test (every 3 months) | Oracle Always Free: about 20 GB, 50,000 requests a month | |
 | AI providers, in Writ | spend per workspace against its budget | your own budgets | |
 
