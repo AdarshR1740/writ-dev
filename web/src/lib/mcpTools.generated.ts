@@ -208,7 +208,7 @@ export const MCP_REFERENCE: McpReference = {
         },
         {
           "name": "writ_add_formats",
-          "summary": "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped.",
+          "summary": "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.",
           "when": "During onboarding, with the company.",
           "effect": "saves",
           "needsApproval": true,

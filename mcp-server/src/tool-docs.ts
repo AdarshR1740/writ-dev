@@ -46,7 +46,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
 
   // --- Set up the company
   writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its editor. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
-  writ_add_formats: { group: "Set up the company", effect: "saves", summary: "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped.", when: "During onboarding, with the company." },
+  writ_add_formats: { group: "Set up the company", effect: "saves", summary: "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.", when: "During onboarding, with the company." },
   writ_save_context_document: { group: "Set up the company", effect: "saves", summary: "Saves one house-file document (ideal customer, core voice, positioning, strategy notes). It will not replace existing text unless you agreed.", when: "When you approve a house-file document drafted in chat." },
 
   // --- Start a piece and its scope
