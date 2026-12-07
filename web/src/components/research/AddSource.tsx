@@ -85,6 +85,7 @@ export function AddSource({ piece, scope, onAdded }: { piece: Piece; scope: Reco
   }
 
   function reset() {
+    stoppable.showNotice("");
     setFetched([]);
     setFailed([]);
     setUrls("");

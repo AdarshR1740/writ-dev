@@ -131,7 +131,8 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
       }
     }
     setBusy(null);
-    setProposals(found);
+    // Stopped before anything finished: show no result at all, not "nothing to change".
+    setProposals(stoppedAt !== null && found.length === 0 ? null : found);
     if (stoppedAt !== null) {
       const done = found.length;
       stoppable.showNotice(`Stopped the voice edit after ${done} of ${targets.length}. ${done > 0 ? "Suggestions for the finished ones are shown. " : ""}Nothing was changed in your text.`);

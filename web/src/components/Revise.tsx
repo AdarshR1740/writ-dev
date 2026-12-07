@@ -54,11 +54,12 @@ export function RevisePanel({ sectionId, text, editor, onApply, onClose }: {
     const current = editor.current?.markdown() ?? text;
     if (current !== text) onApply(current);
     setBusy(true);
+    setResult(null);
     try {
       const r = await callFunction<{ reply: string; edits: Edit[] }>("ai", { task: "section_revise", section_id: sectionId, text: current, feedback, scope, excerpt }, { signal: stoppable.begin() });
       setResult(r);
     } catch (e) {
-      if (!stoppable.handleStop(e, "Stopped the revision. Your text was not changed, and no suggestions are shown.")) setError(errorMessage(e));
+      if (!stoppable.handleStop(e, "Stopped the revision. The AI changed nothing, and no suggestions are shown.")) setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

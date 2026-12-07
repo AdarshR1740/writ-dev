@@ -208,7 +208,7 @@ export function FixPanel({ piece, includeGaps, quiet, analysisSig, actionable, s
       }
       message += ` Searched for ${Object.keys(added).length} ${Object.keys(added).length === 1 ? "gap" : "gaps"}: ${total} new ${total === 1 ? "source" : "sources"} added to the research.`;
       if (failures.length > 0) message += ` ${failures.length === 1 ? "One problem" : `${failures.length} problems`}: ${failures.join("; ")}`;
-      if (wasStopped) message += ` Stopped: ${Object.keys(added).length} of ${chosenGaps.length} searches finished. Their sources are kept, and Undo can remove them. A search the server had already started may still add sources: reload to check.`;
+      if (wasStopped) message += ` Stopped: ${Object.keys(added).length} of ${chosenGaps.length} searches finished. Their sources are kept, and Undo can remove them. A search the server had already started may still add sources: reload to check. The findings were not checked again; run the check to see what is left.`;
     }
     // After sections or searches, check only whether the findings from the first check are now closed. It is not a new
     // check: it looks at those findings and nothing else, and the ones it closes drop out of the list.
