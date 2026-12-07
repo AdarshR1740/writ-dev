@@ -30,6 +30,9 @@ const OAuthConsentPage = lazy(() => import("./pages/OAuthConsentPage").then((x) 
 const NewRepurposePage = lazy(() => import("./pages/RepurposePage").then((x) => ({ default: x.NewRepurposePage })));
 const RepurposePlanPage = lazy(() => import("./pages/RepurposePage").then((x) => ({ default: x.RepurposePlanPage })));
 
+// The home screen is where most people land. Start fetching its file now, while sign-in loads, instead of after it.
+void import("./pages/PiecesPage");
+
 export function App() {
   if (!configured) {
     return (

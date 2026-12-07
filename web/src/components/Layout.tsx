@@ -96,6 +96,18 @@ function useWide(): boolean {
 
 const COLLAPSE_KEY = "writ.sidebarCollapsed";
 
+/** Moves focus to the page heading, so the writer sees where the skip link took them. Falls back to the main area. */
+function focusPageStart() {
+  const main = document.getElementById("main");
+  const heading = main?.querySelector<HTMLElement>("h1");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus();
+  } else {
+    main?.focus();
+  }
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { companies, company, selectCompany, session } = useSession();
   const [navOpen, setNavOpen] = useState(false);
@@ -132,7 +144,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <StatusCtx.Provider value={{ status, refresh: reload }}>
       <div className={`shell${navOpen ? " nav-open" : ""}${collapsed ? " collapsed" : ""}`}>
         {/* First Tab stop: lets a keyboard user jump past the sidebar. Hidden until it has focus. */}
-        <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
+        <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); focusPageStart(); }}>Skip to content</a>
         <div className="mobile-bar">
           <button type="button" className="btn btn-small" onClick={() => setNavOpen((v) => !v)} aria-expanded={navOpen}>
             Menu
