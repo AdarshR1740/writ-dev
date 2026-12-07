@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase, errorMessage } from "../lib/supabase";
+import { useCompany } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate, plural } from "../lib/format";
 import type { InputMethod, MaterialCopy } from "../lib/sections";
@@ -47,6 +48,7 @@ export function DocumentWorkbench({
   const [reviewEdit, setReviewEdit] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const isEditor = useCompany().role === "editor";
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorText>{error ?? "Couldn't load this document."}</ErrorText>;
@@ -193,9 +195,11 @@ export function DocumentWorkbench({
               <span className="tag">{i.origin}</span>
               {!i.merged_at && <span className="tag pencil">not merged</span>}
               <span className="spacer" />
-              <button type="button" className="btn btn-quiet btn-small" onClick={() => removeInput(i.id)} disabled={busy} aria-label={`Remove ${i.label}`}>
-                Remove
-              </button>
+              {isEditor && (
+                <button type="button" className="btn btn-quiet btn-small" onClick={() => removeInput(i.id)} disabled={busy} aria-label={`Remove ${i.label}`}>
+                  Remove
+                </button>
+              )}
             </div>
             <strong className="small">
               {i.source_url ? <a href={i.source_url} target="_blank" rel="noreferrer">{i.label}</a> : i.label}

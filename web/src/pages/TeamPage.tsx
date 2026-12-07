@@ -87,7 +87,7 @@ export function TeamPage() {
                       ) : m.role === "editor" ? "Editor" : "Member"}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      {(isEditor || me) && (
+                      {isEditor && (
                         <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
                           if (!(await confirm({ title: me ? `Leave ${company.name}?` : `Remove ${m.profiles?.email}?`, confirmLabel: me ? "Leave" : "Remove", danger: true }))) return;
                           act(async () => {

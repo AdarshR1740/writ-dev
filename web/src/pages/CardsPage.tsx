@@ -180,7 +180,7 @@ export function CardsPage({ mode }: { mode: Mode }) {
               <CardForm initial={c} dataOnly={mode === "data"} submitLabel="Save card" onSubmit={(f) => saveEdit(c.id, f)} onCancel={() => setEditing(null)} />
             </div>
           ) : (
-            <CardView key={c.id} card={c} onEdit={() => setEditing(c)} onDelete={() => remove(c)} />
+            <CardView key={c.id} card={c} onEdit={() => setEditing(c)} onDelete={company.role === "editor" ? () => remove(c) : undefined} />
           ))}
         </div>
       )}
