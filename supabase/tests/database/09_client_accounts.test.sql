@@ -117,7 +117,7 @@ select is(
 select is(
   (select m.role from public.memberships m join public.companies c on c.id = m.company_id
    where c.name = 'Eddie Co' and m.user_id = '0e000000-0000-4000-8000-0000000000e1'),
-  'editor', 'the creator keeps their role in the new company');
+  'owner', 'the creator is an owner of the company they made');
 
 -- Nia has no client: she cannot make a company.
 select set_config('request.jwt.claims', '{"sub":"0d000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
