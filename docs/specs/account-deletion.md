@@ -37,8 +37,8 @@ A new `owner` role can delete a person's account: sign-in stops at once, and 30 
 - A new role with editor power plus deletion power.
 
 ## Assumptions (check these)
-- An account is global, but roles are per company. So an owner can erase a person only if every company that person belongs to has the requester as an owner. Otherwise the request is refused. (Criterion 4.)
-- The first owner is set by hand with SQL for the existing company. An owner can make another person an owner. The last owner cannot be removed or demoted, like the last editor today.
+- An account is global, but roles are per company. So an owner can erase a person only if every company that person belongs to has the requester as an owner. Otherwise the request is refused. (Criterion 4.) **Replaced** by [client-accounts](client-accounts.md), criteria 28 to 31 (the client check replaces the every-company rule).
+- The first owner is set by hand with SQL for the existing company. An owner can make another person an owner. The last owner cannot be removed or demoted, like the last editor today. **Replaced** by [client-accounts](client-accounts.md), the client owner is set by the migration; criterion 3 (last owner of a company) still holds.
 - An owner counts as an editor in every existing check (27 places use `role = 'editor'` or `is_editor`).
 
 ## Acceptance criteria
@@ -48,12 +48,12 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 1. `memberships.role` and `invitations.role` accept `owner`. Test: DB.
 2. An owner passes every check that an editor passes (remove people, formats, provider keys, sign-off, house file). Test: DB, one case per check, plus `provider-keys` function test.
 3. The last owner cannot be removed or demoted. Message: "A company needs at least one owner." The data stays unchanged. Test: DB.
-4. A person who is not an owner cannot request, cancel or list deletions: the call fails with "Only an owner can delete accounts." and nothing changes. Test: DB.
+4. A person who is not an owner cannot request, cancel or list deletions: the call fails with "Only an owner can delete accounts." and nothing changes. Test: DB. **Replaced** by [client-accounts](client-accounts.md), criterion 28.
 
 ### Request
 5. `request_account_deletion(target)` by an owner sets `deletion_requested_at` and `erase_after` (now + 30 days) on the profile, and writes an audit row. Test: DB.
-6. If the target belongs to a company where the requester is not an owner, the call fails with "This person also belongs to another company. Ask that company's owner." and nothing changes. Test: DB.
-7. A request fails if the target is the last owner of any company they belong to, whoever asks (including the target). Message: "This person is the last owner of a company. Make another owner first." Nothing changes. Test: DB.
+6. If the target belongs to a company where the requester is not an owner, the call fails with "This person also belongs to another company. Ask that company's owner." and nothing changes. Test: DB. **Replaced** by [client-accounts](client-accounts.md), criterion 31 (the rule is removed).
+7. A request fails if the target is the last owner of any company they belong to, whoever asks (including the target). Message: "This person is the last owner of a company. Make another owner first." Nothing changes. Test: DB. Now unreachable: the client owner is an owner of every company and cannot be deleted (client-accounts criterion 30), so no one else is a last owner.
 7a. A company whose last member is erased stays, with its pieces and no members. Nothing is deleted. Test: DB.
 8. In the same database transaction as criterion 5, the function sets `auth.users.banned_until` to 100 years from now (GoTrue reads a timestamp, so not `infinity`) and deletes the person's rows in `auth.sessions` and `auth.refresh_tokens`. Signing in then fails. The sign-in page shows the message Supabase returns for a banned user, replaced by: "This account is scheduled for deletion. Ask your owner to cancel it." (the web app maps the ban error to this text). Test: DB (ban set, sessions gone); Web (message mapping).
 9. A second request for the same person changes nothing and returns the existing erase date. Test: DB.
@@ -80,13 +80,13 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 19. A company member who opens a piece the person wrote sees "Deleted user N" as the author, and two pieces by two erased people show two different numbers. Test: Web.
 
 ### Screens
-20. The Team page shows "Deletion requests" to owners only. Members and editors do not see it. Test: Web.
+20. The Team page shows "Deletion requests" to owners only. Members and editors do not see it. Test: Web. **Replaced** by [client-accounts](client-accounts.md), criterion 33.
 21. The app's own confirm dialog (not the browser's) asks before a request: "Delete <name>? They will be locked out now and erased on <date>. You can cancel until then." Cancel in the box changes nothing. Test: Web.
 22. After a request, the list shows the new row with the erase date, and the person's team row says "Deletion scheduled". Test: Web.
 
 ### Audit
 23. Each audit row has: action, requester id, target id, the company ids the requester owned that the target belonged to, time. It has no email and no name. Test: DB.
-24. An owner reads an audit row only when they own every company in its company ids. Nobody else reads any. Test: DB.
+24. An owner reads an audit row only when they own every company in its company ids. Nobody else reads any. Test: DB. **Replaced** by [client-accounts](client-accounts.md), criterion 32.
 
 ## Edge cases
 - A person with no memberships cannot be deleted by anyone (no owner relation to check). They hold no company data; only the owner of the database can remove them by hand.

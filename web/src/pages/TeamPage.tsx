@@ -9,9 +9,9 @@ import { CopyButton, ErrorText, Loading, Lede } from "../components/ui";
 import { useDialogs } from "../components/Dialogs";
 
 const KNOWN_DELETE_ERRORS = [
-  "Only an owner can delete accounts.",
-  "This person also belongs to another company. Ask that company's owner.",
-  "This person is the last owner of a company. Make another owner first.",
+  "Only a client owner can delete accounts.",
+  "Person not found.",
+  "The client owner cannot be deleted. Ask Writ to close the client.",
   "This account is already erased.",
 ];
 /** Show the database's own sentence when it is one of ours; otherwise the plain failure line. */
@@ -27,12 +27,14 @@ function roleLabel(role: Role): string {
 export function TeamPage() {
   const { confirm } = useDialogs();
   const company = useCompany();
-  const { session, refreshCompanies } = useSession();
+  const { session, refreshCompanies, clientRole } = useSession();
   const isEditor = isEditorRole(company.role);
   const isOwner = company.role === "owner";
+  // Only the client owner deletes accounts (a company owner who is not the client owner does not).
+  const isClientOwner = clientRole === "owner";
   const { data, error, reload } = useLoad(async () => {
     const [members, invites] = await Promise.all([
-      supabase.from("memberships").select("user_id, role, profiles(email, display_name, deletion_requested_at, erase_after)").eq("company_id", company.id)
+      supabase.from("memberships").select("user_id, role, profiles(email, display_name, deletion_requested_at, erase_after, client_role)").eq("company_id", company.id)
         .order("created_at").then(must<Member[]>),
       isEditor
         ? supabase.from("invitations").select("*").eq("company_id", company.id).is("accepted_at", null)
@@ -87,15 +89,17 @@ export function TeamPage() {
             <tbody>
               {data.members.map((m) => {
                 const me = m.user_id === session?.user.id;
+                const isClientOwnerRow = m.profiles?.client_role === "owner";
                 return (
                   <tr key={m.user_id}>
                     <td>
                       <strong>{m.profiles?.display_name || m.profiles?.email}</strong>{me && <span className="faint"> (you)</span>}
                       <div className="small muted">{m.profiles?.email}</div>
+                      {isClientOwnerRow && <div className="small muted">Client owner</div>}
                       {m.profiles?.erase_after && <div className="small muted">Deletion scheduled</div>}
                     </td>
                     <td>
-                      {isEditor && (isOwner || m.role !== "owner") ? (
+                      {isEditor && !isClientOwnerRow && (isOwner || m.role !== "owner") ? (
                         <select value={m.role} disabled={busy} aria-label={`Role for ${m.profiles?.email}`} onChange={(e) => act(async () => {
                           must(await supabase.from("memberships").update({ role: e.target.value }).eq("company_id", company.id).eq("user_id", m.user_id).select("user_id"));
                           if (me) await refreshCompanies();
@@ -107,7 +111,7 @@ export function TeamPage() {
                       ) : roleLabel(m.role)}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      {isEditor && (isOwner || m.role !== "owner") && (
+                      {isEditor && !isClientOwnerRow && (isOwner || m.role !== "owner") && (
                         <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
                           if (!(await confirm({ title: me ? `Leave ${company.name}?` : `Remove ${m.profiles?.email}?`, confirmLabel: me ? "Leave" : "Remove", danger: true }))) return;
                           act(async () => {
@@ -118,7 +122,7 @@ export function TeamPage() {
                           {me ? "Leave" : "Remove"}
                         </button>
                       )}
-                      {isOwner && !m.profiles?.erase_after && (
+                      {isClientOwner && !isClientOwnerRow && !me && !m.profiles?.erase_after && (
                         <button type="button" className="btn btn-quiet btn-small btn-danger" disabled={busy} onClick={async () => {
                           const name = m.profiles?.display_name || m.profiles?.email;
                           const date = formatDate(new Date(Date.now() + 30 * 86400000).toISOString());
@@ -148,7 +152,7 @@ export function TeamPage() {
             </tbody>
           </table>
 
-          {isOwner && (
+          {isClientOwner && (
             <section className="stack">
               <h2>Deletion requests</h2>
               {data.members.filter((m) => m.profiles?.erase_after).length === 0 ? (

@@ -10,6 +10,11 @@ interface SessionState {
   company: Company | null;
   selectCompany: (id: string) => void;
   refreshCompanies: () => Promise<Company[]>;
+  /** The person's client (one per person), their role in it, and whether they are a platform admin. */
+  clientId: string | null;
+  clientRole: "owner" | "member" | null;
+  isAdmin: boolean;
+  refreshClient: () => Promise<void>;
 }
 
 const Ctx = createContext<SessionState | null>(null);
@@ -37,6 +42,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(remembered());
+  const [client, setClient] = useState<{ clientId: string | null; clientRole: "owner" | "member" | null; isAdmin: boolean }>(
+    { clientId: null, clientRole: null, isAdmin: false },
+  );
+
+  const refreshClient = useCallback(async () => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) {
+      setClient({ clientId: null, clientRole: null, isAdmin: false });
+      return;
+    }
+    const [prof, admin] = await Promise.all([
+      supabase.from("profiles").select("client_id, client_role").eq("id", auth.user.id).maybeSingle(),
+      supabase.rpc("is_platform_admin"),
+    ]);
+    if (prof.error) throw prof.error;
+    setClient({
+      clientId: (prof.data?.client_id as string | null) ?? null,
+      clientRole: (prof.data?.client_role as "owner" | "member" | null) ?? null,
+      isAdmin: admin.data === true,
+    });
+  }, []);
 
   const refreshCompanies = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
@@ -67,13 +93,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (userId === undefined) return;
     if (userId === null) {
       setCompanies([]);
+      setClient({ clientId: null, clientRole: null, isAdmin: false });
       setLoadedFor(null);
       return;
     }
     let live = true;
-    refreshCompanies().catch(() => setCompanies([])).finally(() => { if (live) setLoadedFor(userId); });
+    Promise.all([
+      refreshCompanies().catch(() => setCompanies([])),
+      // One retry; if it still fails the earlier state stays, so a client owner is not sent to a dead end.
+      refreshClient().catch(() => refreshClient()).catch(() => {}),
+    ]).finally(() => { if (live) setLoadedFor(userId); });
     return () => { live = false; };
-  }, [userId, refreshCompanies]);
+  }, [userId, refreshCompanies, refreshClient]);
   const ready = userId !== undefined && loadedFor === userId;
 
   const selectCompany = useCallback((id: string) => {
@@ -87,7 +118,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ session: session ?? null, ready, companies, company, selectCompany, refreshCompanies }}>
+    <Ctx.Provider value={{ session: session ?? null, ready, companies, company, selectCompany, refreshCompanies, ...client, refreshClient }}>
       {children}
     </Ctx.Provider>
   );

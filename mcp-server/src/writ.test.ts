@@ -489,6 +489,12 @@ describe("createCompany", () => {
     await expect(createCompany(fakeSetup({ companies: [] }).db, "x".repeat(121))).rejects.toThrow(/2 to 120/);
     await expect(createCompany(fakeSetup({ companies: [], rpcError: "not signed in" }).db, "Acme Two")).rejects.toThrow(/not signed in/);
   });
+  it("shows Writ's own message when a member or a person with no client may not add a company", async () => {
+    await expect(createCompany(fakeSetup({ companies: [], rpcError: "Only an owner or editor can add companies." }).db, "Acme Two"))
+      .rejects.toThrow("Could not create the company: Only an owner or editor can add companies.");
+    await expect(createCompany(fakeSetup({ companies: [], rpcError: "You need an invitation to use Writ. Ask your team's owner or Writ for a link." }).db, "Acme Two"))
+      .rejects.toThrow(/You need an invitation to use Writ/);
+  });
 });
 
 describe("saveContextDocument and getContextDocuments", () => {

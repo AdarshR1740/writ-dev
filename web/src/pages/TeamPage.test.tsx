@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "../test/render";
 import { fakeDb } from "../test/fakeDb";
 
-const ctx = vi.hoisted(() => ({ role: "editor" as "owner" | "editor" | "member" }));
+const ctx = vi.hoisted(() => ({ role: "editor" as "owner" | "editor" | "member", clientRole: null as "owner" | "member" | null }));
 vi.mock("../lib/session", () => ({
   useCompany: () => ({ id: "c1", name: "Acme", role: ctx.role }),
-  useSession: () => ({ session: { user: { id: "u1" } }, refreshCompanies: async () => {} }),
+  useSession: () => ({ session: { user: { id: "u1" } }, refreshCompanies: async () => {}, clientRole: ctx.clientRole }),
 }));
 
 import { TeamPage } from "./TeamPage";
@@ -26,7 +26,7 @@ function setup(list: unknown[] = members, rpc?: (name: string, args: unknown) =>
   }, rpc);
 }
 
-beforeEach(() => { ctx.role = "editor"; });
+beforeEach(() => { ctx.role = "editor"; ctx.clientRole = null; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("TeamPage removal", () => {
@@ -54,14 +54,18 @@ const scheduled = [
 ];
 
 describe("TeamPage account deletion", () => {
-  it("shows the Deletion requests block to an owner only", async () => {
+  beforeEach(() => { ctx.clientRole = "owner"; });
+
+  it("shows the Deletion requests block to the client owner only", async () => {
     ctx.role = "owner";
     setup(scheduled);
     render(<TeamPage />);
     expect(await screen.findByRole("heading", { name: "Deletion requests" })).toBeTruthy();
     expect(screen.getAllByText("Deletion scheduled").length).toBe(1);
     cleanup();
-    for (const role of ["editor", "member"] as const) {
+    // A company owner who is not the client owner sees neither, nor do editors or members.
+    ctx.clientRole = null;
+    for (const role of ["owner", "editor", "member"] as const) {
       ctx.role = role;
       setup(scheduled);
       render(<TeamPage />);
@@ -70,6 +74,19 @@ describe("TeamPage account deletion", () => {
       expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
       cleanup();
     }
+  });
+
+  it("labels the client owner and gives no Remove or Delete for that row", async () => {
+    ctx.role = "owner";
+    setup([
+      { user_id: "u1", role: "owner", profiles: { email: "me@example.com", display_name: "Me", client_role: "member" } },
+      { user_id: "u2", role: "owner", profiles: { email: "boss@example.com", display_name: "Boss", client_role: "owner" } },
+    ]);
+    render(<TeamPage />);
+    expect(await screen.findByText("Client owner")).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Role for boss@example.com" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
   });
 
   it("says when no deletion is scheduled", async () => {
@@ -83,7 +100,7 @@ describe("TeamPage account deletion", () => {
     ctx.role = "owner";
     const db = setup(scheduled.slice(0, 2));
     render(<TeamPage />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Delete account" }))[1]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Delete account" }))[0]);
     expect(await screen.findByText("Delete Other?")).toBeTruthy();
     expect(screen.getByText(/They will be locked out now and erased on .+\. You can cancel until then\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -95,7 +112,7 @@ describe("TeamPage account deletion", () => {
     ctx.role = "owner";
     const db = setup(scheduled.slice(0, 2), () => ({ data: "2027-01-07T00:00:00Z" }));
     render(<TeamPage />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Delete account" }))[1]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Delete account" }))[0]);
     await screen.findByText("Delete Other?");
     const buttons = screen.getAllByRole("button", { name: "Delete account" });
     fireEvent.click(buttons[buttons.length - 1]);
@@ -106,7 +123,7 @@ describe("TeamPage account deletion", () => {
     ctx.role = "owner";
     setup(scheduled.slice(0, 2), () => ({ error: { message: "connection reset" } }));
     render(<TeamPage />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Delete account" }))[1]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Delete account" }))[0]);
     await screen.findByText("Delete Other?");
     const buttons = screen.getAllByRole("button", { name: "Delete account" });
     fireEvent.click(buttons[buttons.length - 1]);

@@ -14,7 +14,7 @@ export interface Company {
 export interface Member {
   user_id: string;
   role: Role;
-  profiles: { email: string; display_name: string | null; deletion_requested_at?: string | null; erase_after?: string | null } | null;
+  profiles: { email: string; display_name: string | null; deletion_requested_at?: string | null; erase_after?: string | null; client_role?: "owner" | "member" | null } | null;
 }
 
 export interface Invitation {

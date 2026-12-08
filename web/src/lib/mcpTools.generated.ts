@@ -193,7 +193,7 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_create_company",
-          "summary": "Creates your company in Writ and makes you its editor. A company can't be deleted from here, so the name is confirmed first.",
+          "summary": "Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.",
           "when": "During onboarding, after you approve the name.",
           "effect": "creates",
           "needsApproval": true,

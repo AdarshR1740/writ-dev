@@ -128,7 +128,7 @@ server.registerTool("writ_get_setup", {
 
 server.registerTool("writ_create_company", {
   title: "Create the writer's company",
-  description: "Creates a company in Writ and makes the writer its editor, with empty house-file documents. A company cannot be deleted from here, so confirm the exact name with the writer first.",
+  description: "Creates a company in Writ and makes the writer its owner, with empty house-file documents. Only a client owner, or an owner or editor of one of the client's companies, can do this; if Writ refuses, show the writer its message. A company cannot be deleted from here, so confirm the exact name with the writer first.",
   inputSchema: { name: z.string().describe("The company name, 2 to 120 characters"), writer_approved: approved("creating a company with exactly this name") },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 }, ({ name }) => run((c) => createCompany(c, name)));

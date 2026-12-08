@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { configured } from "./lib/supabase";
+import { configured, supabase } from "./lib/supabase";
 import { SessionProvider, useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
@@ -11,6 +11,10 @@ import { AuthPage } from "./pages/AuthPage";
 // Each screen loads when it is first opened, so the first page (sign-in) downloads only what it needs.
 const InvitePage = lazy(() => import("./pages/InvitePage").then((x) => ({ default: x.InvitePage })));
 const NewCompanyPage = lazy(() => import("./pages/NewCompanyPage").then((x) => ({ default: x.NewCompanyPage })));
+const ClientInvitePage = lazy(() => import("./pages/ClientInvitePage").then((x) => ({ default: x.ClientInvitePage })));
+const AdminPage = lazy(() => import("./pages/AdminPage").then((x) => ({ default: x.AdminPage })));
+const ClientPage = lazy(() => import("./pages/ClientPage").then((x) => ({ default: x.ClientPage })));
+const NeedsInvitationPage = lazy(() => import("./pages/NeedsInvitationPage").then((x) => ({ default: x.NeedsInvitationPage })));
 const OverviewPage = lazy(() => import("./pages/OverviewPage").then((x) => ({ default: x.OverviewPage })));
 const DocSectionPage = lazy(() => import("./pages/DocSectionPage").then((x) => ({ default: x.DocSectionPage })));
 const FormatDetailPage = lazy(() => import("./pages/FormatsPage").then((x) => ({ default: x.FormatDetailPage })));
@@ -57,7 +61,7 @@ export function App() {
 }
 
 function Routed() {
-  const { session, ready, companies, company } = useSession();
+  const { session, ready, companies, company, clientRole, isAdmin } = useSession();
 
   if (!ready) return <div className="auth"><Loading /></div>;
 
@@ -65,15 +69,28 @@ function Routed() {
     <Suspense fallback={<div className="auth"><Loading /></div>}>
     <Routes>
       <Route path="/invite/:token" element={<InvitePage />} />
+      <Route path="/client-invite/:token" element={<ClientInvitePage />} />
       {/* Only once signed in: before that the sign-in page shows at this same address, then this. */}
       {session && <Route path="/oauth/consent" element={<OAuthConsentPage />} />}
+      {/* Any signed-in person may open it; the page itself says "Only a platform admin can open this page." */}
+      {session && <Route path="/admin" element={<AdminPage />} />}
       {!session ? (
         <Route path="*" element={<AuthPage />} />
       ) : companies.length === 0 ? (
-        <>
-          <Route path="/new-company" element={<NewCompanyPage first />} />
-          <Route path="*" element={<Navigate to="/new-company" replace />} />
-        </>
+        clientRole === "owner" ? (
+          // A new client owner has no company yet: the client page offers the first one.
+          <>
+            <Route path="/new-company" element={<NewCompanyPage first />} />
+            <Route path="/client" element={<ClientShell />} />
+            <Route path="*" element={<Navigate to="/client" replace />} />
+          </>
+        ) : isAdmin ? (
+          // A platform admin with no client and no company goes straight to the admin area.
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        ) : (
+          // No client, or a client member with no company: nothing to do without an invitation.
+          <Route path="*" element={<NeedsInvitationPage />} />
+        )
       ) : (
         <>
           <Route path="/new-company" element={<NewCompanyPage />} />
@@ -99,6 +116,7 @@ function Routed() {
                   <Route path="/repurpose/:planId" element={<RepurposePlanPage />} />
                   <Route path="/voice-memory" element={<VoiceMemoryPage />} />
                   <Route path="/voices" element={<LeaderVoicesPage />} />
+                  <Route path="/client" element={<ClientPage />} />
                   <Route path="/team" element={<TeamPage />} />
                   <Route path="/ai" element={<AiSettingsPage />} />
                   <Route path="/prompts" element={<PromptsPage />} />
@@ -113,5 +131,17 @@ function Routed() {
       )}
     </Routes>
     </Suspense>
+  );
+}
+
+/** The client page before any company exists: no sidebar, just the page. */
+function ClientShell() {
+  return (
+    <div className="auth">
+      <div className="auth-box">
+        <ClientPage />
+        <div className="row"><button type="button" className="btn btn-quiet" onClick={() => supabase.auth.signOut()}>Sign out</button></div>
+      </div>
+    </div>
   );
 }

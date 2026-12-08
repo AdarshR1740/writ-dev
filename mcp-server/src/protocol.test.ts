@@ -54,7 +54,7 @@ describe("MCP server over stdio", () => {
     const text = await promptText(client, "onboarding");
     expect(text.indexOf("# Welcome to Writ in Claude")).toBeGreaterThan(-1);
     expect(text.indexOf("# Welcome to Writ in Claude")).toBeLessThan(text.indexOf("AFTER THE GUIDE"));
-    for (const must of ["writ_get_setup", "writ_create_company", "writ_save_context_document", "NO COMPANY", "house_file_ready", "Open questions", "/writ:new_piece"]) {
+    for (const must of ["writ_get_setup", "writ_create_company", "writ_save_context_document", "NO COMPANY", "Ask an owner or editor of your team to add a company, or ask Writ for an invite.", "house_file_ready", "Open questions", "/writ:new_piece"]) {
       expect(text).toContain(must);
     }
     // the same headings the web app uses for the four documents
