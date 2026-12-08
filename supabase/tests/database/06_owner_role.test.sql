@@ -64,6 +64,8 @@ update public.memberships set role = 'member'
 insert into public.invitations (company_id, email, role, invited_by, token)
   values ('aaaaaaaa-0000-4000-8000-00000000000a', 'mia@example.com', 'owner', '0a000000-0000-4000-8000-0000000000a1',
           '11111111-1111-4111-8111-111111111111');
+-- Accepting an invitation needs a confirmed sign-in email.
+update auth.users set email_confirmed_at = now() where id = '0b000000-0000-4000-8000-0000000000b1';
 select set_config('request.jwt.claims', '', true);
 delete from public.memberships
   where company_id = 'aaaaaaaa-0000-4000-8000-00000000000a' and user_id = '0b000000-0000-4000-8000-0000000000b1';

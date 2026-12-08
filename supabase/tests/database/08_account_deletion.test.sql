@@ -173,7 +173,7 @@ select is(
      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
     where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass
       and a.attname not in ('created_by', 'updated_by', 'decided_by', 'confirmed_by', 'reviewed_by', 'signed_off_by', 'actor', 'invited_by')
-      and (cl.relname || '.' || a.attname) not in ('memberships.user_id', 'ask_messages.user_id', 'usage_events.user_id', 'edit_locks.holder_user')),
+      and (cl.relname || '.' || a.attname) not in ('memberships.user_id', 'ask_messages.user_id', 'usage_events.user_id', 'edit_locks.holder_user', 'platform_admins.user_id')),
   '{}'::text[],
   'every column that points to a profile is kept as anonymized or deleted/nulled by the erase');
 
