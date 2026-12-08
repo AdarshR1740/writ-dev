@@ -185,7 +185,7 @@ Rules for the fix pass:
 - [x] 9.6 Write one spec per feature built so far, sized small (goal + acceptance criteria) for the active ones; link tests to criteria [S1, T5].
 - [x] 9.7 Review `docs/feature-audit.md` and `docs/design-critique.md`: close or move open items [S5].
 - [ ] 9.8 Write `PRIVACY.md` (what is stored, why, deletion) and terms of service [L1, L6]. Needs you.
-- [ ] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒 Spec approved (`docs/specs/account-deletion.md`). Built on branch `feat/account-deletion`, not merged. Tick when CI `database` job passes, the branch is merged and deployed, and the erase timer is installed on the VM.
+- [ ] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒 Spec approved (`docs/specs/account-deletion.md`). Merged (PR 40). Deletion now belongs to the client owner (`docs/specs/client-accounts.md`, step 4, built, not deployed). Tick when CI `database` job passes, the branch is merged and deployed, and the erase timer is installed on the VM.
 - [ ] 9.10 Check India's data protection law with a professional before launch [L3]. Needs you.
 - [x] 9.11 Add a `LICENSE` that reserves all rights (the repo is public, not open source); check licenses of web packages [L4].
 - [ ] 9.12 Check `docs/prompts.md` and `skills/content-strategy` for copied text [L5]. Needs you.

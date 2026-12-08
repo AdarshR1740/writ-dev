@@ -59,14 +59,27 @@ Daily encrypted backups go to an Oracle bucket and a private GitHub repo. Setup,
 
 After any rotation: sign in, run one AI action, and check `/healthz`.
 
+## Add a platform admin
+
+Spec: `docs/specs/client-accounts.md` (criteria 20 to 26). The app has no screen for this. Run in the Supabase SQL editor (replace the value with the person's profile id; they must have signed up first):
+`insert into platform_admins (user_id) values ('<user id>');`
+To remove one: `delete from platform_admins where user_id = '<user id>';`. Every admin read is in `admin_access_log`, and each client owner sees their own rows.
+
+## Clean up the admin access log
+
+Rows are kept 12 months. The log refuses edits and deletes, so a clean-up needs the trigger off, as the database owner, in one transaction:
+`begin; alter table admin_access_log disable trigger admin_access_log_no_change; delete from admin_access_log where created_at < now() - interval '12 months'; alter table admin_access_log enable trigger admin_access_log_no_change; commit;`
+
+## Close a client
+
+Not built. A client owner cannot be deleted from the app (criterion 30). Ask the owner of the database to handle it by hand, and write down what was done.
+
 ## Delete an account
 
-Spec: `docs/specs/account-deletion.md`. Only an owner can do this. A person asks the owner by email.
+Spec: `docs/specs/client-accounts.md` (criteria 28 to 32) and `docs/specs/account-deletion.md`. Only the client owner can do this. A person asks the client owner by email.
 
-1. Make the first owner once, with SQL in the Supabase SQL editor (replace the two values):
-   `update memberships set role = 'owner' where company_id = '<company id>' and user_id = '<user id>';`
-   After that, an owner can make other owners on the Team page.
-2. The owner opens Team, chooses "Delete account" for the person, and confirms. The person is locked out at once and erased in 30 days.
+1. The client owner is set when the client is created (the migration, or the client invite). No SQL is needed.
+2. The client owner opens Team, chooses "Delete account" for the person, and confirms. The person is locked out at once and erased in 30 days.
 3. To undo it inside the 30 days: Team, "Deletion requests", Cancel.
 4. Daily at 04:30 UTC a timer on the VM runs `deploy/erase.sh`. It calls `erase_due_accounts()`. It prints "Erased accounts: N".
    Check it with `journalctl --user -u writ-erase.service -n 20`. A line "erase failed for profile <id>" means that person stays locked and

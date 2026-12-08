@@ -5,7 +5,7 @@ Size: small
 Written after the code (checklist 9.6). It describes what the app does now. Test paths are relative to the repo root. "Test: none" means no automated test proves the line.
 
 ## Goal
-Each company is an isolated workspace. People join by invite as an editor or a member, and only editors manage the company.
+Each company is an isolated workspace. People join by invite as an editor or a member, and only editors manage the company. Companies belong to a client, the layer above them (see [client-accounts](client-accounts.md)): a person is in one client, and an owner or editor can add companies to it.
 
 ## Acceptance criteria
 1. Every table in `public` has row level security on.
@@ -28,7 +28,7 @@ Each company is an isolated workspace. People join by invite as an editor or a m
    Tests: `supabase/tests/database/05_editor_only_formats.test.sql` (database), `web/src/pages/FormatsPage.test.tsx` (button). The hidden templates on the new-piece page: no test. Known gaps: adding a format through Claude (`writ_add_formats`) shows a member a raw database error instead of "Only an editor can add formats", and the new-piece page has no role check on the insert itself.
 10. Only an editor can save, activate or remove an AI provider key (see ai-providers-and-keys).
     Test: `supabase/functions/provider-keys/index.test.ts`
-11. A person can belong to several companies. The app remembers the chosen company and falls back to the first when it is gone.
+11. A person can belong to several companies, all in the same client (client-accounts criterion 9). The app remembers the chosen company and falls back to the first when it is gone.
    Test: `web/src/lib/session.test.tsx`
 12. A wrong password shows an error and stays on the sign-in page. Sign-out works.
     Test: `web/e2e/app.e2e.ts` (needs the local stack).
