@@ -45,7 +45,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_check_piece: { group: "Look things up", effect: "reads", summary: "A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.", when: "After saving an outline, reopening something or finishing a step. Claude tells you about every problem it reports." },
 
   // --- Set up the company
-  writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its editor. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
+  writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
   writ_add_formats: { group: "Set up the company", effect: "saves", summary: "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.", when: "During onboarding, with the company." },
   writ_save_context_document: { group: "Set up the company", effect: "saves", summary: "Saves one house-file document (ideal customer, core voice, positioning, strategy notes). It will not replace existing text unless you agreed.", when: "When you approve a house-file document drafted in chat." },
 

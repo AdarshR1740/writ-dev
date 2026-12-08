@@ -97,7 +97,7 @@ export function pickCompany(setup: Setup, want?: string) {
   return co;
 }
 
-/** Creates the writer's company through Writ's create_company (they become its editor, and its empty house-file documents are made). */
+/** Creates the writer's company through Writ's create_company (they become its owner, and its empty house-file documents are made; only a client owner, or an owner or editor of a company, may add one). */
 export async function createCompany(db: SupabaseClient, name: string) {
   const n = name.trim();
   if (n.length < 2 || n.length > 120) throw new WritError("The company name must be 2 to 120 characters.");

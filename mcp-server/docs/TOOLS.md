@@ -120,7 +120,7 @@ A health check: what you will see on each step of the piece in Writ right now, a
 
 ### `writ_create_company`
 
-Creates your company in Writ and makes you its editor. A company can't be deleted from here, so the name is confirmed first.
+Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.
 
 - **Used:** During onboarding, after you approve the name.
 - **Effect:** Creates something new. Needs your go-ahead first.
