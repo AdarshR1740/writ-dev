@@ -51,4 +51,4 @@ We can change these terms. We will change the date above and tell client owners 
 
 ## 11. Law
 
-These terms are governed by the laws of India. Courts in [CONFIRM: the city or state] have the right to hear disputes. [CONFIRM with a professional before launch: whether the terms and the privacy notice meet India's data protection law and any other rule that applies, see checklist 9.10.]
+These terms are governed by the laws of India. Courts in Kerala have the right to hear disputes.

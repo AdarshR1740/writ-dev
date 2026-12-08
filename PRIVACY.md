@@ -34,19 +34,19 @@ A small number of Writ platform admins (today: the operator) can read a company'
 - **GitHub** holds a private repository of encrypted database backups.
 - **Your AI provider** (Anthropic, OpenAI or Google Gemini, whichever your company chooses). When you run an AI task, the text it needs is sent to that provider with your company's own key. What the provider does with it is set by your agreement with them, not by us.
 
-[CONFIRM before publishing: the country or region of each host above, and how long the GitHub backup repository keeps old backups.]
+Where they are: Supabase is hosted in Northeast Asia. The Oracle Cloud servers and bucket are in India. GitHub's data location is not stated by us; the only thing we put there is an encrypted backup file, which GitHub cannot read.
 
 ## How long we keep it
 
 - Your content stays while your company uses Writ.
-- Daily database backups are encrypted. Backups in the Oracle bucket are deleted after 30 days. [CONFIRM: the retention of the GitHub backup repository.] A person's erased data can remain in these encrypted backups until they expire. We do not restore a backup over an erased account.
+- Daily database backups are encrypted. Backups are kept for 30 days, in the Oracle bucket and in the GitHub repository, then deleted. A person's erased data can remain in these encrypted backups until they expire. We do not restore a backup over an erased account.
 - The admin access log is kept for 12 months.
 
 ## Your rights, and leaving
 
 - **Delete your account.** Ask the client owner of your client, or email us. Your sign-in stops at once. After 30 days your name, email, sign-in record, Ask Writ chats and invitations are erased, and your name is replaced by "Deleted user N" wherever it appears. Work you made for the company stays with the company, without your name. You can ask to cancel the deletion within the 30 days.
 - **Ask for a copy, a correction or to object.** Email us. We answer within 30 days.
-- **Complain.** If you are not satisfied, you can complain to the data protection authority where you live. [CONFIRM with a professional: the authority and rights that apply in India, see checklist 9.10.]
+- **Complain.** If you are not satisfied, you can complain to the data protection authority where you live. The authority and rights that apply to you depend on where you live. We aim to follow the data protection law that applies to us.
 
 ## Security
 
