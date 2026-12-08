@@ -2,7 +2,7 @@
 -- Not covered here: piece_events name scrub (needs a piece fixture) and the web screens.
 -- Run with: npx -y supabase@2.122.1 test db
 begin;
-select plan(25);
+select plan(27);
 
 -- People: Olive owns A. Eddie is an editor in A. Mia and Nora are members of A.
 -- Carol is in A and B (Zed owns B). Pat is a member of A used for the forced failure.
@@ -13,7 +13,8 @@ insert into auth.users (id, email) values
   ('0d000000-0000-4000-8000-0000000000d1', 'nora@example.com'),
   ('0f000000-0000-4000-8000-0000000000f1', 'carol@example.com'),
   ('0c000000-0000-4000-8000-0000000000c1', 'zed@example.com'),
-  ('09000000-0000-4000-8000-000000000091', 'pat@example.com');
+  ('09000000-0000-4000-8000-000000000091', 'pat@example.com'),
+  ('08000000-0000-4000-8000-000000000081', 'outsider@example.com');
 insert into public.clients (id, name) values ('c1000000-0000-4000-8000-0000000000c1', 'Test client');
 insert into public.companies (id, name, created_by, client_id) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', '0a000000-0000-4000-8000-0000000000a1', 'c1000000-0000-4000-8000-0000000000c1'),
@@ -28,6 +29,12 @@ insert into public.memberships (company_id, user_id, role) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', '09000000-0000-4000-8000-000000000091', 'member'),
   ('bbbbbbbb-0000-4000-8000-00000000000b', '0c000000-0000-4000-8000-0000000000c1', 'owner'),
   ('bbbbbbbb-0000-4000-8000-00000000000b', '0f000000-0000-4000-8000-0000000000f1', 'member');
+-- Everyone but the outsider is in the client. Olive is the client owner (set after the memberships, so no extra owner rows appear).
+update public.profiles set client_id = 'c1000000-0000-4000-8000-0000000000c1', client_role = 'member'
+  where id in ('0e000000-0000-4000-8000-0000000000e1', '0b000000-0000-4000-8000-0000000000b1', '0d000000-0000-4000-8000-0000000000d1',
+               '0f000000-0000-4000-8000-0000000000f1', '0c000000-0000-4000-8000-0000000000c1', '09000000-0000-4000-8000-000000000091');
+update public.profiles set client_id = 'c1000000-0000-4000-8000-0000000000c1', client_role = 'owner'
+  where id = '0a000000-0000-4000-8000-0000000000a1';
 insert into public.ask_messages (company_id, user_id, role, content) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', '0b000000-0000-4000-8000-0000000000b1', 'user', 'a private question');
 insert into public.usage_events (company_id, user_id, task, task_type, provider, model, cost_usd) values
@@ -35,31 +42,34 @@ insert into public.usage_events (company_id, user_id, task, task_type, provider,
 insert into public.invitations (company_id, email, role, invited_by) values
   ('bbbbbbbb-0000-4000-8000-00000000000b', 'mia@example.com', 'member', '0c000000-0000-4000-8000-0000000000c1');
 
--- 4. A person who is not an owner cannot request: nothing changes.
+-- 28. A person who is not the client owner cannot request: nothing changes.
 select set_config('request.jwt.claims', '{"sub":"0e000000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok(
   $$ select public.request_account_deletion('0b000000-0000-4000-8000-0000000000b1') $$,
-  'P0001', 'Only an owner can delete accounts.', 'an editor cannot request a deletion');
+  'P0001', 'Only a client owner can delete accounts.', 'an editor cannot request a deletion');
 select throws_ok(
   $$ select public.cancel_account_deletion('0b000000-0000-4000-8000-0000000000b1') $$,
-  'P0001', 'Only an owner can delete accounts.', 'an editor cannot cancel a deletion');
+  'P0001', 'Only a client owner can delete accounts.', 'an editor cannot cancel a deletion');
 reset role;
 select is((select erase_after from public.profiles where id = '0b000000-0000-4000-8000-0000000000b1'), null::timestamptz,
   'a refused request changes nothing');
 
--- Olive (owner of A)
+-- Olive (client owner)
 select set_config('request.jwt.claims', '{"sub":"0a000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
 
--- 6. A person in another company too is refused.
+-- 29. A person outside the client, and an unknown id, get the same answer.
 select throws_ok(
-  $$ select public.request_account_deletion('0f000000-0000-4000-8000-0000000000f1') $$,
-  'P0001', 'This person also belongs to another company. Ask that company''s owner.', 'a person in another company is refused');
--- 7. The last owner is refused, even for herself.
+  $$ select public.request_account_deletion('08000000-0000-4000-8000-000000000081') $$,
+  'P0001', 'Person not found.', 'a person outside the client is not found');
+select throws_ok(
+  $$ select public.request_account_deletion('99999999-0000-4000-8000-000000000099') $$,
+  'P0001', 'Person not found.', 'an unknown id is not found');
+-- 30. The client owner cannot be deleted, not even by herself.
 select throws_ok(
   $$ select public.request_account_deletion('0a000000-0000-4000-8000-0000000000a1') $$,
-  'P0001', 'This person is the last owner of a company. Make another owner first.', 'the last owner cannot be deleted');
+  'P0001', 'The client owner cannot be deleted. Ask Writ to close the client.', 'the client owner cannot be deleted');
 
 -- 5, 8. A normal request.
 select ok(public.request_account_deletion('0b000000-0000-4000-8000-0000000000b1') > now() + interval '29 days',
@@ -72,7 +82,8 @@ select ok((select banned_until from auth.users where id = '0b000000-0000-4000-80
   'sign-in is blocked');
 select is((select count(*) from public.account_deletion_audit
             where action = 'requested' and target = '0b000000-0000-4000-8000-0000000000b1'
-              and requester = '0a000000-0000-4000-8000-0000000000a1')::int, 1, 'an audit row is written');
+              and requester = '0a000000-0000-4000-8000-0000000000a1'
+              and client_id = 'c1000000-0000-4000-8000-0000000000c1')::int, 1, 'an audit row is written, with the client');
 
 -- 9. A second request changes nothing.
 select set_config('request.jwt.claims', '{"sub":"0a000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
@@ -128,6 +139,9 @@ select ok((select email = 'deleted-0b000000-0000-4000-8000-0000000000b1@deleted.
 select isnt((select display_name from public.profiles where id = '0b000000-0000-4000-8000-0000000000b1'),
             (select display_name from public.profiles where id = '0d000000-0000-4000-8000-0000000000d1'),
   'two people erased in one run get different numbers');
+select is((select count(*) from public.account_deletion_audit
+            where action = 'erased' and client_id = 'c1000000-0000-4000-8000-0000000000c1')::int, 2,
+  'the erase audit rows keep the client, although the erased people left it');
 select ok((select email = 'deleted-0b000000-0000-4000-8000-0000000000b1@deleted.invalid'
               and raw_user_meta_data = '{}'::jsonb and encrypted_password = ''
          from auth.users where id = '0b000000-0000-4000-8000-0000000000b1'),
@@ -156,12 +170,12 @@ select is(
 select is(public.erase_due_accounts(), 1, 'the next run retries the failed account and skips the erased ones');
 select is(public.erase_due_accounts(), 0, 'a run after that erases nobody');
 
--- 12. Cancel after erase is refused.
+-- 12, 29. Cancel after erase is refused. An erased person has left the client, so the answer is the same as for a stranger.
 select set_config('request.jwt.claims', '{"sub":"0a000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok(
   $$ select public.cancel_account_deletion('0b000000-0000-4000-8000-0000000000b1') $$,
-  'P0001', 'This account is already erased.', 'cancel after erase is refused');
+  'P0001', 'Person not found.', 'cancel after erase is refused, without saying the person existed');
 reset role;
 
 -- 14. Every column that points to a profile has a decision. A new one fails here until decided.
