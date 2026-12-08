@@ -77,7 +77,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`, "Web"
 21. Admin functions (`admin_list_clients`, `admin_read_company`, `admin_list_access_log`) fail for a non-admin with "Not allowed." and return nothing. Test: DB.
 22. Admin reads only. No admin function inserts, updates or deletes company data. An admin has no extra rights through the normal app (RLS): an admin who is in no client sees no company in the normal app. Test: DB.
 23. Each admin read writes one row to `admin_access_log` (admin, client, company, action, time) in the same call. `action` is one of `list_clients`, `read_company`, `list_log`. `client_id` and `company_id` are null when the call has none (the list calls). If the log row cannot be written, the call fails and returns no data. Test: DB, with a forced error.
-24. `admin_read_company(company_id, page)` returns: company name; team (display name, email, company role); pieces (id, title, status, section text), 50 per page; context documents; usage totals per month. It never returns provider key secrets or Ask Writ chats. `admin_list_clients` returns client name, client owner email, company count, person count. Test: DB (the result has exactly these fields).
+24. `admin_read_company(company_id, page)` returns: company name; team (display name, email, company role); pieces (id, title, status, section text), 50 per page; context documents; usage totals per month. It never returns provider key secrets or Ask Writ chats. `admin_list_clients` returns client name, client owner email, company count, person count, and also the client id and the company ids and names (so the admin screen can open a company). Test: DB (the result has exactly these fields).
 25. Nobody can edit or delete a log row through the app, including admins and client owners. Test: DB.
 26. A client owner reads the log rows of their own client, and no others, through `client_access_log()`. It shows the time, the company and the action, and the label "Writ staff" instead of the admin's identity. Only admins see the admin's id. Nobody else reads log rows. Test: DB.
 27. The route `/admin` for a non-admin shows "Only a platform admin can open this page." Test: Web.
@@ -140,7 +140,7 @@ State checks: a created invite reopens in the list; the client count equals the 
 - `client_invitations` (id, client_name, email, token, created_by, created_at, expires_at, accepted_at, client_id when accepted): onboarding by link.
 - `companies.client_id` (not null): which client owns the company.
 - `platform_admins` (user_id): who may use the admin functions. Set by SQL.
-- `admin_access_log` (id, admin_id, client_id null, company_id null, action, created_at): proof of each admin read. Append only. Kept for 12 months, then deleted by hand (no timer in this spec).
+- `admin_access_log` (id, admin_id, client_id null, company_id null, action, created_at): proof of each admin read. Append only. Kept for 12 months, then deleted by hand (no timer in this spec): the delete needs `alter table admin_access_log disable trigger admin_access_log_no_change` first, as the database owner (put this in the runbook, step 8). A read of an unknown company id fails and is not logged (the failed call rolls its log row back). The client owner's log shows the latest 200 rows.
 - `account_deletion_audit.client_id`: lets the client owner read its audit rows.
 - No new personal data beyond emails already stored. The log holds the admin's id, not content.
 
