@@ -90,7 +90,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`. "Web"
 
 ## Edge cases
 - A person with no memberships cannot be deleted by anyone (no owner relation to check). They hold no company data; only the owner of the database can remove them by hand.
-- The "already erased" message shows to any signed-in caller who names an erased id. It reveals nothing but that state.
+- The "already erased" message shows to any signed-in caller who names an erased id. It reveals nothing but that state. **Replaced by [client-accounts](client-accounts.md) criterion 29: the client check runs first, so a caller outside the client gets "Person not found."**
 - Two owners request the same person at once: one wins, the other gets criterion 9.
 - The person is deleted while holding an edit lock: the lock is released at lock time (request) and again at erase (criterion 13).
 - The person is the only author of a signed-off piece: the piece stays signed off. The sign-off name shows "Deleted user N".

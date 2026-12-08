@@ -14,10 +14,11 @@ insert into auth.users (id, email) values
   ('0f000000-0000-4000-8000-0000000000f1', 'carol@example.com'),
   ('0c000000-0000-4000-8000-0000000000c1', 'zed@example.com'),
   ('09000000-0000-4000-8000-000000000091', 'pat@example.com');
-insert into public.companies (id, name, created_by) values
-  ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', '0a000000-0000-4000-8000-0000000000a1'),
-  ('bbbbbbbb-0000-4000-8000-00000000000b', 'Company B', '0c000000-0000-4000-8000-0000000000c1'),
-  ('dddddddd-0000-4000-8000-00000000000d', 'Made by Mia', '0b000000-0000-4000-8000-0000000000b1');
+insert into public.clients (id, name) values ('c1000000-0000-4000-8000-0000000000c1', 'Test client');
+insert into public.companies (id, name, created_by, client_id) values
+  ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', '0a000000-0000-4000-8000-0000000000a1', 'c1000000-0000-4000-8000-0000000000c1'),
+  ('bbbbbbbb-0000-4000-8000-00000000000b', 'Company B', '0c000000-0000-4000-8000-0000000000c1', 'c1000000-0000-4000-8000-0000000000c1'),
+  ('dddddddd-0000-4000-8000-00000000000d', 'Made by Mia', '0b000000-0000-4000-8000-0000000000b1', 'c1000000-0000-4000-8000-0000000000c1');
 insert into public.memberships (company_id, user_id, role) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', '0a000000-0000-4000-8000-0000000000a1', 'owner'),
   ('aaaaaaaa-0000-4000-8000-00000000000a', '0e000000-0000-4000-8000-0000000000e1', 'editor'),
@@ -172,7 +173,7 @@ select is(
      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
     where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass
       and a.attname not in ('created_by', 'updated_by', 'decided_by', 'confirmed_by', 'reviewed_by', 'signed_off_by', 'actor', 'invited_by')
-      and (cl.relname || '.' || a.attname) not in ('memberships.user_id', 'ask_messages.user_id', 'usage_events.user_id', 'edit_locks.holder_user')),
+      and (cl.relname || '.' || a.attname) not in ('memberships.user_id', 'ask_messages.user_id', 'usage_events.user_id', 'edit_locks.holder_user', 'platform_admins.user_id')),
   '{}'::text[],
   'every column that points to a profile is kept as anonymized or deleted/nulled by the erase');
 

@@ -8,9 +8,10 @@ insert into auth.users (id, email) values
   ('a0000000-0000-4000-8000-00000000a11c', 'alice@example.com'),
   ('c0000000-0000-4000-8000-0000000ca201', 'carol@example.com'),
   ('b0000000-0000-4000-8000-0000000000b0', 'bob@example.com');
-insert into public.companies (id, name, created_by) values
-  ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', 'a0000000-0000-4000-8000-00000000a11c'),
-  ('bbbbbbbb-0000-4000-8000-00000000000b', 'Company B', 'b0000000-0000-4000-8000-0000000000b0');
+insert into public.clients (id, name) values ('c1000000-0000-4000-8000-0000000000c1', 'Test client');
+insert into public.companies (id, name, created_by, client_id) values
+  ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', 'a0000000-0000-4000-8000-00000000a11c', 'c1000000-0000-4000-8000-0000000000c1'),
+  ('bbbbbbbb-0000-4000-8000-00000000000b', 'Company B', 'b0000000-0000-4000-8000-0000000000b0', 'c1000000-0000-4000-8000-0000000000c1');
 insert into public.memberships (company_id, user_id, role) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-00000000a11c', 'editor'),
   ('aaaaaaaa-0000-4000-8000-00000000000a', 'c0000000-0000-4000-8000-0000000ca201', 'member'),
