@@ -100,7 +100,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let live = true;
     Promise.all([
       refreshCompanies().catch(() => setCompanies([])),
-      refreshClient().catch(() => setClient({ clientId: null, clientRole: null, isAdmin: false })),
+      // One retry; if it still fails the earlier state stays, so a client owner is not sent to a dead end.
+      refreshClient().catch(() => refreshClient()).catch(() => {}),
     ]).finally(() => { if (live) setLoadedFor(userId); });
     return () => { live = false; };
   }, [userId, refreshCompanies, refreshClient]);

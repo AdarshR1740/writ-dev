@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { configured } from "./lib/supabase";
+import { configured, supabase } from "./lib/supabase";
 import { SessionProvider, useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
@@ -140,6 +140,7 @@ function ClientShell() {
     <div className="auth">
       <div className="auth-box">
         <ClientPage />
+        <div className="row"><button type="button" className="btn btn-quiet" onClick={() => supabase.auth.signOut()}>Sign out</button></div>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import { AuthPage } from "./AuthPage";
 
 export function InvitePage() {
   const { token } = useParams();
-  const { session, refreshCompanies, selectCompany } = useSession();
+  const { session, refreshCompanies, refreshClient, selectCompany } = useSession();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +23,8 @@ export function InvitePage() {
     try {
       const { data, error: err } = await supabase.rpc("accept_invitation", { invite_token: token });
       if (err) throw err;
-      await refreshCompanies();
+      // Accepting also puts the person in the company's client.
+      await Promise.all([refreshCompanies(), refreshClient()]);
       selectCompany(data as string);
       navigate("/");
     } catch (err) {

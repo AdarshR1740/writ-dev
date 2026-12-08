@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { errorMessage, supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -12,26 +12,29 @@ export function ClientInvitePage() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
+  // StrictMode runs the effect twice in dev; an invite is accepted once per token.
+  const started = useRef<string | null>(null);
 
   useEffect(() => {
     if (!session || !token) return;
-    let live = true;
+    const key = `${session.user.id}:${token}`;
+    if (started.current === key) return;
+    started.current = key;
     setBusy(true);
     setError(null);
     (async () => {
       try {
         const { error: err } = await supabase.rpc("accept_client_invitation", { invite_token: token });
         if (err) throw err;
-        await Promise.all([refreshClient(), refreshCompanies()]);
-        if (live) navigate("/client", { replace: true });
       } catch (err) {
-        if (live) {
-          setError(errorMessage(err));
-          setBusy(false);
-        }
+        setError(errorMessage(err));
+        setBusy(false);
+        return;
       }
+      // The invite worked. A failed refresh must not say otherwise.
+      await Promise.all([refreshClient(), refreshCompanies()]).catch(() => {});
+      navigate("/client", { replace: true });
     })();
-    return () => { live = false; };
     // Accept once per person and token.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user.id, token]);
