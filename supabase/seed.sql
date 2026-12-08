@@ -9,6 +9,7 @@ do $$
 declare
   dev_user constant uuid := 'd0000000-0000-4000-8000-0000000000d1';
   dev_company constant uuid := 'dc000000-0000-4000-8000-0000000000c1';
+  dev_client constant uuid := 'dc000000-0000-4000-8000-0000000000c0';
 begin
   insert into auth.users (
     instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -26,8 +27,11 @@ begin
   on conflict do nothing;
 
   -- The sign-up trigger has made the profile. The company is made the way create_company makes one.
-  insert into public.companies (id, name, created_by) values (dev_company, 'Dev Company', dev_user) on conflict (id) do nothing;
-  insert into public.memberships (company_id, user_id, role) values (dev_company, dev_user, 'editor') on conflict do nothing;
+  -- The dev person is the owner of one client, which holds the company (docs/specs/client-accounts.md).
+  insert into public.clients (id, name) values (dev_client, 'Dev Client') on conflict (id) do nothing;
+  update public.profiles set client_id = dev_client, client_role = 'owner' where id = dev_user and client_id is null;
+  insert into public.companies (id, name, created_by, client_id) values (dev_company, 'Dev Company', dev_user, dev_client) on conflict (id) do nothing;
+  insert into public.memberships (company_id, user_id, role) values (dev_company, dev_user, 'owner') on conflict (company_id, user_id) do nothing;
   insert into public.context_documents (company_id, kind)
     select dev_company, k from unnest(array['icp', 'positioning', 'strategy_notes', 'core_voice']) as k
     where not exists (select 1 from public.context_documents where company_id = dev_company);

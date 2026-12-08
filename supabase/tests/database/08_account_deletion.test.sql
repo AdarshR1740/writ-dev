@@ -14,10 +14,11 @@ insert into auth.users (id, email) values
   ('0f000000-0000-4000-8000-0000000000f1', 'carol@example.com'),
   ('0c000000-0000-4000-8000-0000000000c1', 'zed@example.com'),
   ('09000000-0000-4000-8000-000000000091', 'pat@example.com');
-insert into public.companies (id, name, created_by) values
-  ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', '0a000000-0000-4000-8000-0000000000a1'),
-  ('bbbbbbbb-0000-4000-8000-00000000000b', 'Company B', '0c000000-0000-4000-8000-0000000000c1'),
-  ('dddddddd-0000-4000-8000-00000000000d', 'Made by Mia', '0b000000-0000-4000-8000-0000000000b1');
+insert into public.clients (id, name) values ('c1000000-0000-4000-8000-0000000000c1', 'Test client');
+insert into public.companies (id, name, created_by, client_id) values
+  ('aaaaaaaa-0000-4000-8000-00000000000a', 'Company A', '0a000000-0000-4000-8000-0000000000a1', 'c1000000-0000-4000-8000-0000000000c1'),
+  ('bbbbbbbb-0000-4000-8000-00000000000b', 'Company B', '0c000000-0000-4000-8000-0000000000c1', 'c1000000-0000-4000-8000-0000000000c1'),
+  ('dddddddd-0000-4000-8000-00000000000d', 'Made by Mia', '0b000000-0000-4000-8000-0000000000b1', 'c1000000-0000-4000-8000-0000000000c1');
 insert into public.memberships (company_id, user_id, role) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', '0a000000-0000-4000-8000-0000000000a1', 'owner'),
   ('aaaaaaaa-0000-4000-8000-00000000000a', '0e000000-0000-4000-8000-0000000000e1', 'editor'),
