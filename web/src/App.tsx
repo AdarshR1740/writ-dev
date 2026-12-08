@@ -12,6 +12,7 @@ import { AuthPage } from "./pages/AuthPage";
 const InvitePage = lazy(() => import("./pages/InvitePage").then((x) => ({ default: x.InvitePage })));
 const NewCompanyPage = lazy(() => import("./pages/NewCompanyPage").then((x) => ({ default: x.NewCompanyPage })));
 const ClientInvitePage = lazy(() => import("./pages/ClientInvitePage").then((x) => ({ default: x.ClientInvitePage })));
+const AdminPage = lazy(() => import("./pages/AdminPage").then((x) => ({ default: x.AdminPage })));
 const ClientPage = lazy(() => import("./pages/ClientPage").then((x) => ({ default: x.ClientPage })));
 const NeedsInvitationPage = lazy(() => import("./pages/NeedsInvitationPage").then((x) => ({ default: x.NeedsInvitationPage })));
 const OverviewPage = lazy(() => import("./pages/OverviewPage").then((x) => ({ default: x.OverviewPage })));
@@ -60,7 +61,7 @@ export function App() {
 }
 
 function Routed() {
-  const { session, ready, companies, company, clientRole } = useSession();
+  const { session, ready, companies, company, clientRole, isAdmin } = useSession();
 
   if (!ready) return <div className="auth"><Loading /></div>;
 
@@ -71,6 +72,8 @@ function Routed() {
       <Route path="/client-invite/:token" element={<ClientInvitePage />} />
       {/* Only once signed in: before that the sign-in page shows at this same address, then this. */}
       {session && <Route path="/oauth/consent" element={<OAuthConsentPage />} />}
+      {/* Any signed-in person may open it; the page itself says "Only a platform admin can open this page." */}
+      {session && <Route path="/admin" element={<AdminPage />} />}
       {!session ? (
         <Route path="*" element={<AuthPage />} />
       ) : companies.length === 0 ? (
@@ -81,6 +84,9 @@ function Routed() {
             <Route path="/client" element={<ClientShell />} />
             <Route path="*" element={<Navigate to="/client" replace />} />
           </>
+        ) : isAdmin ? (
+          // A platform admin with no client and no company goes straight to the admin area.
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         ) : (
           // No client, or a client member with no company: nothing to do without an invitation.
           <Route path="*" element={<NeedsInvitationPage />} />

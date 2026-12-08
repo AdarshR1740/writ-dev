@@ -110,7 +110,7 @@ function focusPageStart() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { companies, company, selectCompany, session, clientId, clientRole } = useSession();
+  const { companies, company, selectCompany, session, clientId, clientRole, isAdmin } = useSession();
   const canAdd = canAddCompany(clientId, clientRole, companies);
   const [navOpen, setNavOpen] = useState(false);
   // The sidebar can shrink to a narrow rail of icons, to give the page more room. The choice is remembered.
@@ -257,6 +257,7 @@ export function Layout({ children }: { children: ReactNode }) {
               </div>
             )}
             {canAdd && <NavLink to="/client" className="nav-link">Client</NavLink>}
+            {isAdmin && <NavLink to="/admin" className="nav-link">Admin</NavLink>}
             <NavLink to="/team" className="nav-link">Team &amp; settings</NavLink>
             <NavLink to="/ai" className="nav-link">AI provider &amp; models</NavLink>
             <NavLink to="/prompts" className="nav-link">Prompts</NavLink>
