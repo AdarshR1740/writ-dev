@@ -4,6 +4,7 @@ import { AskWrit } from "./AskWrit";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
+import { canAddCompany } from "../lib/roles";
 import { must, useLoad } from "../lib/useLoad";
 import { DOC_SECTIONS } from "../lib/sections";
 import type { DocKind } from "../lib/types";
@@ -109,7 +110,8 @@ function focusPageStart() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { companies, company, selectCompany, session } = useSession();
+  const { companies, company, selectCompany, session, clientId, clientRole } = useSession();
+  const canAdd = canAddCompany(clientId, clientRole, companies);
   const [navOpen, setNavOpen] = useState(false);
   // The sidebar can shrink to a narrow rail of icons, to give the page more room. The choice is remembered.
   const [collapsedPref, setCollapsedPref] = useState(() => {
@@ -196,7 +198,7 @@ export function Layout({ children }: { children: ReactNode }) {
               onChange={(e) => (e.target.value === "__new" ? navigate("/new-company") : selectCompany(e.target.value))}
             >
               {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              <option value="__new">+ Add a company…</option>
+              {canAdd && <option value="__new">+ Add a company…</option>}
             </select>
           </label>
 
@@ -254,6 +256,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 </div>
               </div>
             )}
+            {canAdd && <NavLink to="/client" className="nav-link">Client</NavLink>}
             <NavLink to="/team" className="nav-link">Team &amp; settings</NavLink>
             <NavLink to="/ai" className="nav-link">AI provider &amp; models</NavLink>
             <NavLink to="/prompts" className="nav-link">Prompts</NavLink>
