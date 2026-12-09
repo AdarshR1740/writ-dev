@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { LogoMark, Wordmark } from "./Logo";
+import { LegalLinks } from "./LegalLinks";
 import { AskWrit } from "./AskWrit";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -269,6 +270,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button type="button" className="btn btn-quiet btn-small" style={{ justifySelf: "start" }} onClick={() => supabase.auth.signOut()}>
               Sign out
             </button>
+            <LegalLinks />
           </div>
         </nav>
         )}

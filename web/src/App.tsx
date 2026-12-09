@@ -9,6 +9,8 @@ import { WarningNotice } from "./components/WarningNotice";
 import { AuthPage } from "./pages/AuthPage";
 
 // Each screen loads when it is first opened, so the first page (sign-in) downloads only what it needs.
+const PrivacyPage = lazy(() => import("./pages/LegalPage").then((x) => ({ default: x.PrivacyPage })));
+const TermsPage = lazy(() => import("./pages/LegalPage").then((x) => ({ default: x.TermsPage })));
 const InvitePage = lazy(() => import("./pages/InvitePage").then((x) => ({ default: x.InvitePage })));
 const NewCompanyPage = lazy(() => import("./pages/NewCompanyPage").then((x) => ({ default: x.NewCompanyPage })));
 const ClientInvitePage = lazy(() => import("./pages/ClientInvitePage").then((x) => ({ default: x.ClientInvitePage })));
@@ -68,6 +70,9 @@ function Routed() {
   return (
     <Suspense fallback={<div className="auth"><Loading /></div>}>
     <Routes>
+      {/* Public: a person must be able to read these before they sign in. */}
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/invite/:token" element={<InvitePage />} />
       <Route path="/client-invite/:token" element={<ClientInvitePage />} />
       {/* Only once signed in: before that the sign-in page shows at this same address, then this. */}
