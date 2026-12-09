@@ -57,7 +57,7 @@ export function WarningNotice() {
                     {w.step ? <span className="muted">{w.step}: </span> : null}{w.message}
                     {failed[key] && <span style={{ display: "block" }}>{failed[key]}</span>}
                   </span>
-                  {w.retry && <button type="button" className="btn" disabled={Boolean(busy)} aria-busy={busy === key} onClick={() => void runAgain(w)}>{busy === key ? "Running…" : "Run again"}</button>}
+                  {w.retry && <button type="button" className="btn" disabled={Boolean(busy)} aria-busy={busy === key} title="Runs this step again with your prompts. It uses the AI model again, so it is billed again." onClick={() => void runAgain(w)}>{busy === key ? "Running…" : "Run again"}</button>}
                 </li>
               );
             })}
