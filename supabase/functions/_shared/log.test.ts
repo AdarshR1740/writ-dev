@@ -23,4 +23,8 @@ Deno.test("errorInfo: other errors keep a cut-down message and their name", () =
 Deno.test("errorInfo: a message our own functions raise (P0001) is kept, and a Node-style code is not mistaken for a database one", () => {
   assert.equal(errorInfo({ code: "P0001", message: "Person not found." }).message, "Person not found.");
   assert.equal(errorInfo(Object.assign(new Error("socket closed"), { code: "EPIPE" })).message, "socket closed");
+  assert.equal(errorInfo({ code: 12345, message: "exit code" }).message, "exit code");
+  // Postgres classes that are not digits-first: a raised exception other than P0001, and foreign-data errors.
+  assert.equal(errorInfo({ code: "P0002", message: "no_data_found for x@y.z" }).message, DB_MESSAGE_HIDDEN);
+  assert.equal(errorInfo({ code: "HV00N", message: "quoted value" }).message, DB_MESSAGE_HIDDEN);
 });
