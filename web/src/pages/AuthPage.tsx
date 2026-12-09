@@ -1,3 +1,4 @@
+import { LegalLinks } from "../components/LegalLinks";
 import { useState } from "react";
 import { LogoMark, Wordmark } from "../components/Logo";
 import { errorMessage, supabase } from "../lib/supabase";
@@ -88,6 +89,7 @@ export function AuthPage({ intro }: { intro?: string }) {
           </button>
         </p>
       </form>
+      <LegalLinks />
       </main>
     </div>
   );
