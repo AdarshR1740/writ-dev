@@ -16,8 +16,8 @@ Rules for the fix pass:
 
 ## Phase 0. Decisions and checks only you can do
 
-- [~] 0.1 Check on GitHub whether `main` is protected (no direct push, CI required) [G3]. Needs you.
-  - Answer: GitHub ruleset exists. CI does not yet (Phase 1).
+- [x] 0.1 Check on GitHub whether `main` is protected (no direct push, CI required) [G3]. Needs you.
+  - Answer: GitHub ruleset exists. CI did not yet (Phase 1). Re-checked 9 Dec 2026: ruleset "Protect main" is active and requires a pull request and `web`, `mcp-server`, `edge-functions`.
 - [x] 0.2 Decide: keep or drop the stdio password mode (`WRIT_EMAIL`, `WRIT_PASSWORD`) in `mcp-server` [X13]. Needs you.
   - Decision: drop stdio password mode. Keep hosted OAuth only.
   - Reopened and confirmed on 6 Dec 2026: drop it now, so the same feature is not worked on twice. Done in 3.11.
@@ -195,8 +195,8 @@ Rules for the fix pass:
 
 - [x] 10.1 Run the full suite, lint, `deno check`, Playwright and `npm audit`; record the commands and results. (Done 9 Dec 2026; results in `docs/reference/release-check-2026-12.md`.)
 - [x] 10.2 Run `diff-reviewer` on each branch and `secure-reviewer` on phases 3 and 9.9. (Done 9 Dec 2026, by phase because every branch is merged. 10 findings fixed on `fix/review-findings`; the rest are listed with reasons in `docs/reference/release-check-2026-12.md`.)
-- [ ] 10.3 Walk `definition-of-done.md` for the release; list each item as done, not applicable, or not verified.
-- [ ] 10.4 Re-run this audit; confirm each item above is closed or has a written reason.
+- [x] 10.3 Walk `definition-of-done.md` for the release; list each item as done, not applicable, or not verified. (Done 9 Dec 2026; table in `docs/reference/release-check-2026-12.md`. Owner still to prove 12 and confirm 20 and 22.)
+- [x] 10.4 Re-run this audit; confirm each item above is closed or has a written reason. (Done 9 Dec 2026; see 10.4 in `docs/reference/release-check-2026-12.md`.)
 - [ ] 10.5 Write `HANDOFF.md` if the session ends mid-phase (kept out of git).
 
 ---
