@@ -63,11 +63,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // What had focus before the dialog opened (usually the button that opened it), to give focus back on close. Read during the
+  // first render: a control with autoFocus takes focus when React commits, before any effect runs.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   useEffect(() => {
     const me = {};
     openModals.push(me);
-    // What had focus before the dialog opened (usually the button that opened it), to give focus back on close.
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
       if (openModals[openModals.length - 1] !== me) return;
       if (e.key === "Escape") { onCloseRef.current(); return; }
@@ -88,7 +89,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       openModals.splice(openModals.indexOf(me), 1);
       if (opener?.isConnected) opener.focus();
     };
-  }, []);
+  }, [opener]);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>

@@ -15,7 +15,7 @@ function Host() {
       {open && (
         <Modal title="Sure?" onClose={() => setOpen(false)}>
           <input aria-label="name" />
-          <button type="button">Yes</button>
+          <button type="button" autoFocus>Yes</button>
         </Modal>
       )}
     </>
