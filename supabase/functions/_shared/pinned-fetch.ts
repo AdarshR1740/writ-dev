@@ -327,10 +327,30 @@ export async function pinnedRequest(url: URL, target: PinnedTarget): Promise<Res
 }
 
 let warned = false;
+let warnedOff = false;
 
-/** True to connect to the checked address; false only when PINNED_FETCH=off. A runtime that cannot do it fails closed. */
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "kong", "host.docker.internal"]);
+
+/**
+ * PINNED_FETCH=off counts only in the tests (WRIT_TEST=1) or on a local stack (SUPABASE_URL is a local host). On a real
+ * server it is ignored, so a stray setting cannot bring back the gap between the name check and the connection.
+ */
+export function pinningOffAllowed(): boolean {
+  if (Deno.env.get("PINNED_FETCH") !== "off") return false;
+  if (Deno.env.get("WRIT_TEST") === "1") return true;
+  let host = "";
+  try { host = new URL(Deno.env.get("SUPABASE_URL") ?? "").hostname; } catch { /* not a web address */ }
+  if (LOCAL_HOSTS.has(host)) return true;
+  if (!warnedOff) {
+    warnedOff = true;
+    logEvent("pinned_fetch_off_ignored");
+  }
+  return false;
+}
+
+/** True to connect to the checked address; false only when PINNED_FETCH=off is allowed here. A runtime that cannot do it fails closed. */
 function pinningAvailable(): boolean {
-  if (Deno.env.get("PINNED_FETCH") === "off") return false;
+  if (pinningOffAllowed()) return false;
   if (typeof Deno.connect === "function" && typeof Deno.startTls === "function") return true;
   if (!warned) {
     warned = true;

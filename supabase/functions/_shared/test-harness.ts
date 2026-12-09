@@ -141,7 +141,9 @@ export function stubPublicNet(
   opts: { private?: string[] } = {},
 ): { calls: { url: string; init?: RequestInit }[]; restore: () => void } {
   const before = Deno.env.get("PINNED_FETCH");
+  const beforeTest = Deno.env.get("WRIT_TEST");
   Deno.env.set("PINNED_FETCH", "off");
+  Deno.env.set("WRIT_TEST", "1"); // "off" is honoured only in tests or on a local stack (see pinningOffAllowed)
   const realDns = Deno.resolveDns;
   // deno-lint-ignore no-explicit-any
   (Deno as any).resolveDns = (host: string, type: string) =>
@@ -154,6 +156,7 @@ export function stubPublicNet(
       // deno-lint-ignore no-explicit-any
       (Deno as any).resolveDns = realDns;
       before === undefined ? Deno.env.delete("PINNED_FETCH") : Deno.env.set("PINNED_FETCH", before);
+      beforeTest === undefined ? Deno.env.delete("WRIT_TEST") : Deno.env.set("WRIT_TEST", beforeTest);
     },
   };
 }
