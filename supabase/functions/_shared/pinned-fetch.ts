@@ -329,7 +329,8 @@ export async function pinnedRequest(url: URL, target: PinnedTarget): Promise<Res
 let warned = false;
 let warnedOff = false;
 
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "kong", "host.docker.internal"]);
+// Only the machine itself. Docker names such as "kong" are left out: a self-hosted production stack can use them.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
  * PINNED_FETCH=off counts only in the tests (WRIT_TEST=1) or on a local stack (SUPABASE_URL is a local host). On a real

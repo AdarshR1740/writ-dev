@@ -1,6 +1,7 @@
 // A per-person limit on calls to the functions. Every function checks who is calling first (requireUser), and the limit is
 // counted on that checked id, never on a header the caller could change. The count is kept in memory by each running copy of
-// the function, so it is a brake on a loop or a runaway script, not an exact meter. (The same class is in mcp-server/src/rate-limit.ts,
+// the function, so it is a brake on a loop or a runaway script, not an exact meter. (When many different people are counted at
+// once the map drops the oldest, so a heavy user's count can restart early.) (The same class is in mcp-server/src/rate-limit.ts,
 // because the two run in different places and cannot share a file.)
 
 /** A small in-memory limiter: at most `limit` hits per `windowMs` for each key. It resets when the function restarts. */

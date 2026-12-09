@@ -190,10 +190,10 @@ Deno.test("pinningOffAllowed: PINNED_FETCH=off is ignored on a real server", () 
   withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: undefined }, () => assert.equal(pinningOffAllowed(), false));
 });
 
-Deno.test("pinningOffAllowed: honoured in the tests and on a local stack", () => {
+Deno.test("pinningOffAllowed: honoured in the tests and on this machine (a Docker name such as kong is not enough)", () => {
   withEnv({ PINNED_FETCH: "off", WRIT_TEST: "1", SUPABASE_URL: "https://abc.supabase.co" }, () => assert.equal(pinningOffAllowed(), true));
   withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: "http://127.0.0.1:54321" }, () => assert.equal(pinningOffAllowed(), true));
-  withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: "http://kong:8000" }, () => assert.equal(pinningOffAllowed(), true));
+  withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: "http://kong:8000" }, () => assert.equal(pinningOffAllowed(), false));
 });
 
 Deno.test("pinningOffAllowed: never on unless PINNED_FETCH is off", () => {
