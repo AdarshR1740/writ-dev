@@ -39,7 +39,7 @@ Where they are: Supabase is hosted in Northeast Asia. The Oracle Cloud servers a
 ## How long we keep it
 
 - Your content stays while your company uses Writ.
-- Daily database backups are encrypted. Backups are kept for 30 days, in the Oracle bucket and in the GitHub repository, then deleted. A person's erased data can remain in these encrypted backups until they expire. We do not restore a backup over an erased account.
+- Daily database backups are encrypted. Backups are kept for 30 days, in the Oracle bucket and in the GitHub repository, then deleted. GitHub may hold removed files for a short time after that. A person's erased data can remain in these encrypted backups until they expire. We do not restore a backup over an erased account.
 - The admin access log is kept for 12 months.
 
 ## Your rights, and leaving

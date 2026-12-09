@@ -12,8 +12,9 @@ Files: `deploy/backup.sh`, `deploy/restore-test.sh`, `deploy/writ-backup.service
   It cannot read the file back, because the private key is not on the VM. The restore test (step 8) is what proves a backup can be restored.
 - The dump is encrypted with the **public** gpg key. The private key is never on the VM, so a break-in on the VM cannot read old backups.
 - The encrypted file goes to the Oracle bucket (a pre-authenticated write URL; it can write, not read or list) and to the backup repo
-  (newest 14 files, history squashed to one commit so the repo does not grow). The newest 7 files also stay in `/srv/writ/backups`.
+  (newest 30 files, history squashed to one commit so the repo does not grow). The newest 7 files also stay in `/srv/writ/backups`.
 - If one destination fails, the other still runs, and the script ends with an error.
+- Retention in one place (the privacy notice quotes it, so change both together): Oracle bucket 30 days (lifecycle rule, set by hand in step 3), GitHub repo newest 30 files (30 days, `KEEP_GIT` in `deploy/backup.sh`), VM newest 7 files.
 
 ## What is in it, and what is not
 - In: every table in `public` (all Writ data) and `auth` (users, password hashes, identities). Treat the file as secret even though it is encrypted.

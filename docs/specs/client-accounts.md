@@ -86,6 +86,7 @@ Each line gets a test. "DB" is a pgTAP file in `supabase/tests/database/`, "Web"
 28. Only the client owner can request, cancel or list deletions for people in their client. Others fail with "Only a client owner can delete accounts." and nothing changes. Test: DB.
 29. The client check runs first. A target outside the requester's client, or an unknown id, fails with "Person not found." and nothing changes. The message does not say whether the person exists or was erased. The old message "This account is already erased." is shown only after the client check passes. Test: DB.
 30. The client owner cannot be the target of a deletion, by anyone in the app. Message: "The client owner cannot be deleted. Ask Writ to close the client." Test: DB.
+30a. A platform admin who is a member of the client cannot be the target of a deletion request either. Message: "A Writ admin cannot be deleted here. Ask Writ." Nothing changes (no ban, no erase date). Test: DB (`14_deletion_skips_platform_admins.test.sql`).
 31. A request, cancel and erase behave as in `account-deletion.md` (30 days, ban, audit, scrub) once criteria 28 to 30 pass. The old rule "requester must own every company of the person" is removed. Test: DB (existing files 06 to 08, updated).
 32. Audit rows get a `client_id`. The client owner reads the rows of their client. Nobody else does, except admins. Test: DB.
 33. The Team page shows "Deletion requests" and "Delete account" to the client owner only. A company owner who is not the client owner sees neither. Test: Web.
