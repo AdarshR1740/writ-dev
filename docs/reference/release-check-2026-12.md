@@ -80,3 +80,61 @@ Read-only subagent reviews of the merged work, by phase (9 Dec 2026). They were 
 
 - Web: lint, typecheck, 430 tests, build passed. Deno: `deno check` exit 0, 265 tests passed. MCP server: 166 tests passed (before the last edits, which did not touch it).
 - Not run after the fixes: pgTAP and Playwright (no change to the database or the browser flows). The CI run on the pull request will run them.
+
+## 10.3 Definition of done, walked for this release
+
+Walked 9 Dec 2026 against `definition-of-done.md` (25 items), on `main` at `c258cdb`. Claude lists; the owner decides if it is done.
+"Proof" is a command run this session, a file that exists, or a result in section 10.1 or 10.2.
+
+| # | Item | Status | Proof or reason |
+|---|---|---|---|
+| 1 | Each spec criterion has a passing test | done | Per feature in the PRs; full runs in 10.1 |
+| 2 | Full suite passes | done | 10.1: web 422 then 430, MCP 166, deno 254 then 265, pgTAP 252, Playwright 6; CI on `main` `c258cdb` is `success` (`gh run list`, run 48304092385) |
+| 3 | Lint and types pass | done | 10.1 and "Checks after the fixes" |
+| 4 | `diff-reviewer` reviewed | done | 10.2. Reviews ran by phase after merge, not before each commit. Ignored findings are in "Left open on purpose" |
+| 5 | No package added without approval | not verified | Approvals are in `docs/decisions/package-approvals.md`. Dependabot bumps (for example `pdfjs-dist` 5 to 6) were merged as upgrades, not new packages. A full diff of every lockfile was not done |
+| 6 | No secrets; `.env.example` updated | done | `git grep` for key, JWT and private-key patterns found nothing. `USER_CALLS_PER_MINUTE` and `PINNED_FETCH` are in `supabase/functions/.env.example` |
+| 7 | Small commits, `type: message`, feature branch | done, with one note | Every commit since 1 Dec is typed except Dependabot titles ("Bump ..."), which the bot writes |
+| 8 | Loading, empty and error states seen | not verified | `ui-check-2026-12-07.md` scanned 14 screens; error boundary added in PR 47 was not seen on the live site |
+| 9 | Save, reopen, clear, counts match | not verified | Playwright covers sign-in, list, new piece, sign-out only (10.1) |
+| 10 | Running actions animate and have Stop | done, with a gap | Stop exists. Focus is lost when Run and Stop swap (open gap, 10.2) |
+| 11 | Keyboard use and axe pass | done, with a gap | axe runs in Playwright (`web/e2e/helpers.ts`), 6 of 6 passed. Modal focus trap fixed in PR 47. Not tested by hand on the live site |
+| 12 | Owner looked at the local instance | **owner to prove** | Claude cannot see the owner's screen |
+| 13 | Labels plain | done | `ui-check-2026-12-07.md`: no unnamed buttons or links |
+| 14 | `secure-reviewer` reviewed | done | 10.2: phase 3 and 9.9. Other auth or input work was in those phases |
+| 15 | Input validated, data encrypted, logs hold no personal data | done | Provider keys stored encrypted (`PRIVACY.md`). PR 47: database messages no longer logged. Gap: `piece_events` scrub covers 5 keys (10.2) |
+| 16 | Spec states what data is stored and why | done | `PRIVACY.md`, "What we store, and why" |
+| 17 | New migration; no applied one edited | done | Newest is `20261219000000_deletion_skips_platform_admins.sql`; `git diff c258cdb~30 c258cdb -- supabase/migrations` shows only added files |
+| 18 | Rollback possible; no column dropped with its last use | done, with a note | Migrations are not rolled back by the scripts (`production-only-for-now.md`). No column drop was found in the 9.9 review |
+| 19 | PR open and CI green | done | PRs 45, 46, 47 merged with CI green |
+| 20 | Checked on staging | **not applicable by decision** | `docs/decisions/production-only-for-now.md`: no staging until the first outside user. Owner to confirm |
+| 21 | README deploy steps and rollback current | done | `README.md` line 78 and `docs/hosting.md` ("To go back by hand: `./deploy/rollback.sh`") |
+| 22 | Health check, monitoring, backup, restore tested | done, owner to confirm | `/healthz` returned `c258cdb` (handoff note). Restore test recorded 2026-12-07 in `docs/reference/backup.md` (22 pieces, 63 sections, 2 users, no errors). Repeat due about 7 Mar 2027. Disaster restore is not rehearsed |
+| 23 | Docs changed where behaviour changed | done | PR 47 updated `backup.md`, `runbook.md`, `PRIVACY.md`, this note, the checklist |
+| 24 | Lessons asked for | done | 11 lessons written to the brain's `lessons.md` (not committed there) |
+| 25 | `HANDOFF.md` written | done | Written, git-ignored |
+
+Summary: 19 done (4 of them with a gap or note: 7, 10, 11, 18), 1 done pending owner confirmation (22), 1 owner proof (12), 1 not applicable by decision (20), 3 not verified (5, 8, 9).
+
+## 10.4 Audit re-run
+
+Re-run 9 Dec 2026 against `docs/AUDIT-philosophies.md` (112 issue IDs) and `docs/AUDIT-fix-checklist.md`. It was a coverage check, not a second full code read.
+
+- Checklist: 98 items ticked, 4 open (9.10, 10.3, 10.4, 10.5). Item 0.1 was `[~]`; it is now ticked (below).
+- 0.1 proof: `gh api repos/:owner/:repo/rulesets` shows the ruleset "Protect main", enforcement `active`, with rules `pull_request`, `required_status_checks` (`web`, `mcp-server`, `edge-functions`), `non_fast_forward` and `deletion`.
+- 102 of 112 audit IDs appear in the checklist. The other 10 need no fix item:
+
+| ID | Reason no item exists |
+|---|---|
+| G1, F1 | History: early work went straight to `main`. Since the ruleset, all work goes through pull requests (45, 46, 47) |
+| F3 | Points to G9 (`HANDOFF.md` handling), which is closed |
+| C8 | Tests now gate the merge through CI; the deploy also runs them |
+| A10 | Observation: two ways of pinning; works |
+| D5 | Observation: migration churn, not a rule break |
+| D6 | Observation: Supabase runs each file as one unit. Not verified; pgTAP applies all 51 migrations to a fresh database (10.1) |
+| O8 | Observation: build on a small VM; swap workaround is in `hosting.md` |
+| S4 | Minor: old commit style differs |
+| X14 | Observation: `claimsOf` runs only after Supabase accepts the token; code order enforces it |
+
+- Still open with a written reason: 9.10 (India data law, decided 9 Dec 2026) and the "Left open on purpose" table in 10.2.
+- Not re-verified in this pass: anything on the live site beyond `/healthz`, and the three "not verified" items in 10.3 (5, 8, 9).
