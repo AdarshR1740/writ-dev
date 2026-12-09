@@ -86,8 +86,10 @@ echo "Building ${NEW:0:7}..."
 # The health check reads this file: it must answer with the commit that was just built.
 printf '%s\n' "$NEW" > "$DIR/web/dist/healthz"
 
+# From here the folder is about to be served: a signal must not remove it. (ERR stays until the switch has happened.)
+trap - HUP INT TERM
 switch_to "$DIR"
-trap - ERR HUP INT TERM
+trap - ERR
 restart_mcp
 
 echo "Checking that ${NEW:0:7} is live..."
