@@ -24,6 +24,10 @@ mcp_ok() {
   curl -fsS --max-time 5 http://127.0.0.1:3100/healthz >/dev/null 2>&1
 }
 
+# A release folder counts only if its web build finished. A deploy cut off mid-build (for example the ssh session dropped)
+# can leave a folder without one; rollback must never switch to it.
+release_built() { [ -f "$1/web/dist/index.html" ]; }
+
 # Point /srv/writ/current at a release folder in one step.
 switch_to() {
   ln -sfn "$1" "$CURRENT.new" && mv -T "$CURRENT.new" "$CURRENT"

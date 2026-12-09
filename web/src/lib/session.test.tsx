@@ -7,6 +7,8 @@ const sb = vi.hoisted(() => ({
   session: null as { user: { id: string } } | null,
   memberships: [] as unknown[],
   queryError: null as { message: string } | null,
+  profile: { data: null, error: { message: "no profile set" } } as { data: { client_id: string; client_role: string } | null; error: { message: string } | null },
+  admin: false,
   listener: null as ((event: string, s: unknown) => void) | null,
   unsubscribe: vi.fn(),
 }));
@@ -21,11 +23,13 @@ vi.mock("./supabase", () => ({
         return { data: { subscription: { unsubscribe: sb.unsubscribe } } };
       },
     },
+    rpc: async () => ({ data: sb.admin }),
     from: () => {
       const q = {
         select: () => q,
         eq: () => q,
         order: async () => ({ data: sb.memberships, error: sb.queryError }),
+        maybeSingle: async () => sb.profile,
       };
       return q;
     },
@@ -46,6 +50,8 @@ describe("SessionProvider", () => {
     sb.session = null;
     sb.memberships = [];
     sb.queryError = null;
+    sb.profile = { data: null, error: { message: "no profile set" } };
+    sb.admin = false;
     sb.unsubscribe.mockClear();
     localStorage.clear();
   });
@@ -125,6 +131,23 @@ describe("SessionProvider", () => {
     await waitFor(() => expect(result.current.companies).toEqual([]));
     expect(result.current.session).toBeNull();
     expect(result.current.ready).toBe(true);
+  });
+
+  it("does not keep one person's client role for the next person when the client load fails", async () => {
+    sb.session = { user: { id: "u1" } };
+    sb.profile = { data: { client_id: "k1", client_role: "owner" }, error: null };
+    sb.admin = true;
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.clientRole).toBe("owner"));
+    expect(result.current.isAdmin).toBe(true);
+    // A second person signs in with no sign-out between, and both client reads fail.
+    sb.session = { user: { id: "u2" } };
+    sb.profile = { data: null, error: { message: "down" } };
+    sb.admin = false;
+    act(() => sb.listener!("SIGNED_IN", sb.session));
+    await waitFor(() => expect(result.current.session?.user.id === "u2" && result.current.ready).toBe(true));
+    expect(result.current.clientRole).toBeNull();
+    expect(result.current.isAdmin).toBe(false);
   });
 
   it("stops listening when it is removed", async () => {

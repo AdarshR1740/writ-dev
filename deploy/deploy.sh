@@ -72,7 +72,13 @@ DIR="$RELEASES/$NEW"
 rm -rf "$DIR"
 git worktree prune
 git worktree add --detach "$DIR" "$NEW" >/dev/null
-trap 'if [ -n "$OLD" ]; then echo "Deploy failed; still serving ${OLD:0:7}."; else echo "Deploy failed; nothing is being served yet."; fi; git worktree remove --force "$DIR" 2>/dev/null || true' ERR
+cleanup_failed() {
+  if [ -n "$OLD" ]; then echo "Deploy failed; still serving ${OLD:0:7}."; else echo "Deploy failed; nothing is being served yet."; fi
+  git worktree remove --force "$DIR" 2>/dev/null || true
+}
+trap cleanup_failed ERR
+# A dropped ssh session or Ctrl-C does not fire ERR: clean up the half-built folder here, then stop.
+trap 'cleanup_failed; exit 1' HUP INT TERM
 
 echo "Building ${NEW:0:7}..."
 ( cd "$DIR/web" && npm ci --no-audit --no-fund && npm test && npm run build )
@@ -80,6 +86,8 @@ echo "Building ${NEW:0:7}..."
 # The health check reads this file: it must answer with the commit that was just built.
 printf '%s\n' "$NEW" > "$DIR/web/dist/healthz"
 
+# From here the folder is about to be served: a signal must not remove it. (ERR stays until the switch has happened.)
+trap - HUP INT TERM
 switch_to "$DIR"
 trap - ERR
 restart_mcp

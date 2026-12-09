@@ -28,6 +28,8 @@ SCHEMAS="${SCHEMAS:-public auth}"
 CT=$(command -v docker || command -v podman || true)
 [ -n "$CT" ] || { echo "Neither docker nor podman is installed."; exit 1; }
 [ -n "${OCI_PAR_URL:-}" ] || [ -n "${GIT_REMOTE:-}" ] || { echo "Set OCI_PAR_URL or GIT_REMOTE, or the backup stays only on this machine."; exit 1; }
+# Checked here, with the other settings. Inside the push function, an unset key would stop the whole script with no summary.
+[ -z "${GIT_REMOTE:-}" ] || [ -n "${GIT_SSH_KEY:-}" ] || { echo "GIT_REMOTE is set but GIT_SSH_KEY is not."; exit 1; }
 
 umask 077
 TMP=$(mktemp -d)
@@ -67,7 +69,7 @@ if [ -n "${GIT_REMOTE:-}" ]; then
     local w="$TMP/repo" heads
     local known="${GIT_KNOWN_HOSTS:-/srv/writ/backup-known_hosts}"
     [ -r "$known" ] || { echo "No $known file (docs/reference/backup.md, step 4)."; return 1; }
-    export GIT_SSH_COMMAND="ssh -i ${GIT_SSH_KEY:?GIT_SSH_KEY is not set} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known"
+    export GIT_SSH_COMMAND="ssh -i $GIT_SSH_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known"
     # Only a repo with no branches counts as empty. Any other failure (network, key) stops here, before anything is forced.
     heads=$(git ls-remote --heads "$GIT_REMOTE" 2>/dev/null) || { echo "Cannot read the backup repo."; return 1; }
     if [ -z "$heads" ]; then

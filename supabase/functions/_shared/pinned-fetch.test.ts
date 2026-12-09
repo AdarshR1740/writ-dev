@@ -1,6 +1,6 @@
 // Run with: deno test --allow-env --allow-net=127.0.0.1,192.0.2.1 supabase/functions/_shared/
 import assert from "node:assert/strict";
-import { ConnectError, pinnedRequest, readResponse, resolvePublic, safeFetch } from "./pinned-fetch.ts";
+import { ConnectError, pinnedRequest, pinningOffAllowed, readResponse, resolvePublic, safeFetch } from "./pinned-fetch.ts";
 import { UserError } from "./cors.ts";
 
 const enc = new TextEncoder();
@@ -175,4 +175,27 @@ Deno.test("pinnedRequest: an abort during a slow connect is honoured", async () 
   const t = Date.now();
   await assert.rejects(() => pinnedRequest(new URL("http://example.test/"), { ip: "192.0.2.1", signal: AbortSignal.timeout(300) }));
   assert.ok(Date.now() - t < 3000);
+});
+
+/** Runs `fn` with these environment values (undefined removes one), then puts the old values back. */
+function withEnv(values: Record<string, string | undefined>, fn: () => void) {
+  const before = Object.fromEntries(Object.keys(values).map((k) => [k, Deno.env.get(k)]));
+  const set = (o: Record<string, string | undefined>) => { for (const [k, v] of Object.entries(o)) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v); };
+  set(values);
+  try { fn(); } finally { set(before); }
+}
+
+Deno.test("pinningOffAllowed: PINNED_FETCH=off is ignored on a real server", () => {
+  withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: "https://abc.supabase.co" }, () => assert.equal(pinningOffAllowed(), false));
+  withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: undefined }, () => assert.equal(pinningOffAllowed(), false));
+});
+
+Deno.test("pinningOffAllowed: honoured in the tests and on this machine (a Docker name such as kong is not enough)", () => {
+  withEnv({ PINNED_FETCH: "off", WRIT_TEST: "1", SUPABASE_URL: "https://abc.supabase.co" }, () => assert.equal(pinningOffAllowed(), true));
+  withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: "http://127.0.0.1:54321" }, () => assert.equal(pinningOffAllowed(), true));
+  withEnv({ PINNED_FETCH: "off", WRIT_TEST: undefined, SUPABASE_URL: "http://kong:8000" }, () => assert.equal(pinningOffAllowed(), false));
+});
+
+Deno.test("pinningOffAllowed: never on unless PINNED_FETCH is off", () => {
+  withEnv({ PINNED_FETCH: undefined, WRIT_TEST: "1", SUPABASE_URL: "http://127.0.0.1:54321" }, () => assert.equal(pinningOffAllowed(), false));
 });

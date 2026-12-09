@@ -57,22 +57,39 @@ export function CopyButton({ text, label = "Copy", disabled = false, title }: { 
 /** Open modals, oldest first. Escape closes only the newest. */
 const openModals: object[] = [];
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // What had focus before the dialog opened (usually the button that opened it), to give focus back on close. Read during the
+  // first render: a control with autoFocus takes focus when React commits, before any effect runs.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   useEffect(() => {
     const me = {};
     openModals.push(me);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && openModals[openModals.length - 1] === me && onCloseRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (openModals[openModals.length - 1] !== me) return;
+      if (e.key === "Escape") { onCloseRef.current(); return; }
+      if (e.key !== "Tab" || !ref.current) return;
+      // Keep Tab inside the dialog: from the last control go to the first, and back.
+      const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (items.length === 0) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      const inside = ref.current.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener("keydown", onKey);
     // Focus once, on open. A control that asks for focus itself (autoFocus) keeps it.
     if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       openModals.splice(openModals.indexOf(me), 1);
+      if (opener?.isConnected) opener.focus();
     };
-  }, []);
+  }, [opener]);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>

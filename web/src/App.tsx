@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { configured, supabase } from "./lib/supabase";
 import { SessionProvider, useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UnsavedResult } from "./components/UnsavedResult";
 import { WarningNotice } from "./components/WarningNotice";
 import { AuthPage } from "./pages/AuthPage";
@@ -55,7 +56,10 @@ export function App() {
   }
   return (
     <SessionProvider>
-      <Routed />
+      {/* The last net: a failure outside any screen shows a message, not a blank page. */}
+      <ErrorBoundary>
+        <Routed />
+      </ErrorBoundary>
       <UnsavedResult />
       <WarningNotice />
     </SessionProvider>
@@ -64,6 +68,7 @@ export function App() {
 
 function Routed() {
   const { session, ready, companies, company, clientRole, isAdmin } = useSession();
+  const { pathname } = useLocation();
 
   if (!ready) return <div className="auth"><Loading /></div>;
 
@@ -103,6 +108,7 @@ function Routed() {
             path="*"
             element={
               <Layout key={company!.id}>
+                <ErrorBoundary resetKey={pathname}>
                 <Suspense fallback={<Loading />}>
                 <Routes>
                   {/* Writing is home; the house file is the context behind it. */}
@@ -129,6 +135,7 @@ function Routed() {
                   <Route path="*" element={<Navigate to="/pieces" replace />} />
                 </Routes>
                 </Suspense>
+                </ErrorBoundary>
               </Layout>
             }
           />

@@ -28,8 +28,12 @@ if [ -n "$WANT" ]; then
   matches=$(ls -1d "$RELEASES/$WANT"*/ 2>/dev/null || true)
   [ "$(printf '%s\n' "$matches" | grep -c .)" = 1 ] || { echo "\"$WANT\" does not match exactly one release."; exit 1; }
   TARGET=$(readlink -f "$matches")
+  release_built "$TARGET" || { echo "That release has no finished build, so it cannot be served."; exit 1; }
 else
-  TARGET=$({ ls -1dt "$RELEASES"/*/ 2>/dev/null || true; } | while read -r d; do [ "$(readlink -f "$d")" = "$SERVING" ] || { echo "$(readlink -f "$d")"; break; }; done)
+  # The newest release that is not being served and has a finished build.
+  TARGET=$({ ls -1dt "$RELEASES"/*/ 2>/dev/null || true; } | while read -r d; do
+    [ "$(readlink -f "$d")" = "$SERVING" ] || ! release_built "$d" || { echo "$(readlink -f "$d")"; break; }
+  done)
 fi
 [ -n "$TARGET" ] || { echo "There is no other release to go back to."; exit 1; }
 [ "$TARGET" != "$SERVING" ] || { echo "That release is already being served."; exit 1; }

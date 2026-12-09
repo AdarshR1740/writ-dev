@@ -77,16 +77,24 @@ describe("CORS origins", () => {
 
 describe("log helpers", () => {
   it("keeps only a short code and message", () => {
-    const err = Object.assign(new Error("x".repeat(500)), { code: "23505", details: "email=a@b.c", hint: "secret" });
+    const err = Object.assign(new Error("x".repeat(500)), { code: "ECONNRESET", details: "email=a@b.c", hint: "secret" });
     const info = errorInfo(err);
-    expect(info).toEqual({ name: "Error", code: "23505", message: "x".repeat(200) });
+    expect(info).toEqual({ name: "Error", code: "ECONNRESET", message: "x".repeat(200) });
+    expect(JSON.stringify(info)).not.toContain("a@b.c");
+  });
+
+  it("drops the message of a database error, which can quote the refused value", () => {
+    const err = Object.assign(new Error('duplicate key value violates unique constraint (email)=(a@b.c)'), { code: "23505", details: "email=a@b.c" });
+    const info = errorInfo(err);
+    expect(info).toEqual({ name: "Error", code: "23505", message: "(database error: message not logged)" });
     expect(JSON.stringify(info)).not.toContain("a@b.c");
   });
 
   it("handles plain objects and strings", () => {
-    expect(errorInfo({ code: "42P01", message: "relation missing", extra: "drop me" })).toEqual({
-      name: "Error", code: "42P01", message: "relation missing",
+    expect(errorInfo({ code: "custom_code", message: "relation missing", extra: "drop me" })).toEqual({
+      name: "Error", code: "custom_code", message: "relation missing",
     });
+    expect(errorInfo({ code: "42P01", message: "relation \"x\" does not exist" }).message).toBe("(database error: message not logged)");
     expect(errorInfo("boom")).toEqual({ name: "Error", message: "boom" });
   });
 

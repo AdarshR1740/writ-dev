@@ -186,15 +186,15 @@ Rules for the fix pass:
 - [x] 9.7 Review `docs/feature-audit.md` and `docs/design-critique.md`: close or move open items [S5].
 - [x] 9.8 Write `PRIVACY.md` (what is stored, why, deletion) and terms of service [L1, L6]. Needs you. Drafted 8 Dec 2026 in `PRIVACY.md` and `TERMS.md` (they name admin access). The `[CONFIRM]` marks are filled (8 Dec 2026). Pages `/privacy` and `/terms` and footer links merged (PR 45), deployed and checked live on 9 Dec 2026. The drafts do not claim India-law compliance; that is the 9.10 check with a professional.
 - [x] 9.9 Build an account and data deletion flow (spec first), per 0.8 [L2, D8]. 🔒 Spec approved (`docs/specs/account-deletion.md`). (Done 8 Dec 2026: merged in PR 40, then moved to the client owner by `docs/specs/client-accounts.md` steps 4 to 8, PR 43; CI `database` and `e2e` passed; deployed with migrations 20261214 to 20261218; the `writ-erase` timer is installed on the VM, ran by hand with `Erased accounts: 0`, linger on. Checked in the app: the client owner label, `/admin`, the access log, and a test client invite.)
-- [ ] 9.10 Check India's data protection law with a professional before launch [L3]. Needs you.
+- [ ] 9.10 Check India's data protection law with a professional before launch [L3]. Needs you. Left open on purpose (decided 9 Dec 2026): the privacy notice and terms are live as drafts, with no claim of India-law compliance. Do this check later, before the first outside client.
 - [x] 9.11 Add a `LICENSE` that reserves all rights (the repo is public, not open source); check licenses of web packages [L4].
-- [ ] 9.12 Check `docs/prompts.md` and `skills/content-strategy` for copied text [L5]. Needs you.
-- [ ] 9.13 Write the lessons: add an entry for each past mistake that needs a rule (reserved word "both", lock bugs, hook comments without ESLint) to the brain's `lessons.md`, after you approve [F2]. Needs you.
+- [x] 9.12 Check `docs/prompts.md` and `skills/content-strategy` for copied text [L5]. (Done 9 Dec 2026, on the owner's word: the text was written by the owner and Claude, with no copying from other repos, courses or people. Not checked by a tool. The skill is a template of the owner's own personal skill.)
+- [x] 9.13 (Done 9 Dec 2026: 11 entries written to the brain's `lessons.md` after approval; 3 more were skipped because they already have rules.) Write the lessons: add an entry for each past mistake that needs a rule (reserved word "both", lock bugs, hook comments without ESLint) to the brain's `lessons.md`, after you approve [F2]. Needs you.
 
 ## Phase 10. Close out
 
-- [ ] 10.1 Run the full suite, lint, `deno check`, Playwright and `npm audit`; record the commands and results.
-- [ ] 10.2 Run `diff-reviewer` on each branch and `secure-reviewer` on phases 3 and 9.9.
+- [x] 10.1 Run the full suite, lint, `deno check`, Playwright and `npm audit`; record the commands and results. (Done 9 Dec 2026; results in `docs/reference/release-check-2026-12.md`.)
+- [x] 10.2 Run `diff-reviewer` on each branch and `secure-reviewer` on phases 3 and 9.9. (Done 9 Dec 2026, by phase because every branch is merged. 10 findings fixed on `fix/review-findings`; the rest are listed with reasons in `docs/reference/release-check-2026-12.md`.)
 - [ ] 10.3 Walk `definition-of-done.md` for the release; list each item as done, not applicable, or not verified.
 - [ ] 10.4 Re-run this audit; confirm each item above is closed or has a written reason.
 - [ ] 10.5 Write `HANDOFF.md` if the session ends mid-phase (kept out of git).

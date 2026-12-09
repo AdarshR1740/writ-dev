@@ -98,9 +98,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     let live = true;
+    // A different person: never show the last person's client role or admin rights while this load runs, or if it fails.
+    setClient({ clientId: null, clientRole: null, isAdmin: false });
     Promise.all([
       refreshCompanies().catch(() => setCompanies([])),
-      // One retry; if it still fails the earlier state stays, so a client owner is not sent to a dead end.
+      // One retry. If it still fails, the client role stays empty until the next refresh (the earlier person's is cleared above).
       refreshClient().catch(() => refreshClient()).catch(() => {}),
     ]).finally(() => { if (live) setLoadedFor(userId); });
     return () => { live = false; };
