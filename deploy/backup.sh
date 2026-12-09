@@ -20,7 +20,7 @@ set -a; . "$ENV_FILE"; set +a
 GNUPGHOME="${GNUPGHOME:-/srv/writ/backup-gnupg}"; export GNUPGHOME
 LOCAL_DIR="${LOCAL_DIR:-/srv/writ/backups}"
 KEEP_LOCAL="${KEEP_LOCAL:-7}"
-KEEP_GIT="${KEEP_GIT:-14}"
+KEEP_GIT="${KEEP_GIT:-30}"   # one file a day: 30 files = 30 days, the same as the Oracle bucket rule
 PG_IMAGE="${PG_IMAGE:-docker.io/library/postgres:17}"   # pg_dump must be at least the server's major version
 SCHEMAS="${SCHEMAS:-public auth}"
 [[ "$KEEP_LOCAL" =~ ^[1-9][0-9]*$ && "$KEEP_GIT" =~ ^[1-9][0-9]*$ ]] || { echo "KEEP_LOCAL and KEEP_GIT must be whole numbers of 1 or more."; exit 1; }

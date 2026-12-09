@@ -134,7 +134,7 @@ One new migration, numbered after the highest in `supabase/migrations/` (check w
 - Missed `role = 'editor'` check: an owner is blocked from an editor action. Mitigation: one test per check in criterion 2, and a repo grep in review.
 - Security definer functions write to `auth`: a mistake could scrub the wrong user. Mitigation: owner check inside, one target id, DB tests for each criterion, secure-reviewer before commit.
 - A ban blocks new sign-ins and refresh. A session token already issued still works until it expires (the Supabase default is 1 hour). Accepted. Say so in the runbook.
-- Backups: Oracle dumps expire after 30 days (lifecycle rule). The private `writ-backups` GitHub repo keeps only the last 14 files (history is squashed by `deploy/backup.sh`). So old dumps hold the data for at most 30 days. State this in `PRIVACY.md`.
+- Backups: Oracle dumps expire after 30 days (lifecycle rule). The private `writ-backups` GitHub repo keeps only the last 30 files (history is squashed by `deploy/backup.sh`). So old dumps hold the data for at most 30 days. State this in `PRIVACY.md`.
 - Locking by ban: if the sign-in block fails to apply, the person can still sign in. Mitigation: criterion 10 refuses to mark the profile.
 - Wrong person deleted: 30 days to cancel. The audit row says who asked.
 
@@ -150,5 +150,5 @@ One commit per step, on branch `feat/account-deletion`. The migration ships in t
 ## Open questions
 None. Resolved by the owner on 2026-12-08:
 1. The `owner` role is per company, with the "all companies" rule in criterion 6.
-2. Backups: state the real retention in `PRIVACY.md` (Oracle 30 days; the `writ-backups` repo keeps the last 14 files, history squashed). No pruning item is needed.
+2. Backups: state the real retention in `PRIVACY.md` (Oracle 30 days; the `writ-backups` repo keeps the last 30 files, history squashed). No pruning item is needed.
 3. The lock message tells the person to ask their owner. It does not show an email.

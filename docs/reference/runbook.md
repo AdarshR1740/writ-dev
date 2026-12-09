@@ -89,7 +89,7 @@ Spec: `docs/specs/client-accounts.md` (criteria 28 to 32) and `docs/specs/accoun
    then `systemctl --user daemon-reload && systemctl --user enable --now writ-erase.timer`.
 6. A locked person's open session still works until its token expires (about 1 hour). The ban stops sign-in and refresh.
 7. Backups made before the erase still hold the old data until they expire (see `docs/reference/backup.md`: Oracle 30 days, the
-   private repo keeps the last 14 files).
+   private repo keeps the last 30 files).
 
 ## Incident log
 
