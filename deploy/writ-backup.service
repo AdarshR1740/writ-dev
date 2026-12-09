@@ -4,6 +4,8 @@ Description=Writ database backup (encrypted, to Oracle and GitHub)
 
 [Service]
 Type=oneshot
+# A hung container run must not hang forever (the run takes about a minute).
+TimeoutStartSec=30m
 ExecStart=/usr/bin/bash /srv/writ/repo/deploy/backup.sh
 # Small on purpose: jobdeck shares this machine. pg_dump itself runs in a container, outside this limit.
 MemoryMax=300M
