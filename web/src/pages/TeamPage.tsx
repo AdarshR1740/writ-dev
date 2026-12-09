@@ -12,6 +12,7 @@ const KNOWN_DELETE_ERRORS = [
   "Only a client owner can delete accounts.",
   "Person not found.",
   "The client owner cannot be deleted. Ask Writ to close the client.",
+  "A Writ admin cannot be deleted here. Ask Writ.",
   "This account is already erased.",
 ];
 /** Show the database's own sentence when it is one of ours; otherwise the plain failure line. */
