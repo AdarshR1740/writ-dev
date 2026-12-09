@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { UserError } from "./cors.ts";
+import { checkUserLimit } from "./rate-limit.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -14,6 +15,9 @@ export async function requireUser(req: Request): Promise<{ id: string; email: st
   if (!token) throw new UserError("Sign in first.", 401);
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) throw new UserError("Your session has expired. Sign in again.", 401);
+  // After the token is checked, so the count belongs to a real person. A loop or a runaway script is slowed down here.
+  const wait = checkUserLimit(data.user.id);
+  if (wait > 0) throw new UserError(`Too many requests. Wait ${wait} seconds and try again.`, 429);
   return { id: data.user.id, email: data.user.email ?? "" };
 }
 
