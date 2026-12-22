@@ -14,7 +14,7 @@ import { LockBanner } from "../LockBanner";
 import { isDeleting } from "../../lib/deleting";
 import { ContractResults } from "./ContractResults";
 import { SectionRail } from "./SectionRail";
-import { SectionChecks, type GrammarFix } from "./SectionChecks";
+import { openProseFlags, proseKey, SectionChecks, type GrammarFix } from "./SectionChecks";
 import { itemScope, useItems } from "./useItems";
 
 export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled, allSections }: { piece: Piece; section: Section; recipe: Recipe; onChanged: () => void; onNext?: () => void; nextDisabled?: boolean; allSections: Section[] }) {
@@ -22,6 +22,8 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
   const [savedText, setSavedText] = useState(section.content);
   const [saving, setSaving] = useState(false);
   const [fixes, setFixes] = useState<GrammarFix[] | null>(null);
+  // "Reads well" flags the writer accepted or ignored. Kept while this section is open.
+  const [ignoredProse, setIgnoredProse] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -136,8 +138,9 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
 
   // A tick shows only while the text is exactly what the check ran on.
   const unchanged = text === section.content && !(saves.rev === section.content_rev && saves.n > 0);
+  const openProse = openProseFlags(section, text, ignoredProse);
   // Open flags from the checks, counted where the writer is looking.
-  const flagCount = (fixes?.length ?? 0) + (section.fact_check?.flags.length ?? 0)
+  const flagCount = (fixes?.length ?? 0) + (section.fact_check?.flags.length ?? 0) + openProse.length
     + (section.contract_check?.results.filter((r) => r.status !== "met").length ?? 0);
 
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
@@ -190,7 +193,7 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
                   clearedAt.current += 1;
                   if (timer.current) window.clearTimeout(timer.current);
                   // The checks described the old text, so they go with it.
-                  must(await supabase.from("piece_sections").update({ content: "", ai_draft: null, grammar_check: null, fact_check: null, contract_check: null }).eq("id", section.id).select("id"));
+                  must(await supabase.from("piece_sections").update({ content: "", ai_draft: null, grammar_check: null, fact_check: null, prose_check: null, contract_check: null }).eq("id", section.id).select("id"));
                   setText("");
                   setSavedText("");
                   setConflict(null);
@@ -255,7 +258,7 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
 
         {!written && (
           <SectionChecks section={section} recipe={recipe} allSections={allSections} text={text} setText={setText} unsaved={unsaved} unchanged={unchanged}
-            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} setNote={setNote} onChanged={onChanged} draftText={draftText} number={number} />
+            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])} setNote={setNote} onChanged={onChanged} draftText={draftText} number={number} />
         )}
         {written && section.contract_check && <ContractResults results={section.contract_check.results} />}
       </div>

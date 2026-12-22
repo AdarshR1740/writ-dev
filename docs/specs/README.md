@@ -15,6 +15,7 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [piece-research](piece-research.md) | Web research, quotes, review, library |
 | [analysis-and-outline](analysis-and-outline.md) | Gap analysis, outline, sub-headings |
 | [section-writing](section-writing.md) | Section research, brief, writing, checks |
+| [readable-drafts](readable-drafts.md) | Developed prose in AI drafts, reasons in talking points, the "Reads well" check |
 | [sign-off-and-provenance](sign-off-and-provenance.md) | Sign-off, provenance summary, locking a finished piece |
 | [voice-memory](voice-memory.md) | Voice rules, learn from a piece |
 | [workflow-recipes](workflow-recipes.md) | Per-format recipes and templates |

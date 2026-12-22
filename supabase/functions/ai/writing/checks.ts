@@ -9,6 +9,7 @@ import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { assemble } from "../../_shared/assemble.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { str, obj, list, pieceFor, sectionFor, task } from "./common.ts";
+import { sectionGuide } from "./section.ts";
 
 // Checks on the writer's text
 // ---------------------------------------------------------------------------
@@ -106,6 +107,82 @@ export async function prepareFacts(userId: string, body: AiBody): Promise<Prepar
       };
       await admin.from("piece_sections").update({ fact_check: result }).eq("id", section.id);
       await logEvent(piece, userId, "fact_check_run", { section: section.id, flags: result.flags.length });
+      return { ...result, cost_usd: cost, model };
+    });
+}
+
+export const PROSE_SYSTEM = `ROLE
+You check whether a section reads as developed prose or as planning notes. You suggest small edits, and the writer accepts or ignores each one. There is no score.
+
+WHAT YOU RECEIVE
+- <talking_points> or <brief>: the notes the section was planned from.
+- <section_research> (or <approved_research>): numbered approved items.
+- <core_voice>, <format_profile>, <voice_memory>: how the company writes.
+- <written_section>: the text to check.
+
+WHAT TO FLAG
+- "fragment": a line in a paragraph or list item that is not a full sentence and reads as clipped.
+- "copied_note": a sentence that repeats a note's wording with little change, so it reads as a label or an instruction.
+- "unexplained": a main point that is stated without saying why it matters to the reader or what follows from it, when the text around it does not make that plain.
+- "jump": two neighbouring sentences or paragraphs with no clear link, or a run of short, flat statements that reads as a list of notes.
+
+DO NOT FLAG
+- Headings, table cells, code, quotes, and the words of a bold label.
+- Short lines that are clear and deliberate, or that the company's voice or format profile asks for.
+- Grammar, facts, tone, length, or a sentence you would only word differently.
+
+STEPS
+1. Read the whole section first, as its reader would.
+2. Find the passages that most hurt the reading. Flag at most 8, one kind each. Flag each problem once.
+3. For each, write the smallest edit that fixes it, in the company's voice.
+
+OUTPUT (for each flag)
+- kind: "fragment", "copied_note", "unexplained" or "jump".
+- original: the passage to replace, copied EXACTLY from <written_section>, Markdown marks included, and long enough to appear only once.
+- issue: one plain sentence saying what is wrong.
+- replacement: the new passage, in Markdown. Keep every fact, figure, name and link. Use only facts that are in the text or the research. If the fix needs a reason that is in neither the text, the notes nor the research, leave this empty and end "issue" with one question to the writer.
+
+If the section reads well, return an empty list.`;
+
+export const PROSE_KINDS = ["fragment", "copied_note", "unexplained", "jump"] as const;
+export type ProseKind = typeof PROSE_KINDS[number];
+export interface ProseFlag { kind: ProseKind; original: string; issue: string; replacement: string }
+
+const proseSchema = obj({
+  flags: list(obj({ kind: { type: "string", enum: [...PROSE_KINDS] }, original: str, issue: str, replacement: str })),
+});
+
+/** Keeps the flags that can be shown and applied: the passage is in the text exactly once, the edit changes it, and no two overlap. */
+export function usableProseFlags(raw: ProseFlag[], text: string): ProseFlag[] {
+  const kept: { at: number; end: number; flag: ProseFlag }[] = [];
+  for (const f of raw) {
+    const at = f.original.trim() ? text.indexOf(f.original) : -1;
+    if (at < 0 || text.indexOf(f.original, at + 1) >= 0) continue;
+    if (!f.issue.trim() || f.original === f.replacement) continue;
+    const end = at + f.original.length;
+    if (kept.some((k) => at < k.end && k.at < end)) continue;
+    kept.push({ at, end, flag: { kind: f.kind, original: f.original, issue: f.issue.trim(), replacement: f.replacement.trim() ? f.replacement : "" } });
+    if (kept.length === 8) break;
+  }
+  return kept.sort((a, b) => a.at - b.at).map((k) => k.flag);
+}
+
+export async function prepareProse(userId: string, body: AiBody): Promise<Prepared> {
+  const { piece, section } = await sectionFor(userId, body);
+  // A workflow saved before this check existed has no switch for it, which counts as on (as in the web app).
+  requireStep(piece, setting<boolean | undefined>(piece, "checks.prose") !== false, "The Reads well check");
+  if (!section.content.trim()) throw new UserError("Write the section first.");
+  // The notes cite research by the numbers the draft used, so the same items are sent (as in prepareDraft).
+  const single = setting<string>(piece, "outline.mode") === "off";
+  const context = await contextFor(piece, [single ? "piece_items" : "section_items", "core_voice", "format_profile", "voice_memory"], section);
+  const { guide } = await sectionGuide(piece, section);
+  const user = `${context}\n\n${guide}\n\n<written_section>\n${section.content}\n</written_section>`;
+  return task<{ flags: ProseFlag[] }>("prose_check", "reason", piece, userId,
+    (await promptSet(piece.company_id))("prose", PROSE_SYSTEM), user, proseSchema, 1500, async (data, cost, model) => {
+      const result = { checked_at: new Date().toISOString(), rev: section.content_rev, flags: usableProseFlags(data.flags, section.content) };
+      const { error } = await admin.from("piece_sections").update({ prose_check: result }).eq("id", section.id);
+      if (error) throw error;
+      await logEvent(piece, userId, "prose_check_run", { section: section.id, flags: result.flags.length });
       return { ...result, cost_usd: cost, model };
     });
 }

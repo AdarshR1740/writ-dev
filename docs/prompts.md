@@ -70,6 +70,7 @@ The `ai` tasks live in `supabase/functions/ai/`. Research lives in `supabase/fun
 | 11 | AI draft (secondary) | `section_draft` / `DRAFT_SYSTEM` | Section, outline, section research, core voice, format profile, voice memory, brief | write | Opens with the `answer:` point and names the source of each figure in the text. |
 | 12 | Image prompts | `image_prompts` / `IMAGE_PROMPTS_SYSTEM` | Brief, contract, visual style, caption | write | **New:** 3 tool-neutral image prompt variations (literal, metaphor, graphic) for image generators. |
 | 13 | Grammar check | `grammar_check` / `GRAMMAR_SYSTEM` | The text only | extract | No change. |
+| 13b | Reads well check | `prose_check` / `PROSE_SYSTEM` | Talking points or brief, research, core voice, format profile, voice memory, the written section | reason | Flags clipped lines, copied notes, points with no reason and missing links. No score. |
 | 14 | Fact check | `fact_check` / `FACT_SYSTEM` | Section research, the written section | reason | No change. |
 | 15 | Contract check (section and final) | `contract_check` / `CONTRACT_CHECK_SYSTEM` | Expectations owed, the text | reason | No change. |
 | 16 | SEO & GEO check, final | `seo_geo_check` (scope `final`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS.final` | Brief, contract, approved `[serp]` items, the full piece | reason | **New**, and it also writes a meta title and description. |
