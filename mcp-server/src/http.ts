@@ -144,7 +144,7 @@ export async function startHttp(cfg: HttpConfig, deps: HttpDeps = {}): Promise<S
     if (req.method !== "POST" || !isInitializeRequest(body)) return rpcError(res, 400, "Start with an initialize request.");
 
     if ([...sessions.values()].filter((x) => x.userId === caller.userId).length >= MAX_SESSIONS_PER_USER) {
-      return rpcError(res, 429, "Too many open Claude chats on Writ. Close some, or wait a while.");
+      return rpcError(res, 429, "Too many open AI chats on Writ. Close some, or wait a while.");
     }
     const lockId = `ai-${randomUUID()}`;
     const state = { token: bearer };

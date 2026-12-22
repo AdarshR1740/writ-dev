@@ -23,7 +23,7 @@ export function LockBanner({ holder, what, unsaved = false, problem = null, onTa
       <span className="small">
         <strong>{holderText(holder, what)}</strong>{" "}
         You can read it. {unsaved ? "Your latest changes are not saved. " : ""}
-        Wait until they finish, or take over{holder.kind === "ai" ? " (Claude's next save will then be refused)" : ""}.
+        Wait until they finish, or take over{holder.kind === "ai" ? " (the AI app's next save will then be refused)" : ""}.
       </span>
       {problem && <span className="small" style={{ color: "var(--flag)" }}>{problem}</span>}
       <span className="spacer" />
