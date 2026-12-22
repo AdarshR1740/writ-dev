@@ -114,6 +114,7 @@ token (Supabase's OAuth server), separate from the app's sign-in; the server onl
    `https://antigravity.google/oauth-callback` (app, IDE and CLI) and `https://antigravity.google.com/oauth/callback` (remote agents).
    Add its client ID to `WRIT_OAUTH_CLIENT_IDS` in `/srv/writ/mcp.env`, after Claude's, with a comma between them, then run
    `systemctl --user restart writ-mcp`. The consent page allows only the addresses in `web/src/lib/oauthConsent.ts`.
+   Writ shows the app's Supabase name in edit locks ("Antigravity (for Priya)"), so give each app a name writers will know.
 
 ## Order when a change has a migration
 
