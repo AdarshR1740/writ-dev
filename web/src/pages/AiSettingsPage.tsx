@@ -31,6 +31,7 @@ const TASK_NAMES: Record<string, string> = {
   section_draft: "AI draft",
   grammar_check: "Grammar check",
   fact_check: "Fact check",
+  prose_check: "Reads well check",
   contract_check: "Scope check",
   learn_voice: "Voice learning",
   seo_geo_check: "SEO & GEO check",

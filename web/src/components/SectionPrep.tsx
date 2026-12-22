@@ -217,7 +217,7 @@ export function StartChoice({ canUseAi, onStart, onAi, onAll }: { canUseAi: bool
       <div className="start-choices">
         <div className="start-choice">
           <button type="button" className="btn btn-primary" onClick={onStart}>Start Writing</button>
-          <p className="small muted">Write each section yourself, in order, with its talking points and sources beside you. Grammar, fact and scope checks are there as you go.</p>
+          <p className="small muted">Write each section yourself, in order, with its talking points and sources beside you. Grammar, fact, Reads well and scope checks are there as you go.</p>
         </div>
         <div className="start-choice">
           <button type="button" className="btn" disabled={!canUseAi} onClick={onAi}>Write using AI</button>

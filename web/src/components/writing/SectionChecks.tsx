@@ -1,6 +1,6 @@
 import { formatCost } from "../../lib/format";
 import { useShowCosts } from "../../lib/showCosts";
-import { type FactFlag, type Section } from "../../lib/types";
+import { type FactFlag, type ProseFlag, type Section } from "../../lib/types";
 import { AiAction, CopyButton } from "../ui";
 import { type Recipe } from "../../lib/recipes";
 import { WriteLikeRow } from "../WriteLike";
@@ -15,8 +15,25 @@ export interface GrammarFix {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The advisory checks under the text (grammar, facts, scope), the "write like me" row and the copy buttons. */
-export function SectionChecks({ section, recipe, allSections, text, setText, unsaved, unchanged, lockedOut, fixes, setFixes, setNote, onChanged, draftText, number }: {
+const PROSE_LABEL: Record<ProseFlag["kind"], string> = {
+  fragment: "clipped",
+  copied_note: "reads like a note",
+  unexplained: "no reason given",
+  jump: "no link",
+};
+
+/** Names one flag of one run, so ignoring it does not hide the same passage when a later run flags it again. */
+export const proseKey = (section: Section, f: ProseFlag) => `${section.prose_check?.checked_at ?? ""}|${f.original}`;
+
+/**
+ * The "Reads well" flags still to look at: the passage is still in the text (once), its replacement is not there already
+ * (a replacement often keeps the passage and adds the reason), and the writer has not dealt with it.
+ */
+export const openProseFlags = (section: Section, text: string, ignored: string[]): ProseFlag[] =>
+  (section.prose_check?.flags ?? []).filter((f) => text.includes(f.original) && text.indexOf(f.original) === text.lastIndexOf(f.original) && !(f.replacement && text.includes(f.replacement)) && !ignored.includes(proseKey(section, f)));
+
+/** The advisory checks under the text (grammar, facts, reads well, scope), the "write like me" row and the copy buttons. */
+export function SectionChecks({ section, recipe, allSections, text, setText, unsaved, unchanged, lockedOut, fixes, setFixes, proseFlags, ignoreProse, setNote, onChanged, draftText, number }: {
   section: Section;
   recipe: Recipe;
   allSections: Section[];
@@ -28,6 +45,9 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
   lockedOut: boolean;
   fixes: GrammarFix[] | null;
   setFixes: (fixes: GrammarFix[] | null) => void;
+  /** The "Reads well" flags still open. */
+  proseFlags: ProseFlag[];
+  ignoreProse: (flag: ProseFlag) => void;
   setNote: (note: string | null) => void;
   onChanged: () => void;
   /** The whole piece as Markdown, for copying. */
@@ -39,6 +59,7 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
     !ran ? "never" : unchanged && rev === section.content_rev ? "current" : "stale";
   const grammarState = stateOf(Boolean(section.grammar_check), section.grammar_check?.rev);
   const factState = stateOf(Boolean(section.fact_check), section.fact_check?.rev);
+  const proseState = stateOf(Boolean(section.prose_check), section.prose_check?.rev);
   const contractState = stateOf(Boolean(section.contract_check), section.contract_check?.rev);
   const grammarFound = fixes?.length ?? section.grammar_check?.found ?? 0;
   const contractOpen = section.contract_check?.results.filter((r) => r.status !== "met").length ?? 0;
@@ -96,6 +117,32 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
                       <span className={`tag ${f.kind === "mismatch" ? "flag" : ""}`}>{f.kind}</span>
                       <q>{f.sentence}</q>
                       <span className="small muted">{f.issue}{f.item_id ? ` See item [${number(f.item_id)}].` : ""}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>}
+
+            {recipe.checks.prose && <li>
+              <div className="check-row">
+                <strong title="Finds passages that read like planning notes: clipped lines, points with no reason, missing links. No score.">Reads well</strong>
+                <CheckStatus state={proseState} summary={proseFlags.length > 0 ? `${plural(proseFlags.length, "passage", "passages")} to look at` : "nothing to look at"} />
+                <AiAction label={proseState === "never" ? "Run" : "Run again"} primary={false} small reasonAsTitle disabled={!text.trim() || unsaved}
+                  reason={!text.trim() ? "Write something first" : "Saving…"}
+                  payload={{ task: "prose_check", section_id: section.id }} onDone={onChanged} />
+              </div>
+              {proseFlags.length > 0 && (
+                <ul className="fixes">
+                  {proseFlags.map((f) => (
+                    <li key={f.original}>
+                      <span className="tag">{PROSE_LABEL[f.kind]}</span>
+                      {f.replacement ? <span><del>{f.original}</del> → <ins>{f.replacement}</ins></span> : <q>{f.original}</q>}
+                      <span className="small faint">{f.issue}</span>
+                      <span className="row" style={{ gap: 4 }}>
+                        {f.replacement && <button type="button" className="btn btn-small" disabled={lockedOut}
+                          onClick={() => { setText(text.replace(f.original, () => f.replacement)); ignoreProse(f); }}>Accept</button>}
+                        <button type="button" className="btn btn-quiet btn-small" onClick={() => ignoreProse(f)}>Ignore</button>
+                      </span>
                     </li>
                   ))}
                 </ul>

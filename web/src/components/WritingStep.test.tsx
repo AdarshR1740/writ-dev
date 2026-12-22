@@ -49,7 +49,7 @@ import { WritingStep } from "./WritingStep";
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: "s1", piece_id: "p1", position: 1, level: 2, depth: "standard", heading: "Why plans fail", purpose: "", expectation_ids: [], status: "writing",
-  brief: null, content: "", ai_draft: null, written_by: null, contract_check: null, fact_check: null, grammar_check: null, content_rev: 1,
+  brief: null, content: "", ai_draft: null, written_by: null, contract_check: null, fact_check: null, grammar_check: null, prose_check: null, content_rev: 1,
   structure: null, points: null, updated_at: "2026-03-01T00:00:00Z", ...over,
 });
 const contract: Contract = { piece_id: "p1", core_question: "Why?", expectations: [], confirmed_at: "2026-03-01T00:00:00Z" };

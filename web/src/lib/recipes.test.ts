@@ -45,6 +45,7 @@ describe("recipes", () => {
     const r = normalise({ base: "short_form", checks: { grammar: false } });
     expect(r.checks.grammar).toBe(false);
     expect(r.checks.fact).toBe(true);
+    expect(r.checks.prose).toBe(true);
     expect(r.outline.mode).toBe("off");
     expect(r.image_prompts.enabled).toBe(false);
   });
@@ -56,6 +57,11 @@ describe("recipes", () => {
         expect(presetFor(key).image_prompts.enabled, String(key)).toBe(false);
       }
     }
+  });
+
+  it("the Reads well check is off only where short lines are normal", () => {
+    const off = TEMPLATES.filter((k) => !presetFor(k).checks.prose);
+    expect(off).toEqual(["instagram_carousel", "linkedin_carousel", "x_thread", "short_video_script", "video_script", "webinar_outline"]);
   });
 
   it("every template in the picker has a preset of its own", async () => {

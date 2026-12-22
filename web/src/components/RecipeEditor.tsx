@@ -111,6 +111,7 @@ const MODULES: { title: string; lede: string; controls: Control[] }[] = [
     controls: [
       { path: "checks.grammar", label: "Grammar", kind: "bool" },
       { path: "checks.fact", label: "Facts against approved research", kind: "bool" },
+      { path: "checks.prose", label: "Reads well (developed prose, not notes)", kind: "bool" },
       { path: "checks.contract", label: "Scope check", kind: "bool" },
       { path: "checks.seo", label: "SEO", kind: "bool" },
       { path: "checks.geo", label: "GEO (AI answer engines)", kind: "bool" },

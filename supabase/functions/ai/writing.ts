@@ -20,7 +20,7 @@ export * from "./writing/learn.ts";
 export * from "./writing/images.ts";
 import { prepareAnalysis, prepareAnalysisFix, prepareAnalysisVerify } from "./writing/analysis.ts";
 import { prepareBrief, prepareDraft, prepareRevise, prepareSectionPoints, prepareVoice } from "./writing/section.ts";
-import { prepareContractCheck, prepareFacts, prepareGrammar } from "./writing/checks.ts";
+import { prepareContractCheck, prepareFacts, prepareGrammar, prepareProse } from "./writing/checks.ts";
 import { prepareImagePrompts } from "./writing/images.ts";
 import { prepareLearn } from "./writing/learn.ts";
 import { prepareOutline, prepareOutlineBuild, prepareStructure } from "./writing/outline.ts";
@@ -42,6 +42,7 @@ export const WRITING_TASKS: Record<string, (userId: string, body: AiBody) => Pro
   image_prompts: prepareImagePrompts,
   grammar_check: prepareGrammar,
   fact_check: prepareFacts,
+  prose_check: prepareProse,
   contract_check: prepareContractCheck,
   learn_voice: prepareLearn,
   seo_geo_check: prepareSeoGeo,

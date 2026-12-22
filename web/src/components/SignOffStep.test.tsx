@@ -41,7 +41,7 @@ import { provenance, SignOffStep } from "./SignOffStep";
 const section = (over: Partial<Section> = {}): Section => ({
   id: "s1", piece_id: "p1", position: 1, level: 2, depth: "standard", heading: "Why weekly", purpose: "", expectation_ids: [], status: "written",
   brief: null, content: "Weekly planning cut stock-outs.", ai_draft: null, written_by: "writer", contract_check: null, fact_check: null,
-  grammar_check: null, content_rev: 1, structure: null, updated_at: "2026-03-01T00:00:00Z", ...over,
+  grammar_check: null, prose_check: null, content_rev: 1, structure: null, updated_at: "2026-03-01T00:00:00Z", ...over,
 });
 // A format with a named sign-off, no final contract check and no customer approval, so each test switches on what it needs.
 const recipe = (over: Record<string, unknown> = {}) => ({

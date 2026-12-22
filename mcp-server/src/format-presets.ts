@@ -60,6 +60,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -123,6 +124,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -186,6 +188,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -249,6 +252,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -312,6 +316,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -380,6 +385,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -443,6 +449,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -513,6 +520,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": false,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -583,6 +591,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": false,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -652,6 +661,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": false,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -720,6 +730,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": false,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -790,6 +801,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": false,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -853,6 +865,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": true,
         "contract": true,
         "seo": true,
         "geo": true,
@@ -924,6 +937,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       "checks": {
         "grammar": true,
         "fact": true,
+        "prose": false,
         "contract": true,
         "seo": true,
         "geo": true,

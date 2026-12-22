@@ -54,6 +54,8 @@ const fullBlogWorkflow = (key) => {
     // The app's own rule (validate): outline suggestions need a free outline, so a fixed outline cannot have them.
     r.outline.ai_thread = false;
   }
+  // Slides, threads and scripts use short lines on purpose, so the "Reads well" check stays as the format has it.
+  r.checks.prose = own.checks.prose;
   r.checks.customer_approval = own.checks.customer_approval;
   r.signoff = JSON.parse(JSON.stringify(own.signoff));
   return r;
