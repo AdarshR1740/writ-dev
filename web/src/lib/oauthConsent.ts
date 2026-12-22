@@ -5,6 +5,9 @@
 const TRUSTED_CALLBACKS = [
   { host: "claude.ai", path: "/api/mcp/auth_callback" },
   { host: "claude.com", path: "/api/mcp/auth_callback" },
+  // Google Antigravity: the app, IDE and CLI, then its remote agents (https://antigravity.google/docs/build-mcp-servers/).
+  { host: "antigravity.google", path: "/oauth-callback" },
+  { host: "antigravity.google.com", path: "/oauth/callback" },
 ];
 
 export function isTrustedRedirect(uri: string): boolean {

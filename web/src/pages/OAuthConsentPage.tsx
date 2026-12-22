@@ -5,12 +5,12 @@ import { errorMessage, supabase } from "../lib/supabase";
 import { isTrustedRedirect } from "../lib/oauthConsent";
 import { ErrorText, Loading } from "../components/ui";
 
-/** Where Supabase sends a writer to approve or refuse an app (Claude) that wants to use their Writ account. */
+/** Where Supabase sends a writer to approve or refuse an app (Claude or Antigravity) that wants to use their Writ account. */
 export function OAuthConsentPage() {
   const [params] = useSearchParams();
   const id = params.get("authorization_id");
   const [details, setDetails] = useState<OAuthAuthorizationDetails | null>(null);
-  const [error, setError] = useState<string | null>(id ? null : "This page needs a sign-in request from Claude. Start again from Claude.");
+  const [error, setError] = useState<string | null>(id ? null : "This page needs a sign-in request from an app. Start again from that app.");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export function OAuthConsentPage() {
     let live = true;
     supabase.auth.oauth.getAuthorizationDetails(id).then(({ data, error: err }) => {
       if (!live) return;
-      if (err || !data) return setError(errorMessage(err ?? "This request has expired. Start again from Claude."));
+      if (err || !data) return setError(errorMessage(err ?? "This request has expired. Start again from the app."));
       if ("redirect_url" in data) { window.location.href = data.redirect_url; return; } // already approved before
       setDetails(data);
     });
@@ -41,7 +41,7 @@ export function OAuthConsentPage() {
   return (
     <div className="auth">
       <div className="auth-box stack">
-        <h1>Connect Claude to Writ</h1>
+        <h1>Connect an app to Writ</h1>
         {!details && !error && <Loading />}
         <ErrorText>{error}</ErrorText>
         {details && (
@@ -56,8 +56,8 @@ export function OAuthConsentPage() {
             <p className="small muted">It will return to: <span className="mono">{host}</span></p>
             {!trusted && (
               <p className="notice">
-                This is not Claude's address, so Writ will not connect it, whatever the app calls itself. If you did not start this from Claude,
-                close this page.
+                Writ does not know this address, so it will not connect the app, whatever the app calls itself. If you did not start this
+                yourself, close this page.
               </p>
             )}
             <div className="row" style={{ gap: 8 }}>
