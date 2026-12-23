@@ -29,3 +29,6 @@ web/test-results
 
 # Pre-migration safety copies (contain real data)
 backups/
+
+# Private content plan, story bank and tracker (not skills/content-strategy, which is tracked)
+/content-strategy/
