@@ -1,5 +1,5 @@
 import { researchLocked } from "../lib/stepViews";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { callFunction, errorMessage, supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
@@ -48,8 +48,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
 
   // The open card, by id, because the list re-sorts as items are decided. Null opens the first one.
   const [focusId, setFocusId] = useState<string | null>(null);
-  // The card the writer moved to, until the keyboard focus has followed. By id: React can still run the effect of an earlier
-  // render after the click, and that one must not use it up for the card that was open before.
+  // The card the writer moved to, until the keyboard focus has followed.
   const moveTo = useRef<string | null>(null);
   const [allInsights, setAllInsights] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -98,7 +97,8 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
   }, [setData, reload, lock.ensure, ordered, openCard]);
 
   // Keyboard review: j/k to move, a to approve, r to reject, u to undo.
-  useEffect(() => {
+  // A layout effect, like the one below: a key must act on the card that is open on screen, never on the one before it.
+  useLayoutEffect(() => {
     if (locked || !reviewing) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -117,7 +117,8 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     return () => document.removeEventListener("keydown", onKey);
   }, [ordered, focus, review, openCard, locked, reviewing]);
 
-  useEffect(() => {
+  // The scroll and the keyboard focus move in the same step that opens the card, not a moment later.
+  useLayoutEffect(() => {
     const card = document.getElementById(`item-${ordered[focus]?.id}`);
     card?.scrollIntoView({ block: "nearest" });
     // Never take the cursor from a text box, in this card or anywhere else, or from a button in this card.
