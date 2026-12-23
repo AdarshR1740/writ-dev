@@ -8,7 +8,7 @@ import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { type FamilyRow, sectionFamily } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
-import { str, obj, list, sectionFor, task } from "./common.ts";
+import { COMPANY_RULES_NOTE, str, obj, list, sectionFor, task } from "./common.ts";
 
 // Section brief: crisp bullets, never prose
 // ---------------------------------------------------------------------------
@@ -263,7 +263,7 @@ export const DRAFT_HEADINGS_NOTE = `HEADINGS
 The section's own heading (H2) is added separately: never write one, and never use "#" or "##". Organise the section with:
 - ### (H3) for each part of the section that stands on its own: a planned block of the kind steps, table, example, data, faq or subheading, or a group of points that belong to one planned sub-section. Open each with an H3 that names that part specifically, in plain words.
 - #### (H4) for a smaller part inside an H3, only when that part needs its own label.
-A short opening (an "answer" block or a first paragraph) comes before the first heading and has none. A section with only one or two small parts needs no headings. Headings are short noun phrases or plain statements, never "Introduction", "Overview" or "Conclusion", and never a question (a question belongs in an faq block, in bold).`;
+A short opening (an "answer" block or a first paragraph) comes before the first heading and has none. A section with only one or two small parts needs no headings. Headings are short noun phrases, plain statements or direct questions, never "Introduction", "Overview" or "Conclusion". Where the company's voice, voice memory or format profile says how to word headings, follow it: it wins over this rule. Otherwise use one style through the whole section. Inside an faq block, the questions stay in bold and are not headings.`;
 
 /**
  * Added to every draft prompt, also when the company has its own version of it: the notes are clipped on purpose (they are
@@ -300,7 +300,7 @@ This section's sub-headings (listed in <section>) are prepared separately, each 
 
 /** Replaces the headings note when the section is itself a sub-heading (H3): it never writes its own heading and never goes above H4. */
 export const DRAFT_SUBHEADING_NOTE = `SUB-HEADING SECTION
-This section is itself a sub-heading (H3) under a main heading. Its own heading is added separately: never write it, and never use "#", "##" or "###". Use #### (H4) only for a smaller part inside it that needs its own label; a planned block of the kind subheading is written as ####. A short opening comes first, with no heading.`;
+This section is itself a sub-heading (H3) under a main heading. Its own heading is added separately: never write it, and never use "#", "##" or "###". Use #### (H4) only for a smaller part inside it that needs its own label; a planned block of the kind subheading is written as ####. A short opening comes first, with no heading. Word a heading as a short noun phrase, a plain statement or a direct question, as the company's voice, voice memory or format profile asks, and never "Introduction", "Overview" or "Conclusion".`;
 
 /** Added to every draft prompt: sources are linked in the text, so the writer can open each one and decide whether to keep it. */
 export const DRAFT_LINKS_NOTE = `INLINE SOURCES
@@ -342,7 +342,7 @@ export async function prepareDraft(userId: string, body: AiBody): Promise<Prepar
   const points = hasPoints ? [true] : null;
   const parent = await hasSubHeadings(piece, section);
   const user = `${context}\n\n${guide}`;
-  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "");
+  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
   return task<{ text: string }>("section_draft", "write", piece, userId, draftSystem, user, obj({ text: str }), parent ? 1500 : points ? 3500 : 2500,
     async (data, cost, model) => {
       const patch: Record<string, unknown> = { ai_draft: data.text };
@@ -466,7 +466,7 @@ export async function prepareRevise(userId: string, body: AiBody): Promise<Prepa
     ? `section: the whole section may change.`
     : `${scope}: change only this passage.\n<passage>\n${excerpt.trim()}\n</passage>`;
   const user = `${context}\n\n${guide}\n\n<feedback>\n${feedback}\n</feedback>\n\n<scope>\n${scopeText}\n</scope>\n\n<text>\n${text}\n</text>`;
-  const system = `${(await promptSet(piece.company_id))("revise", REVISE_SYSTEM)}\n\n${DRAFT_LINKS_NOTE}`;
+  const system = `${(await promptSet(piece.company_id))("revise", REVISE_SYSTEM)}\n\n${DRAFT_LINKS_NOTE}\n\n${COMPANY_RULES_NOTE}`;
   return task<{ reply: string; edits: { original: string; replacement: string; reason: string }[] }>(
     "section_revise", "write", piece, userId, system, user, reviseSchema, 3000,
     async (data, cost, model) => {

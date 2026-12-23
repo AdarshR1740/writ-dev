@@ -267,7 +267,7 @@ server.registerTool("writ_save_outline", {
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     sections: z.array(z.object({
-      heading: z.string().describe("A specific heading, never Introduction, Overview or Conclusion"),
+      heading: z.string().describe("A specific heading, by default not Introduction, Overview or Conclusion"),
       purpose: z.string().optional().describe("One line: what this section tells the reader"),
       covers: z.array(z.number().int()).optional().describe("Numbers of the scope points (1, 2, ...) this section serves. Omit it on a section you keep (id) to leave what it covers as it is; send [] to clear it"),
       id: z.string().optional().describe("The section id, when keeping an existing section"),

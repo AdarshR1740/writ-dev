@@ -10,7 +10,7 @@ import { outlinePrefix } from "../../_shared/assemble.ts";
 import { BLOCK_TYPES, cleanBlocks, LEVEL_DEPTHS, normaliseLevels } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { type ThreadRow, describeThread, wantsWeb, webBlock, webLookup } from "../chat.ts";
-import { str, obj, list, pieceFor, task } from "./common.ts";
+import { COMPANY_RULES_NOTE, str, obj, list, pieceFor, task } from "./common.ts";
 
 // Outline (conversation, like the contract)
 // ---------------------------------------------------------------------------
@@ -23,6 +23,7 @@ WHAT YOU RECEIVE
 - <analysis>: whether the scope and research still match the original topic, where they drift from it, and gaps.
 - <approved_research>: numbered items.
 - <format_profile> (sometimes): how pieces in this format are usually organised.
+- <core_voice>, <voice_memory> (sometimes): how the company writes. Use them for headings and structure.
 - <current_outline> and <conversation>: the outline now, and what the writer and you have said, including earlier suggestions and anything found on the web.
 - <web_findings> (sometimes): what a web lookup found for the writer's last message.
 
@@ -38,7 +39,7 @@ STEPS
 
 RULES
 - Headings are specific to the sub-topic. Never use "Introduction", "Overview" or "Conclusion".
-- Use the format profile only for structure (how pieces open and are organised), not for wording.
+- Use the format profile for structure and headings (how pieces open, are organised and are headed). Do not copy sentences from it.
 - Don't plan word counts.
 - Use <web_findings> when they are given, and name the sites in plain words in "reply". Never state a fact from the web that is not in them. If the writer asked you to look something up and there are no findings, say the lookup did not run and ask them to tick "Search the web" under the message box and send it again. Do not pretend the web is unavailable.
 - Build on earlier suggestions and the writer's changes instead of starting over.
@@ -91,8 +92,8 @@ export async function prepareOutline(userId: string, body: AiBody): Promise<Prep
   // A lookup runs when the writer ticked "Search the web", asked for one in words, or the reply being retried had one.
   const lookup = askedFor !== "" && (body.web === true || wantsWeb(askedFor) || Boolean((lastAi?.payload as { web?: unknown } | null)?.web));
   const { data: current } = await sectionTexts<OutlineRowDb>(piece.id, "position, heading, purpose");
-  // Wiring: brief, contract, analysis, approved research, format profile. No core voice or memory.
-  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "format_profile"]);
+  // Wiring: brief, contract, analysis, approved research, core voice, format profile, voice memory (for headings and structure).
+  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "core_voice", "format_profile", "voice_memory"]);
   const convo = describeThread(history, message ? { role: "writer", content: message } : undefined);
   const user = `${context}
 
@@ -104,7 +105,7 @@ ${(current ?? []).map((s) => `${outlinePrefix(s, s.position)}${s.heading} (${s.p
 ${convo || "(No messages yet. Suggest a first outline.)"}
 </conversation>`;
   return task<{ reply: string; sections: { heading: string; purpose: string; expectations: number[]; level?: number; depth?: string }[] }>(
-    "outline_suggest", "reason", piece, userId, `${(await promptSet(piece.company_id))("outline", OUTLINE_SYSTEM)}\n\n${OUTLINE_LEVELS_NOTE}`, user, outlineSchema, 2500,
+    "outline_suggest", "reason", piece, userId, `${(await promptSet(piece.company_id))("outline", OUTLINE_SYSTEM)}\n\n${OUTLINE_LEVELS_NOTE}\n\n${COMPANY_RULES_NOTE}`, user, outlineSchema, 2500,
     async (data, cost, model, found) => {
       if (lastAi) await admin.from("thread_messages").delete().eq("id", lastAi.id);
       if (message) {
@@ -140,6 +141,7 @@ WHAT YOU RECEIVE
 - <analysis> (sometimes): an earlier check of the plan against the topic. Entries marked resolved or ignored are settled; use the rest only to see what the research now covers.
 - <approved_research>: numbered items. Build on what they say.
 - <format_profile> (sometimes): how pieces in this format are usually organised.
+- <core_voice>, <voice_memory> (sometimes): how the company writes. Use them for headings and structure.
 
 STEPS
 1. Choose the shape from the reader's intent:
@@ -153,7 +155,7 @@ STEPS
 
 RULES
 - Headings are specific to the sub-topic. Never use "Introduction", "Overview" or "Conclusion".
-- Use the format profile only for structure (how pieces open and are organised), not for wording.
+- Use the format profile for structure and headings (how pieces open, are organised and are headed). Do not copy sentences from it.
 - Use only subjects found in the brief, contract and approved research. Never invent a customer, a figure or a claim.
 - Don't plan word counts.
 - Use as few sections as serve every expectation, usually 4 to 8.
@@ -164,7 +166,7 @@ OUTPUT
 /** Added to the outline-building prompt in a free outline: where a section is a set of items, each gets a sub-heading (H3). */
 export const OUTLINE_BUILD_LEVELS_NOTE = `SUB-HEADINGS
 Each section also has "sub_headings": a list, usually empty. Give a section sub-headings (H3) only when it is made of parallel items that the reader will want covered one by one, in depth: each tool, technology, option, step or example. Then the section's own purpose covers just its short opening, and each sub-heading gets:
-- heading: specific to that item, never a question, never "Overview".
+- heading: specific to that item, as a statement or a question, never "Overview".
 - purpose: one line on what it tells the reader.
 - depth: short (a few lines), standard, or deep (a full deep dive with its own evidence and example). Give the items the reader cares about most a deep depth.
 Do not split a section that has one thing to say, and do not add sub-headings to cover the same ground twice. Most sections have none. At most 8 per section. Contract expectations belong to the main section, not its sub-headings.`;
@@ -181,13 +183,13 @@ export async function prepareOutlineBuild(userId: string, body: AiBody): Promise
   requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Outline");
   const { data: row } = await admin.from("pieces").select("stage, outline_confirmed_at").eq("id", piece.id).single();
   if (row?.stage !== "outline" || row.outline_confirmed_at) throw new UserError("The outline can be built while it is open.");
-  // Wiring: brief, contract, analysis, approved research, format profile. No voice or memory.
-  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "format_profile"]);
+  // Wiring: brief, contract, analysis, approved research, core voice, format profile, voice memory (for headings and structure).
+  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "core_voice", "format_profile", "voice_memory"]);
   // Sub-headings exist only in a free outline; any other outline gets main headings alone.
   const free = setting<string>(piece, "outline.mode") === "free";
   return task<{ sections: { heading: string; purpose: string; expectations: number[]; sub_headings?: { heading: string; purpose: string; depth: string }[] }[] }>(
     "outline_build", "reason", piece, userId,
-    `${(await promptSet(piece.company_id))("outline_build", OUTLINE_BUILD_SYSTEM)}${free ? `\n\n${OUTLINE_BUILD_LEVELS_NOTE}` : ""}`, context, outlineBuildSchema, free ? 4000 : 2500,
+    `${(await promptSet(piece.company_id))("outline_build", OUTLINE_BUILD_SYSTEM)}${free ? `\n\n${OUTLINE_BUILD_LEVELS_NOTE}` : ""}\n\n${COMPANY_RULES_NOTE}`, context, outlineBuildSchema, free ? 4000 : 2500,
     async (data, cost, model) => {
       let room = 40;
       const sections = data.sections
@@ -222,6 +224,7 @@ WHAT YOU RECEIVE
 - <brief>, <reader_contract>: the subject, the primary keyword and what the reader expects.
 - <analysis>, <approved_research>: what the research found, as numbered items.
 - <format_profile> (sometimes): how pieces in this format are usually organised.
+- <core_voice>, <voice_memory> (sometimes): how the company writes. Use them for headings and structure.
 - <search_landscape>: what ranking pages cover and skip, and what people ask.
 - <outline>: the sections, numbered, with their purpose.
 
@@ -275,8 +278,8 @@ export async function prepareStructure(userId: string, body: AiBody): Promise<Pr
   const { data: serp } = await admin.from("research_items").select("statement").eq("piece_id", piece.id)
     .eq("source_type", "serp").eq("status", "approved");
   const landscape = (serp ?? []).map((r) => `- ${r.statement}`).join("\n") || "(no search-landscape items were approved)";
-  // Wiring: brief, contract, analysis, approved research, format profile, outline. No voice or memory.
-  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "format_profile"]);
+  // Wiring: brief, contract, analysis, approved research, core voice, format profile, voice memory, outline.
+  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "core_voice", "format_profile", "voice_memory"]);
   // With only_missing, sections that already have sub-sections are left exactly as they are: they are shown for context
   // and only the ones without any are planned.
   const onlyMissing = body.only_missing === true;
@@ -293,7 +296,8 @@ export async function prepareStructure(userId: string, body: AiBody): Promise<Pr
     + (onlyMissing ? "\n\nSOME SECTIONS ARE ALREADY PLANNED\nPlan only the sections marked [PLAN THIS ONE]. Sections marked [already planned] stay as they are: use them to avoid repeating the same shape, and return no entry for them." : "")
     + (secs.some((s) => s.level === 3)
       ? "\n\nSUB-HEADINGS\nA line marked (sub-heading) is a sub-heading (H3) under the main heading above it. Plan it like any section. A main heading that has sub-headings needs blocks only for its own short opening (usually an answer or a paragraph): never plan a sub-heading's content inside its main heading."
-      : "");
+      : "")
+    + `\n\n${COMPANY_RULES_NOTE}`;
   return task<{ sections: { position: number; blocks: { type: string; note: string }[] }[] }>(
     "outline_structure", "reason", piece, userId, system, user, structureSchema, 2500,
     async (data, cost, model) => {

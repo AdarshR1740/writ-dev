@@ -6,6 +6,7 @@
 import { admin } from "../_shared/supabase.ts";
 import { consolidateTemplate, CONTRACT_LITE, CONTRACT_SYSTEM, EXTRACT_SYSTEM } from "./prompts.ts";
 import { WEB_LOOKUP_SYSTEM } from "./chat.ts";
+import { COMPANY_RULES_NOTE } from "./writing/common.ts";
 import {
   ANALYSIS_FIX_SYSTEM,
   ANALYSIS_VERIFY_SYSTEM,
@@ -204,8 +205,8 @@ export const ENTRIES: Entry[] = [
     title: "Create the outline from the scope and research",
     when: "On the Outline step, when you press Create outline after the benchmark. It is followed by \"Improve section structure\" below.",
     tier: "reason",
-    receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Format style profile"],
-    units: [{ key: "outline_build", label: "Prompt", text: OUTLINE_BUILD_SYSTEM, locked: [{ label: "Added in a free outline: sub-headings (H3)", text: OUTLINE_BUILD_LEVELS_NOTE }] }],
+    receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Core voice", "Format style profile", "Voice memory"],
+    units: [{ key: "outline_build", label: "Prompt", text: OUTLINE_BUILD_SYSTEM, locked: [{ label: "Added in a free outline: sub-headings (H3)", text: OUTLINE_BUILD_LEVELS_NOTE }, { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }] }],
   },
   {
     id: "outline_suggest",
@@ -213,8 +214,8 @@ export const ENTRIES: Entry[] = [
     title: "Suggest the outline",
     when: "On the Outline step, in the conversation with the AI.",
     tier: "reason",
-    receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Format style profile", "The conversation"],
-    units: [{ key: "outline", label: "Prompt", text: OUTLINE_SYSTEM, locked: [{ label: "Always added: sub-headings (H3)", text: OUTLINE_LEVELS_NOTE }] }],
+    receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Core voice", "Format style profile", "Voice memory", "The conversation"],
+    units: [{ key: "outline", label: "Prompt", text: OUTLINE_SYSTEM, locked: [{ label: "Always added: sub-headings (H3)", text: OUTLINE_LEVELS_NOTE }, { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }] }],
   },
   {
     id: "section_points",
@@ -259,6 +260,7 @@ export const ENTRIES: Entry[] = [
         { label: "Always added: develop the notes into full prose", text: DRAFT_PROSE_NOTE },
         { label: "Always added: sources are linked in the text", text: DRAFT_LINKS_NOTE },
         { label: "Added when the section has talking points", text: DRAFT_POINTS_NOTE },
+        { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE },
       ],
     }],
   },
@@ -273,7 +275,7 @@ export const ENTRIES: Entry[] = [
       key: "revise",
       label: "Prompt",
       text: REVISE_SYSTEM,
-      locked: [{ label: "Always added: sources are linked in the text", text: DRAFT_LINKS_NOTE }],
+      locked: [{ label: "Always added: sources are linked in the text", text: DRAFT_LINKS_NOTE }, { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }],
     }],
   },
   {
@@ -297,7 +299,7 @@ export const ENTRIES: Entry[] = [
     when: "On the Image prompts step, when you press Write 3 prompts or Redo this one.",
     tier: "write",
     receives: ["Brief", "Scope", "Visual style", "The caption text"],
-    units: [{ key: "image_prompts", label: "Prompt", text: IMAGE_PROMPTS_SYSTEM }],
+    units: [{ key: "image_prompts", label: "Prompt", text: IMAGE_PROMPTS_SYSTEM, locked: [{ label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }] }],
   },
   {
     id: "grammar_check",
@@ -324,7 +326,7 @@ export const ENTRIES: Entry[] = [
     when: "On the Writing step, when you run Reads well.",
     tier: "reason",
     receives: ["The talking points (or the brief)", "Approved research", "Core voice", "Format style profile", "Voice memory", "Your section text"],
-    units: [{ key: "prose", label: "Prompt", text: PROSE_SYSTEM }],
+    units: [{ key: "prose", label: "Prompt", text: PROSE_SYSTEM, locked: [{ label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }] }],
   },
   {
     id: "contract_check",
@@ -359,7 +361,7 @@ export const ENTRIES: Entry[] = [
     title: "Improve section structure",
     when: "On the Outline step, when you press Improve structure, and right after Create outline. It plans what goes under each heading; the writer edits it.",
     tier: "reason",
-    receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Format style profile", "Approved search-landscape findings", "The outline"],
+    receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Core voice", "Format style profile", "Voice memory", "Approved search-landscape findings", "The outline"],
     units: [{
       key: "structure",
       label: "Prompt",
@@ -367,7 +369,7 @@ export const ENTRIES: Entry[] = [
       locked: [{
         label: "Added when only some sections need sub-sections (Define sub-sections)",
         text: "SOME SECTIONS ARE ALREADY PLANNED\nPlan only the sections marked [PLAN THIS ONE]. Sections marked [already planned] stay as they are: use them to avoid repeating the same shape, and return no entry for them.",
-      }],
+      }, { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }],
     }],
   },
   {

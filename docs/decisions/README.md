@@ -33,6 +33,7 @@ Other decision files, written after the split, have no number.
 | 23 | Section structure and AI fixes for SEO/GEO gaps (user requests) | [23-section-structure-and-ai-fixes-for-seo-geo-gaps-us.md](23-section-structure-and-ai-fixes-for-seo-geo-gaps-us.md) |
 | 24 | The AI conversation behaves like a chat (user request) | [24-the-ai-conversation-behaves-like-a-chat-user-reque.md](24-the-ai-conversation-behaves-like-a-chat-user-reque.md) |
 | 25 | Instagram image post: workflow (user decisions, 2026-11-20) | [25-instagram-image-post-workflow-user-decisions-2026.md](25-instagram-image-post-workflow-user-decisions-2026.md) |
+| 26 | The company's rules win over Writ's own (user decision, 2026-12-23) | [26-the-companys-rules-win-over-writs-own.md](26-the-companys-rules-win-over-writs-own.md) |
 | | Package approvals | [package-approvals.md](package-approvals.md) |
 | | Production only for now | [production-only-for-now.md](production-only-for-now.md) |
 | | Licence: public repository, all rights reserved | [licence-and-public-repo.md](licence-and-public-repo.md) |

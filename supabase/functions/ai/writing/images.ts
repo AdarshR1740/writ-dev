@@ -7,7 +7,7 @@ import { contextFor, logEvent } from "../../_shared/context.ts";
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
-import { str, obj, list, pieceFor, task } from "./common.ts";
+import { COMPANY_RULES_NOTE, str, obj, list, pieceFor, task } from "./common.ts";
 
 // Image prompts: 3 tool-neutral variations (literal, metaphor, graphic)
 // ---------------------------------------------------------------------------
@@ -102,7 +102,7 @@ export async function prepareImagePrompts(userId: string, body: AiBody): Promise
 
   const context = await contextFor(piece, ["brief", "contract", "visual_style"]);
   const user = `${context}\n\n<caption>\n${caption}\n</caption>\n\nAspect ratio: ${format}${only ? `\n\nGenerate ONLY the "${only}" variant (exactly 1 variant in the list).` : "\n\nGenerate exactly 3 variants: literal, metaphor and graphic in that order."}`;
-  const system = (await promptSet(piece.company_id))("image_prompts", IMAGE_PROMPTS_SYSTEM);
+  const system = (await promptSet(piece.company_id))("image_prompts", IMAGE_PROMPTS_SYSTEM) + `\n\n${COMPANY_RULES_NOTE}`;
 
   return task<{ variants: { kind: "literal" | "metaphor" | "graphic"; shows: string; prompt: string }[] }>(
     "image_prompts", "write", piece, userId, system, user, imagePromptsSchema, 3000,
