@@ -87,3 +87,168 @@ describe("RichEditor toolbar", () => {
     expect((screen.getByRole("button", { name: /^Bold/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe("Find and replace", () => {
+  const find = () => screen.getByLabelText("Find") as HTMLInputElement;
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const status = () => screen.getByRole("status").textContent;
+  const marks = (e: ReturnType<typeof open>) => [...e.dom.querySelectorAll(".find-match")].map((m) => m.textContent);
+  const start = (value: string, query: string) => {
+    const e = open(value);
+    fireEvent.keyDown(e.dom, { key: "h", ctrlKey: true });
+    type("Find", query);
+    return e;
+  };
+
+  it("finds every match, whatever its case or formatting, and leaves the text alone", () => {
+    const text = "Writer and **wr**iter\n\n- writer\n\n| writer | b |\n| --- | --- |\n| c | d |";
+    const e = open(text);
+    const before = e.now();
+    e.press(/^Find and replace/);
+    expect(document.activeElement).toBe(find());
+    type("Find", "WRITER");
+    expect(status()).toBe("1 of 4");
+    expect(marks(e).join("")).toBe("Writerwriterwriterwriter");
+    expect(e.now()).toBe(before);
+    type("Find", "nothing");
+    expect(status()).toBe("No results");
+    expect((screen.getByRole("button", { name: "Replace all" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+  it("reads the search as plain text, and never across two paragraphs", () => {
+    start("a.b (c) axb\n\nend", "a.b (");
+    expect(status()).toBe("1 of 1");
+    type("Find", "bend");
+    expect(status()).toBe("No results");
+  });
+  it("finds text after a line break or an emoji in the right place", () => {
+    const e = start("\u{1F600} one  \ntwo", "two");
+    type("Replace with", "2");
+    e.press(/^Replace$/);
+    expect(e.dom.textContent).toBe("\u{1F600} one2");
+  });
+  it("goes to the next and previous match, around the ends", () => {
+    start("a b a b a", "a");
+    fireEvent.keyDown(find(), { key: "Enter" });
+    expect(status()).toBe("2 of 3");
+    fireEvent.keyDown(find(), { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(find(), { key: "Enter", shiftKey: true });
+    expect(status()).toBe("3 of 3");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(status()).toBe("1 of 3");
+  });
+  it("replaces one match at a time, not the text it just put in", () => {
+    const e = start("cat cat cat", "cat");
+    type("Replace with", "cat cat");
+    e.press(/^Replace$/);
+    expect(e.now()).toBe("cat cat cat cat");
+    expect(status()).toBe("3 of 4");
+    e.press(/^Undo/);
+    expect(e.now()).toBe("cat cat cat");
+  });
+  it("replaces all in one step to undo, and says how many", () => {
+    const e = start("cat, Cat and **cat**", "cat");
+    act(() => { e.dom.editor.commands.insertContentAt(1, "My "); });
+    type("Replace with", "dog");
+    e.press(/^Replace all$/);
+    expect(e.now()).toBe("My dog, dog and **dog**");
+    expect(status()).toBe("3 replaced");
+    expect(document.activeElement).toBe(find());
+    e.press(/^Undo/);
+    expect(status()).toMatch(/of 3$/);
+    expect(e.now()).toBe("My cat, Cat and **cat**");
+  });
+  it("keeps the link and formatting, and deletes with an empty replacement", () => {
+    const e = start("[**old** site](https://a.b) x", "old");
+    type("Replace with", "new");
+    e.press(/^Replace all$/);
+    expect(e.now()).toContain("https://a.b");
+    expect(e.dom.querySelector("a strong")?.textContent).toBe("new");
+    type("Find", " x");
+    type("Replace with", "");
+    e.press(/^Replace all$/);
+    expect(e.dom.textContent).toBe("new site");
+  });
+  it("follows edits made while it is open", () => {
+    const e = start("cat", "cat");
+    act(() => { e.dom.editor.commands.insertContentAt(1, "cat "); });
+    expect(status()).toBe("2 of 2");
+  });
+  it("searches for the selected word, keeps the search on Ctrl+H in the box, and closes on Escape", () => {
+    const e = open("Alpha **Beta** Beta");
+    e.put("Beta");
+    act(() => { e.dom.editor.commands.setTextSelection({ from: 7, to: 11 }); });
+    fireEvent.keyDown(e.dom, { key: "h", ctrlKey: true });
+    expect(find().value).toBe("Beta");
+    expect(status()).toBe("1 of 2");
+    type("Find", "Alpha");
+    expect(fireEvent.keyDown(find(), { key: "h", ctrlKey: true })).toBe(false);
+    expect(find().value).toBe("Alpha");
+    type("Find", "Beta");
+    fireEvent.keyDown(find(), { key: "Escape" });
+    expect(screen.queryByLabelText("Find")).toBeNull();
+    expect(marks(e)).toEqual([]);
+    const { from, to } = e.dom.editor.state.selection;
+    expect(e.dom.editor.state.doc.textBetween(from, to)).toBe("Beta");
+  });
+  it("does not search for the whole text when all of it is selected", () => {
+    const e = open("Alpha\n\nBeta");
+    act(() => { e.dom.editor.commands.selectAll(); });
+    fireEvent.keyDown(e.dom, { key: "h", ctrlKey: true });
+    expect(find().value).toBe("");
+  });
+  it("closes when the section is locked", () => {
+    const { rerender } = render(<RichEditor value="cat" onChange={() => {}} label="Text" />);
+    const dom = screen.getByRole("textbox", { name: "Text" });
+    fireEvent.keyDown(dom, { key: "h", ctrlKey: true });
+    type("Find", "cat");
+    rerender(<RichEditor value="cat" onChange={() => {}} label="Text" readOnly />);
+    expect(screen.queryByLabelText("Find")).toBeNull();
+    expect(dom.querySelector(".find-match")).toBeNull();
+    fireEvent.keyDown(dom, { key: "h", ctrlKey: true });
+    expect(screen.queryByLabelText("Find")).toBeNull();
+  });
+});
+
+describe("Loading text", () => {
+  // The editor lines up a table's columns when it writes it out, so its form of this text differs from the stored one.
+  const text = "Alpha\n\nBeta\n\n| a | b |\n| --- | --- |\n| long cell | d |";
+  const setup = (readOnly = false) => {
+    const onChange = vi.fn();
+    const view = (value: string, ro = readOnly) => <RichEditor value={value} onChange={onChange} label="Text" readOnly={ro} />;
+    const { rerender } = render(view(text));
+    const dom = screen.getByRole("textbox", { name: "Text" }) as HTMLElement & { editor: Editor };
+    return { onChange, dom, show: (value: string, ro?: boolean) => rerender(view(value, ro)) };
+  };
+  it("opens with the cursor at the start, and does not count as an edit", () => {
+    const e = setup();
+    expect(e.dom.editor.state.selection.from).toBe(1);
+    expect(e.onChange).not.toHaveBeenCalled();
+  });
+  it("does not count locking and unlocking as an edit, and can be edited after", () => {
+    const e = setup(true);
+    expect(e.dom.getAttribute("contenteditable")).toBe("false");
+    e.show(text, false);
+    expect(e.dom.getAttribute("contenteditable")).toBe("true");
+    expect(e.onChange).not.toHaveBeenCalled();
+    act(() => { e.dom.editor.commands.insertContentAt(1, "My "); });
+    expect(e.onChange).toHaveBeenCalledTimes(1);
+  });
+  it("keeps the selected passage when it is given its own form of the text (Revise does this first)", () => {
+    const e = setup();
+    act(() => { e.dom.editor.commands.setTextSelection({ from: 1, to: 6 }); });
+    e.show(e.dom.editor.getMarkdown());
+    const { from, to } = e.dom.editor.state.selection;
+    expect([from, to]).toEqual([1, 6]);
+  });
+  it("keeps the cursor where it was when the text changes from outside", () => {
+    const e = setup();
+    act(() => { e.dom.editor.commands.setTextSelection(3); });
+    e.show(text.replace("Beta", "Gamma"));
+    expect(e.dom.textContent).toContain("Gamma");
+    expect(e.dom.editor.state.selection.from).toBe(3);
+    act(() => { e.dom.editor.commands.setTextSelection(12); });
+    e.show("Hi");
+    expect(e.dom.editor.state.selection.from).toBe(3);
+    expect(e.onChange).not.toHaveBeenCalled();
+  });
+});

@@ -10,7 +10,7 @@ The section editor has the text tools a writer expects from Google Docs, and wha
 2. Lists inside lists, quotes, underline, strikethrough and H5 in the Complete draft view, the signed-off view, and the HTML, Markdown and Word exports.
 3. Heading levels that depend on the format: a one-section format has the piece's title (H1) above the text.
 
-Not in scope: text alignment and indented paragraphs (Markdown cannot hold them), text colour and fonts, find and replace.
+Not in scope: text alignment and indented paragraphs (Markdown cannot hold them), text colour and fonts. Find and replace came later: `find-replace.md`.
 
 ## Acceptance criteria
 1. The style menu offers normal text and only the headings the section may use: H2 to H5 in a one-section format, H3 to H5 in a section, H4 and H5 in a sub-heading. The format's outline setting decides, not the number of sections.
@@ -27,6 +27,8 @@ Not in scope: text alignment and indented paragraphs (Markdown cannot hold them)
    Test: `web/src/components/WritingStep.test.tsx`
 7. AI drafts and revisions of a one-section piece use ## for main parts, in the app and in the connector. A post, caption, script or email has no headings.
    Test: `supabase/functions/ai/prompts.golden.test.ts`, `mcp-server/src/writ.test.ts`. What the model does with it: none.
+8. Opening a section, clicking in it, or locking and unlocking it is not an edit: nothing is saved and its checks stay current. The cursor starts at the beginning, and stays in place when the text changes from outside.
+   Test: `web/src/components/RichEditor.test.tsx`
 
 ## Data
 No migration. Section text stays Markdown. Underline is stored as `<u>`, because Markdown has no mark for it.

@@ -1089,7 +1089,9 @@ ol.points-list p { margin: 0; }
 .section-h2-tag { font: 600 11px var(--font-mono); color: var(--faint); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 5px; flex: none; }
 .section-h2 input { flex: 1; min-width: 0; font: 700 24px/1.25 var(--font-doc); border: 1px solid transparent; background: transparent; padding: 6px 8px; border-radius: 6px; }
 .section-h2 input:hover:not(:read-only) { border-color: var(--rule); }
-.rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 14px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--surface); position: sticky; top: 0; z-index: 3; }
+/* The toolbar, with the find and replace box under it, stays in view while the text scrolls. */
+.rich-top { position: sticky; top: 0; z-index: 3; }
+.rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 14px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--surface); }
 .rich-tool { height: 30px; min-width: 32px; padding: 0 8px; border: 0; background: none; border-radius: 6px; color: var(--ink); font: 500 13px var(--font-ui); cursor: pointer; }
 .rich-tool:hover:not(:disabled) { background: var(--sunken); }
 .rich-tool.on { background: var(--pencil-soft); color: var(--pencil); }
@@ -1108,6 +1110,14 @@ ol.points-list p { margin: 0; }
 .rich-style-item.level-5 { font-weight: 600; font-size: 15px; }
 .rich-link-box { display: flex; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--rule); background: var(--sunken); }
 .rich-link-box input { flex: 1; min-width: 0; }
+.rich-find { display: grid; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--rule); background: var(--sunken); }
+.rich-find-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rich-find label { display: inline-flex; align-items: center; margin: 0; font: 500 13px var(--font-ui); }
+.rich-find label > span { width: 92px; }
+.rich-find input { width: 200px; padding: 5px 10px; }
+.rich-find-count { min-width: 72px; color: var(--muted); }
+.find-match { background: var(--flag-soft); box-shadow: 0 1px 0 var(--flag); }
+.find-match.current { outline: 2px solid var(--flag); border-radius: 2px; }
 /* The editor has no outline of its own, so the frame shows where the cursor is. */
 .rich-body:focus-within { outline: 2px solid var(--pencil); outline-offset: 2px; }
 .rich-body .ProseMirror { min-height: 460px; padding: 18px 20px 32px; outline: none; font: 16px/1.65 var(--font-doc); color: var(--ink); }
@@ -1328,7 +1338,7 @@ ol.points-list p { margin: 0; }
   position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
   background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--pencil); border-radius: 0 8px 8px 0;
 }
-.writing-wrap .rich-toolbar { top: 56px; }
+.writing-wrap .rich-top { top: 56px; }
 .writing-wrap .section-nav { top: 72px; }
 
 /* Text for screen readers only. */

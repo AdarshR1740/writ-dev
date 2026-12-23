@@ -2,7 +2,9 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { EditorContent, useEditor, useEditorState, type Command, type Editor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
 import { Placeholder } from "@tiptap/extensions";
+import { Selection } from "@tiptap/pm/state";
 import { richExtensions } from "../lib/richExtensions";
+import { closeFind, FindReplace, findStatus, openFind, replaceAll, replaceCurrent, setFindQuery, stepFind } from "../lib/findReplace";
 import type { HeadingLevel } from "../lib/headingRule";
 
 /**
@@ -71,6 +73,46 @@ function StyleMenu({ current, headings, disabled, onPick }: {
   );
 }
 
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** The find and replace box. The search itself is in the editor (lib/findReplace.ts); this shows it and drives it. */
+function FindBox({ editor, find }: { editor: Editor; find: NonNullable<ReturnType<typeof findStatus>> }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [replacement, setReplacement] = useState("");
+  // What Replace all just did, shown in place of the count until the next action or change to the text (an undo, say).
+  const [replaced, setReplaced] = useState<{ count: number; doc: Editor["state"]["doc"] } | null>(null);
+  useEffect(() => { input.current?.focus(); input.current?.select(); }, [find.opened]);
+  const none = find.total === 0;
+  const act = (run: () => void) => { setReplaced(null); run(); };
+  // With no match left the button just clicked is disabled and would drop the focus, and with it Escape and Ctrl+H.
+  const keepFocus = () => { if (!findStatus(editor)?.total) input.current?.focus(); };
+  const status = replaced?.doc === editor.state.doc ? `${replaced.count} replaced` : !find.query ? "" : none ? "No results" : `${find.current} of ${find.total}`;
+  return (
+    <div className="rich-find" role="group" aria-label="Find and replace"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFind(editor, true); } }}>
+      <div className="rich-find-row">
+        <label><span>Find</span>
+          <input ref={input} type="text" value={find.query} onChange={(e) => act(() => setFindQuery(editor, e.target.value))}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); act(() => stepFind(editor, e.shiftKey ? -1 : 1)); } }} />
+        </label>
+        <span className="rich-find-count small" role="status">{status}</span>
+        <button type="button" className="rich-tool" title="Previous match (Shift+Enter)" aria-label="Previous match" disabled={none} onClick={() => act(() => stepFind(editor, -1))}><Icon><path d="M7 14l5-5 5 5"/></Icon></button>
+        <button type="button" className="rich-tool" title="Next match (Enter)" aria-label="Next match" disabled={none} onClick={() => act(() => stepFind(editor, 1))}><Icon><path d="M7 10l5 5 5-5"/></Icon></button>
+        <span className="spacer" />
+        <button type="button" className="btn btn-small btn-quiet" onClick={() => closeFind(editor, true)}>Close</button>
+      </div>
+      <div className="rich-find-row">
+        <label><span>Replace with</span>
+          <input type="text" value={replacement} onChange={(e) => setReplacement(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); act(() => replaceCurrent(editor, replacement)); } }} />
+        </label>
+        <button type="button" className="btn btn-small" disabled={none} onClick={() => { act(() => replaceCurrent(editor, replacement)); keepFocus(); }}>Replace</button>
+        <button type="button" className="btn btn-small" disabled={none} onClick={() => { const count = replaceAll(editor, replacement); setReplaced({ count, doc: editor.state.doc }); keepFocus(); }}>Replace all</button>
+      </div>
+    </div>
+  );
+}
+
 /** Whether the cursor's nearest list is bulleted or numbered: a list can sit inside one of the other kind. */
 function nearestList(editor: Editor): "bulletList" | "orderedList" | null {
   const { $from } = editor.state.selection;
@@ -109,13 +151,15 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   const [linkBox, setLinkBox] = useState<string | null>(null);
 
   const editor = useEditor({
-    extensions: [...richExtensions(), Markdown, Placeholder.configure({ placeholder: placeholder ?? "" })],
+    extensions: [...richExtensions(), FindReplace, Markdown, Placeholder.configure({ placeholder: placeholder ?? "" })],
     content: value,
     contentType: "markdown",
     editable: !readOnly,
     immediatelyRender: true,
     editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" } },
-    onUpdate: ({ editor: e }) => {
+    onUpdate: ({ editor: e, transaction }) => {
+      // A click can make the editor add the empty line it keeps after a table. That is not an edit: it goes out with the next one.
+      if (!transaction.docChanged) return;
       const md = e.getMarkdown();
       emitted.current = md;
       onChange(md);
@@ -124,7 +168,9 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!readOnly);
+    // Without `false` this reports a change, though nobody typed: the section would be locked, saved, and its checks go out of date.
+    editor.setEditable(!readOnly, false);
+    if (readOnly) closeFind(editor);
   }, [editor, readOnly]);
 
   useImperativeHandle(handleRef, () => {
@@ -164,7 +210,12 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   useEffect(() => {
     if (!editor || value === emitted.current) return;
     emitted.current = value;
-    editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
+    // The editor's own form of the text it already holds: nothing to load, and the selection stays.
+    if (value === editor.getMarkdown()) return;
+    // New content sends the cursor to the end, so it is put back where it was, or as near as the new text allows.
+    const at = editor.state.selection.from;
+    editor.chain().setContent(value, { contentType: "markdown", emitUpdate: false })
+      .command(({ tr }) => { tr.setSelection(Selection.near(tr.doc.resolve(Math.min(at, tr.doc.content.size)))); return true; }).run();
   }, [editor, value]);
 
   // Which tools are on at the cursor, so the toolbar shows them pressed.
@@ -182,6 +233,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
       canOutdent: e?.can().liftListItem("listItem") ?? false,
       link: e?.isActive("link") ?? false,
       table: e?.isActive("table") ?? false,
+      find: e ? findStatus(e) : null,
       canUndo: e?.can().undo() ?? false,
       canRedo: e?.can().redo() ?? false,
     }),
@@ -208,41 +260,52 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   }
 
   return (
-    <div className={`rich${readOnly ? " is-readonly" : ""}`}>
+    <div className={`rich${readOnly ? " is-readonly" : ""}`}
+      // Ctrl+H, in the text or in the box itself, where it keeps the search. Mac uses these keys to delete, so there it is only the button.
+      onKeyDown={(e) => {
+        if (readOnly || isMac || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.key.toLowerCase() !== "h") return;
+        e.preventDefault();
+        openFind(editor, !editor.view.dom.contains(e.target as Node));
+      }}>
       {!readOnly && (
-        <div className="rich-toolbar" role="toolbar" aria-label="Formatting">
-          <StyleMenu current={state?.heading ?? 0} headings={headings} disabled={inTable}
-            onPick={(level) => (level ? chain().setHeading({ level }).run() : chain().command(headingsToText).run())} />
-          <span className="rich-sep" aria-hidden="true" />
-          {tool(state?.bold ?? false, "Bold (Ctrl+B)", () => chain().toggleBold().run(), <strong>B</strong>)}
-          {tool(state?.italic ?? false, "Italic (Ctrl+I)", () => chain().toggleItalic().run(), <em>I</em>)}
-          {tool(state?.underline ?? false, "Underline (Ctrl+U)", () => chain().toggleUnderline().run(), <u>U</u>)}
-          {tool(state?.strike ?? false, "Strikethrough (Ctrl+Shift+S)", () => chain().toggleStrike().run(), <s>S</s>)}
-          {tool(state?.link ?? false, "Link", openLinkBox, <Icon><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></Icon>)}
-          {tool(state?.quote ?? false, "Quote (Ctrl+Shift+B)", () => chain().toggleBlockquote().run(), <Icon><path d="M10 7H5v6h5V7zM10 13c0 2.5-1.5 4-4 4.5M20 7h-5v6h5V7zM20 13c0 2.5-1.5 4-4 4.5"/></Icon>, inTable)}
-          <span className="rich-sep" aria-hidden="true" />
-          {tool(false, "Decrease list indent (Shift+Tab)", () => chain().liftListItem("listItem").run(), <Icon><path d="M4 5h16M12 10h8M12 14h8M4 19h16M8 9l-3.5 3L8 15"/></Icon>, !(state?.canOutdent ?? false))}
-          {tool(false, "Increase list indent (Tab)", () => chain().sinkListItem("listItem").run(), <Icon><path d="M4 5h16M12 10h8M12 14h8M4 19h16M4.5 9L8 12l-3.5 3"/></Icon>, !(state?.canIndent ?? false))}
-          <span className="rich-sep" aria-hidden="true" />
-          {tool(state?.list === "bulletList", "Bulleted list (Ctrl+Shift+8)", () => chain().toggleBulletList().run(), <Icon><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/><path d="M9 6h11M9 12h11M9 18h11"/></Icon>, inTable)}
-          {tool(state?.list === "orderedList", "Numbered list (Ctrl+Shift+7)", () => chain().toggleOrderedList().run(), <Icon><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5l1.5-1v4M3.5 11.5c0-1.2 2.2-1.2 2.2 0 0 .9-2.2 1.6-2.2 2.5h2.4M3.5 16.5h2.2l-1 1.3c.8 0 1.2.5 1.2 1.1 0 .8-.8 1.1-2.4.9" strokeWidth="1.2"/></Icon>, inTable)}
-          <span className="rich-sep" aria-hidden="true" />
-          {tool(state?.table ?? false, "Insert a table", () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), <Icon><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></Icon>, inTable)}
-          <span className="rich-sep" aria-hidden="true" />
-          {tool(false, "Clear formatting (links and lists stay)", () => chain().unsetBold().unsetItalic().unsetUnderline().unsetStrike().command(headingsToText).run(), <Icon><path d="M6 5h12M12 5l-2.5 14M4 4l16 16"/></Icon>)}
-          <span className="rich-sep" aria-hidden="true" />
-          {tool(false, "Undo (Ctrl+Z)", () => chain().undo().run(), "↶", !(state?.canUndo ?? false))}
-          {tool(false, "Redo (Ctrl+Y)", () => chain().redo().run(), "↷", !(state?.canRedo ?? false))}
-          {state?.table && (
-            <>
-              <span className="rich-sep" aria-hidden="true" />
-              <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().addRowAfter().run()}>+ Row</button>
-              <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().addColumnAfter().run()}>+ Column</button>
-              <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteRow().run()}>− Row</button>
-              <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteColumn().run()}>− Column</button>
-              <button type="button" className="rich-tool wide danger" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteTable().run()}>Delete table</button>
-            </>
-          )}
+        <div className="rich-top">
+          <div className="rich-toolbar" role="toolbar" aria-label="Formatting">
+            <StyleMenu current={state?.heading ?? 0} headings={headings} disabled={inTable}
+              onPick={(level) => (level ? chain().setHeading({ level }).run() : chain().command(headingsToText).run())} />
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(state?.bold ?? false, "Bold (Ctrl+B)", () => chain().toggleBold().run(), <strong>B</strong>)}
+            {tool(state?.italic ?? false, "Italic (Ctrl+I)", () => chain().toggleItalic().run(), <em>I</em>)}
+            {tool(state?.underline ?? false, "Underline (Ctrl+U)", () => chain().toggleUnderline().run(), <u>U</u>)}
+            {tool(state?.strike ?? false, "Strikethrough (Ctrl+Shift+S)", () => chain().toggleStrike().run(), <s>S</s>)}
+            {tool(state?.link ?? false, "Link", openLinkBox, <Icon><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></Icon>)}
+            {tool(state?.quote ?? false, "Quote (Ctrl+Shift+B)", () => chain().toggleBlockquote().run(), <Icon><path d="M10 7H5v6h5V7zM10 13c0 2.5-1.5 4-4 4.5M20 7h-5v6h5V7zM20 13c0 2.5-1.5 4-4 4.5"/></Icon>, inTable)}
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(false, "Decrease list indent (Shift+Tab)", () => chain().liftListItem("listItem").run(), <Icon><path d="M4 5h16M12 10h8M12 14h8M4 19h16M8 9l-3.5 3L8 15"/></Icon>, !(state?.canOutdent ?? false))}
+            {tool(false, "Increase list indent (Tab)", () => chain().sinkListItem("listItem").run(), <Icon><path d="M4 5h16M12 10h8M12 14h8M4 19h16M4.5 9L8 12l-3.5 3"/></Icon>, !(state?.canIndent ?? false))}
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(state?.list === "bulletList", "Bulleted list (Ctrl+Shift+8)", () => chain().toggleBulletList().run(), <Icon><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/><path d="M9 6h11M9 12h11M9 18h11"/></Icon>, inTable)}
+            {tool(state?.list === "orderedList", "Numbered list (Ctrl+Shift+7)", () => chain().toggleOrderedList().run(), <Icon><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5l1.5-1v4M3.5 11.5c0-1.2 2.2-1.2 2.2 0 0 .9-2.2 1.6-2.2 2.5h2.4M3.5 16.5h2.2l-1 1.3c.8 0 1.2.5 1.2 1.1 0 .8-.8 1.1-2.4.9" strokeWidth="1.2"/></Icon>, inTable)}
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(state?.table ?? false, "Insert a table", () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), <Icon><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></Icon>, inTable)}
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(false, "Clear formatting (links and lists stay)", () => chain().unsetBold().unsetItalic().unsetUnderline().unsetStrike().command(headingsToText).run(), <Icon><path d="M6 5h12M12 5l-2.5 14M4 4l16 16"/></Icon>)}
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(false, "Undo (Ctrl+Z)", () => chain().undo().run(), "↶", !(state?.canUndo ?? false))}
+            {tool(false, "Redo (Ctrl+Y)", () => chain().redo().run(), "↷", !(state?.canRedo ?? false))}
+            <span className="rich-sep" aria-hidden="true" />
+            {tool(!!state?.find, "Find and replace (Ctrl+H)", () => (state?.find ? closeFind(editor, true) : openFind(editor)), <Icon><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></Icon>)}
+            {state?.table && (
+              <>
+                <span className="rich-sep" aria-hidden="true" />
+                <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().addRowAfter().run()}>+ Row</button>
+                <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().addColumnAfter().run()}>+ Column</button>
+                <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteRow().run()}>− Row</button>
+                <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteColumn().run()}>− Column</button>
+                <button type="button" className="rich-tool wide danger" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteTable().run()}>Delete table</button>
+              </>
+            )}
+          </div>
+          {state?.find && <FindBox editor={editor} find={state.find} />}
         </div>
       )}
       {linkBox !== null && !readOnly && (
