@@ -47,7 +47,7 @@ describe("MCP server over stdio", () => {
     expect(newPiece).toContain("DRAFTING RULES");
     expect(newPiece).toContain("You are drafting ONE section");
     // The drafting rules develop the notes, the points carry a reason, and the prose check is offered.
-    for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "Speak to the writer directly", "A heading is not a link", "workflow.checks.prose"]) expect(newPiece).toContain(rule);
+    for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "Speak to the writer directly", "A heading is not a link", "it wins over this rule", "THE COMPANY'S RULES COME FIRST", "follow it over these rules", "workflow.checks.prose"]) expect(newPiece).toContain(rule);
     await client.close();
   });
 

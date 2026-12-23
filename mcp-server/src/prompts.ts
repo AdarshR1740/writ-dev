@@ -47,6 +47,13 @@ HEADINGS (the same ones Writ's web app uses)
 FINISH
 Say what is now saved: the company and each document. Tell them they can edit any document in Writ's setup pages. Tell them the standard formats are on, and that each format's style profile (how a LinkedIn post differs from a blog post) starts empty: they add examples of their best pieces in the Writ web app whenever they like, and pieces work without one. Then suggest \`/writ:new_piece\` for their first piece. Do not start the piece yourself. Run \`/writ:onboarding\` any time to see this guide again.`;
 
+/** What the company set wins over what is written into Writ. Mirrors COMPANY_RULES_NOTE in supabase/functions/ai/writing/common.ts. */
+export const COMPANY_RULES = `THE COMPANY'S RULES COME FIRST
+Where the company's core voice, voice rules, format profile or visual style asks for something different from these instructions on wording, tone, structure, headings or format, follow the company, even where these instructions say "never" or "always". What the writer asks for or has planned for this piece comes before both.
+Some things stay fixed, whatever the company's rules say:
+- Facts, figures, names, quotes, dates and links come only from the research, the notes, the piece's own text and what the writer gives you, never from the company's voice, style or format documents or their examples. If a company rule asks for numbers, proof or examples that the material does not have, write without them.
+- The task and its limits, including length limits, the heading levels and where headings are allowed, the output fields, and anything that must be copied exactly.`;
+
 /**
  * Writ's drafting rules, for the model that is doing the writing. They mirror the rules Writ's own AI drafting follows,
  * so a section drafted from Claude comes out the same way: only approved research, sources linked in line, the company's
@@ -64,7 +71,7 @@ RULES
 - Link each source in line as a markdown link, [text](URL), using only the URLs given with the research. Never invent a URL. Link a source once per paragraph at most. An item with no URL is not linked.
 - Do not write the section's own heading (the writer's H2), and never use "#" or "##". No preamble, no closing summary, no "In conclusion".
 - If a planned structure is given, build the section from its blocks in order: answer = a short standalone answer of about 40 to 60 words; bullets = a "- " list; steps = a numbered list; table = a markdown table; subheading = a "### " line; faq = the question in bold, then a short answer; example, data, quote, takeaway = a short paragraph of that kind.
-- Organise the section with ### headings for each part that stands on its own (a steps, table, example, data, faq or subheading block, or a group of points for one planned sub-section), and #### for a smaller part inside one. A short opening comes before the first heading. A section with only one or two small parts needs no headings. Headings are short noun phrases or plain statements, never "Introduction", "Overview" or "Conclusion", and never a question.
+- Organise the section with ### headings for each part that stands on its own (a steps, table, example, data, faq or subheading block, or a group of points for one planned sub-section), and #### for a smaller part inside one. A short opening comes before the first heading. A section with only one or two small parts needs no headings. Headings are short noun phrases, plain statements or direct questions, never "Introduction", "Overview" or "Conclusion". Where the company's voice, voice rules or format profile says how to word headings, follow it: it wins over this rule. Otherwise use one style through the whole section. Inside an faq block, the questions stay in bold and are not headings.
 - If writ_get_section says the section's level is 3, it is a sub-heading (H3) under a main heading: its own heading is added separately, so write no heading of your own and use #### only for a smaller part inside it.
 - Do not number the points or write the section as a list of them.
 
@@ -83,6 +90,8 @@ Write developed prose. The points, brief bullets, evidence and section purpose a
 - Where the format is slides, a thread, a caption or a script, or the company's voice or format profile asks for short lines, keep them short on purpose. They must still be clear on their own.
 Before you answer, read the text against the notes once. Rewrite each sentence that still follows a note's wording, and each paragraph that could be moved elsewhere without the reader noticing (parts that stand alone by design, such as faq answers, table rows, slides or thread posts, are fine).
 
+${COMPANY_RULES}
+
 FINISH
 Show the writer the draft, then call writ_save_section_draft with the section id and the text. Saving never overwrites text the writer already wrote. Tell the writer to review and edit it in Writ.`;
 
@@ -93,8 +102,9 @@ export const DRAFT_RULES_SHORT = `If you draft this section:
 - Write developed prose. The talking points, evidence and purpose are planning notes, never finished wording: do not copy their wording or turn each into one sentence.
 - Use full sentences, also in list items. Say why each main point matters to the reader, and connect it to the one before it, also across a heading.
 - Use only the approved research for facts, figures, names and dates, and link each source in line with its URL. Reasoning that follows from the research or the notes is allowed; a new fact is not. A point with no evidence is the writer's own view.
-- Follow the planned structure if there is one. Write no heading for the section itself, no preamble and no closing summary.
-- Where the format or the company's voice asks for short lines, keep them short on purpose. Call writ_get_voice for the voice.`;
+- Follow the planned structure if there is one. Sub-headings may be statements or questions, as the company's voice or format profile asks. By default avoid "Introduction", "Overview" or "Conclusion". Write no heading for the section itself, no preamble and no closing summary.
+- Where the format or the company's voice asks for short lines, keep them short on purpose. Call writ_get_voice for the voice.
+- Where the company's voice, voice rules or format profile differs from these rules on wording, structure, headings or format, follow the company. It never allows a fact or figure that the research does not have.`;
 
 /**
  * The new-piece walkthrough: brief, scope, research, outline, then each section's talking points and draft. The rules
@@ -153,7 +163,7 @@ Only if workflow.gap_analysis.on is true for this format. Ask once: "Check that 
 STEP 4. OUTLINE
 If the format has a fixed outline (workflow.outline is "fixed" and workflow.fixed_sections lists them), its sections already exist: read them with writ_get_piece, keep their headings and ids, write a one-line purpose and the scope points each serves for each, and save them with writ_save_outline. Change a heading only if the writer asks (the save tells you when the sections differ from the format's fixed outline). If the format has no scope step, leave "covers" out. Otherwise:
 1. Choose the shape from the reader's intent: "what are X" gives the list up front and then one section per item; "how to" gives steps in order; "should I" gives a decision framework.
-2. Write the sections in an order that carries the reader from the question to what they can do. Each gets a specific heading (never "Introduction", "Overview" or "Conclusion") and a one-line purpose saying what it tells the reader, plus the numbers of the scope points it serves.
+2. Write the sections in an order that carries the reader from the question to what they can do. Each gets a specific heading (never "Introduction", "Overview" or "Conclusion") and a one-line purpose saying what it tells the reader, plus the numbers of the scope points it serves. Call writ_get_voice first: where the company's voice, voice rules or format profile says how to word headings or organise a piece, follow it over these rules.
 3. Every scope point must be served by at least one section. Let the approved research shape the sections: give room to what it covers well and plan no section the research gives nothing to say about. Use only subjects from the scope and approved research. No word counts. As few sections as serve every scope point, usually 4 to 8, never more than 12.
 4. Call writ_save_outline. If it reports scope points not covered, fix the outline and save again.
 5. If workflow.outline_seo_geo_check is true, offer the SEO and GEO check of the outline (ask once, skippable). Call writ_get_check_input with scope "outline". For EACH check below, judge the plan, not prose, and decide "fine", "improve" or "n/a" (n/a when it does not apply), with evidence quoted from the outline and, for "improve", one concrete fix. Never suggest keyword density, repeating the keyword, term quotas or padding.
@@ -171,7 +181,7 @@ For each section in order:
 5. Check the section, if the format uses any section check (workflow.checks.grammar, workflow.checks.fact, workflow.checks.prose, workflow.checks.contract). Ask once for the whole piece, not per section: "Run the checks on each section as we go, or skip them?" and follow the answer. Call writ_get_check_input with scope "section" and the section id. It gives the saved text, its content_rev, the research numbered for the fact check and the scope points the section owes, numbered for the scope check. Run only the checks the format uses, on that saved text:
    - grammar: correct ONLY spelling, grammar and punctuation. Never change style, tone, clarity, length or word choice that is already correct, and never rewrite a sentence. For each mistake give original (the few words around the error, copied exactly from the text, short), replacement (the same words with the error fixed) and reason (a few words). An empty list if the text is correct.
    - fact: go through the text sentence by sentence and pick out each sentence that states a number, date, name, ranking or other factual claim; look for a numbered research item that supports it. Found and it matches: say nothing. Found but the text gets it wrong (wrong figure, year, scope or attribution): "mismatch", with the item number. Not found in any item: "unsupported". Opinions, arguments and the writer's own experience are fine. Judge only against the numbered items, never your own knowledge. For each flag give the sentence copied exactly, the kind, and one plain sentence on what is wrong (for a mismatch, what the item says).
-   - prose ("Reads well"): find at most 8 passages that read as planning notes and not as developed prose. Kinds: "fragment" (a clipped line in a paragraph or list item), "copied_note" (follows a talking point's wording closely or takes over its figure of speech, even as a full sentence; compare the text with the points one by one), "unexplained" (a main point with no reason or consequence for the reader; the point said again is not a reason), "jump" (no link between neighbours, also across a new heading, or a run of short, flat statements). Leave out headings, table cells, quotes, and short lines the company's voice or the format asks for. For each give original (copied exactly, appearing only once), issue (one plain sentence) and replacement (the smallest edit, keeping every fact and link, adding no fact). If the reason is not in the text, the notes or the research, leave replacement empty and end issue with a question to the writer.
+   - prose ("Reads well"; read the company's rules with writ_get_voice first, if you have not): find at most 8 passages that read as planning notes and not as developed prose. Kinds: "fragment" (a clipped line in a paragraph or list item), "copied_note" (follows a talking point's wording closely or takes over its figure of speech, even as a full sentence; compare the text with the points one by one), "unexplained" (a main point with no reason or consequence for the reader; the point said again is not a reason), "jump" (no link between neighbours, also across a new heading, or a run of short, flat statements). Leave out headings, table cells, quotes, short lines the format asks for, and anything the company's voice, voice rules or format profile asks for. For each give original (copied exactly, appearing only once), issue (one plain sentence) and replacement (the smallest edit, keeping every fact and link, adding no fact). If the reason is not in the text, the notes or the research, leave replacement empty and end issue with a question to the writer.
    - scope check: for EACH scope point the section owes, in order: "met" (the text fully delivers it), "partly" or "missing". Evidence: the shortest passage from the text that shows it, copied exactly (empty for missing). Gap: one plain sentence on what is missing (empty for met). Judge only what the text actually says.
    Save the results with writ_save_section_checks, passing the content_rev you were given. Show the writer only what needs attention (grammar fixes, fact flags, passages that do not read well, scope points partly or missing). If they want fixes, revise the section and save it with writ_save_section_draft: that changes the text, so the checks show as out of date in Writ; offer to run them again once and do not insist. These checks are advice: the writer decides.
 6. Ask whether to carry on to the next section. Do not stop to ask more than once per section.
@@ -209,7 +219,9 @@ All three keep the same style block. Take it from the visual_style document. If 
 - Every prompt includes the aspect ratio and says "leave empty space where text will be added later".
 - Depict the idea. Add no claims, numbers or names the piece did not state. Never ask for text inside the image or for a logo.
 - "shows" is a short phrase of at most seven words, for example "shows the idea directly".
-- Each prompt is the full image prompt (style block and aspect ratio included), at most 4000 characters.`;
+- Each prompt is the full image prompt (style block and aspect ratio included), at most 4000 characters.
+
+${COMPANY_RULES}`;
 
 /** The image prompts step as a guided task, for the write_image_prompts prompt. */
 export const IMAGE_PROMPTS_TASK = `You are writing the image prompts for one piece in Writ.
