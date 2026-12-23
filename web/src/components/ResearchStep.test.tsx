@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../test/fakeDb";
-import type { Piece, ResearchItem, Section } from "../lib/types";
+import type { Card, Piece, ResearchItem, Section } from "../lib/types";
 
 vi.mock("./LockBanner", () => ({
   LockBanner: ({ holder }: { holder: { label: string } }) => <div role="status">{holder.label} is editing the research</div>,
@@ -41,15 +42,17 @@ const piece = (over: Partial<Piece> = {}): Piece => ({
   seo_geo_outline: null, seo_geo_final: null, memory_check: null, signed_off_by: null, signed_off_at: null, created_at: "2026-03-01T00:00:00Z", updated_at: "2026-03-01T00:00:00Z", ...over,
 });
 
-function setup(items: ResearchItem[], rpc?: (n: string, a: unknown) => { error?: { message: string } } | undefined) {
+function setup(items: ResearchItem[], rpc?: (n: string, a: unknown) => { error?: { message: string } } | undefined, cards: Card[] = []) {
   return fakeDb((q) => {
-    if (q.table === "research_items") return { data: items };
-    return { data: [] };
+    if (q.table === "research_items") return { data: [...items] }; // a new list each time, as a real reload gives
+    return { data: q.table === "cards" ? cards : [] };
   }, rpc);
 }
+const toReview = (text: string) => screen.findByText((_, el) => el?.tagName === "STRONG" && el.textContent === text);
+const openCardText = () => document.querySelector("article.focused .claim")?.textContent;
 const show = (p: Piece, opts: { section?: Section; onAdvanced?: () => void } = {}) => {
   const onAdvanced = opts.onAdvanced ?? vi.fn();
-  render(<ResearchStep piece={p} section={opts.section} onAdvanced={onAdvanced} />);
+  render(<MemoryRouter><ResearchStep piece={p} section={opts.section} onAdvanced={onAdvanced} /></MemoryRouter>);
   return onAdvanced;
 };
 const reviewCalls = (db: { rpcs: { name: string; args: unknown }[] }) => db.rpcs.filter((r) => r.name === "review_item").map((r) => r.args);
@@ -77,8 +80,8 @@ describe("ResearchStep", () => {
   it("lists items to review, unreviewed first, and blocks finishing until each is decided", async () => {
     setup([item({ id: "a", status: "approved", statement: "Already approved finding here." }), item({ id: "b", statement: "A finding still waiting for review." })]);
     show(piece());
-    expect(await screen.findByText("1/2 items to review")).toBeTruthy();
-    const claims = screen.getAllByText(/finding/).map((n) => n.textContent);
+    expect(await toReview("1 / 2 items to review")).toBeTruthy();
+    const claims = [...document.querySelectorAll("article > .claim")].map((n) => n.textContent);
     expect(claims[0]).toBe("A finding still waiting for review.");
     expect((screen.getByRole("button", { name: "Finish research" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -124,19 +127,107 @@ describe("ResearchStep", () => {
     await waitFor(() => expect(reviewCalls(db)).toEqual([{ item: "a", decision: "approved", new_statement: "Acme cut stock-outs by 18%." }]));
   });
 
-  it("reviews from the keyboard: a approves, r rejects, j moves on", async () => {
+  it("reviews from the keyboard: a approves, r rejects, and the next item opens by itself", async () => {
     const db = setup([item({ id: "a", statement: "First finding, long enough to read." }), item({ id: "b", statement: "Second finding, long enough to read." })]);
     show(piece());
-    await screen.findByText("2/2 items to review");
+    await toReview("2 / 2 items to review");
     // The keys work once the first item is the focused one (the listener is attached by then). A slow machine needs longer than the default wait.
     await waitFor(() => expect(document.querySelector("article.focused")).not.toBeNull(), { timeout: 5000 });
     fireEvent.keyDown(document.body, { key: "a" });
     await waitFor(() => expect(reviewCalls(db).length).toBe(1), { timeout: 5000 });
-    fireEvent.keyDown(document.body, { key: "j" });
+    // The next item opened by itself, so there is no need to move to it.
     fireEvent.keyDown(document.body, { key: "r" });
     await waitFor(() => expect(reviewCalls(db).length).toBe(2), { timeout: 5000 });
-    expect(reviewCalls(db)[0]).toMatchObject({ decision: "approved" });
-    expect(reviewCalls(db)[1]).toMatchObject({ decision: "rejected" });
+    expect(reviewCalls(db)[0]).toMatchObject({ item: "a", decision: "approved" });
+    expect(reviewCalls(db)[1]).toMatchObject({ item: "b", decision: "rejected" });
+  });
+
+  it("opens one card at a time, and a small card opens with a click", async () => {
+    setup([item({ id: "a", statement: "First finding." }), item({ id: "b", statement: "Second finding.", quote_status: "verified" })]);
+    show(piece());
+    await toReview("2 / 2 items to review");
+    expect(openCardText()).toBe("First finding.");
+    expect(screen.getAllByRole("button", { name: "Approve" }).length).toBe(1);
+    expect(screen.getByText("✓ Quote checked")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Second finding." }));
+    await waitFor(() => expect(openCardText()).toBe("Second finding."));
+    expect(document.activeElement?.id).toBe("item-b");
+    expect(screen.getAllByRole("button", { name: "Approve" }).length).toBe(1);
+  });
+
+  it("opens the next item after a decision, and goes back to a skipped one after the last", async () => {
+    const db = setup([item({ id: "a", statement: "First finding." }), item({ id: "b", statement: "Second finding." }), item({ id: "c", statement: "Third finding." })]);
+    show(piece());
+    await toReview("3 / 3 items to review");
+    fireEvent.click(screen.getByRole("button", { name: "Second finding." }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(openCardText()).toBe("Third finding."));
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(openCardText()).toBe("First finding."));
+    expect(document.activeElement?.id).toBe("item-a");
+    expect(reviewCalls(db)).toMatchObject([{ item: "b", decision: "approved" }, { item: "c", decision: "rejected" }]);
+  });
+
+  it("goes back to the item when its decision is refused", async () => {
+    setup([item({ id: "a", statement: "First finding." }), item({ id: "b", statement: "Second finding." })], () => ({ error: { message: "not allowed" } }));
+    show(piece());
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(openCardText()).toBe("First finding."));
+  });
+
+  it("leaves the cursor in a text box when an earlier decision is refused", async () => {
+    let refuse = () => {};
+    const db = setup([item({ id: "a", statement: "First finding." }), item({ id: "b", statement: "Second finding." })]);
+    const rpc = (await import("../lib/supabase")).supabase.rpc;
+    vi.mocked(rpc).mockImplementation((() => new Promise((ok) => { refuse = () => ok({ data: null, error: { message: "not allowed" } }); })) as never);
+    show(piece());
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(openCardText()).toBe("Second finding."));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const box = screen.getByLabelText("Statement");
+    box.focus();
+    await act(async () => { refuse(); });
+    await screen.findByRole("alert");
+    await waitFor(() => expect(document.querySelector("article.focused")?.id).toBe("item-a"));
+    expect(document.activeElement).toBe(box);
+    expect(db.queries.length).toBeGreaterThan(0);
+  });
+
+  it("does not take the focus on a later reload when k was pressed on the first card", async () => {
+    const card = { id: "k1", type: "opinion", claim: "Weekly insight", detail: "", source_who: "", source_where: "", source_date: "", citation: "internal", tags: [] } as unknown as Card;
+    const db = setup([item({ id: "a" })], undefined, [card]);
+    show(piece({ recipe: recipe({ cards: true }) }));
+    await screen.findByText("Weekly insight");
+    fireEvent.keyDown(document.body, { key: "k" });
+    const loads = () => db.queries.filter((q) => q.table === "cards").length;
+    const before = loads();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+    await act(async () => {});
+    expect(document.activeElement?.id).not.toBe("item-a");
+  });
+
+  it("puts quote marks around a source's words, but not around an insight's detail", async () => {
+    setup([item({ id: "a" })]);
+    show(piece());
+    expect(await screen.findByText("“Stock-outs fell 18%.”")).toBeTruthy();
+    cleanup();
+    setup([item({ id: "b", card_id: "card1", source_id: null, sources: null, quote: "Our own note." })]);
+    show(piece());
+    expect(await screen.findByText("Our own note.")).toBeTruthy();
+  });
+
+  it("shows three insights, then the rest, with a link to add one", async () => {
+    const card = (n: number) => ({ id: `k${n}`, type: "opinion", claim: `Weekly insight ${n}`, detail: "", source_who: "", source_where: "Interview", source_date: "Nov 2026", citation: "internal", tags: [] }) as unknown as Card;
+    setup([], undefined, [1, 2, 3, 4, 5].map(card));
+    show(piece({ recipe: recipe({ cards: true }) }));
+    await screen.findByText("Weekly insight 1");
+    expect(screen.queryByText("Weekly insight 4")).toBeNull();
+    expect(screen.getAllByText("Internal · Interview · Nov 2026").length).toBe(3);
+    fireEvent.click(screen.getByRole("button", { name: "Show 2 more" }));
+    expect(screen.getByText("Weekly insight 5")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "+ Add insight" }).getAttribute("href")).toBe("/insights");
   });
 
   it("ignores review keys typed in a text box", async () => {
@@ -187,11 +278,10 @@ describe("ResearchStep", () => {
     expect(onAdvanced).not.toHaveBeenCalled();
   });
 
-  it("approves items automatically, with no review keys, when the format has no review step", async () => {
+  it("approves items automatically when the format has no review step", async () => {
     setup([item({ id: "a", status: "approved" })]);
     show(piece({ recipe: recipe({ review: false }) }));
     expect(await screen.findByText("1 item, approved automatically")).toBeTruthy();
-    expect(screen.queryByText(/Keys:/)).toBeNull();
   });
 
   it("is read-only once research is finished, and offers to reopen it", async () => {
@@ -229,7 +319,7 @@ describe("ResearchStep", () => {
     vi.spyOn(lib, "callFunction").mockImplementation((async (name: string, body: unknown) => { calls.push([name, body]); return { in_library: true }; }) as never);
     show(piece());
     await screen.findByText("1 approved, 0 rejected");
-    fireEvent.click(screen.getByText("Add source to library"));
+    fireEvent.click(screen.getByText("+ Add to library"));
     await waitFor(() => expect(calls).toEqual([["research", { action: "library", source_id: "src1", in_library: true }]]));
     await act(async () => {});
   });

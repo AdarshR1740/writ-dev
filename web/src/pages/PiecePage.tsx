@@ -49,7 +49,7 @@ export function PiecePage() {
   const writingDone = piece.stage === "writing" && (sectionStates?.length ?? 0) > 0 && sectionStates!.every((s) => s.status === "written");
 
   return (
-    <div className="page">
+    <div className="page piece-page">
       <div className="page-head">
         <span className="eyebrow"><Link to="/pieces">Write</Link> · <span className="id">{piece.code} v{piece.version}</span></span>
         <div className="row" style={{ alignItems: "flex-start" }}>

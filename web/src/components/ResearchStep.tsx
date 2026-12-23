@@ -1,5 +1,6 @@
 import { researchLocked } from "../lib/stepViews";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { callFunction, errorMessage, supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
 import { formatCost, plural } from "../lib/format";
@@ -45,7 +46,11 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     return { items, pieceItems, library, cards };
   }, [piece.id, section?.id]);
 
-  const [focus, setFocus] = useState(0);
+  // The open card, by id, because the list re-sorts as items are decided. Null opens the first one.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  // Set when the writer moves between cards, so the keyboard focus follows to the newly opened card.
+  const moved = useRef(false);
+  const [allInsights, setAllInsights] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const showCosts = useShowCosts();
   const [note, setNote] = useState<string | null>(null);
@@ -64,18 +69,32 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     const rank = { unreviewed: 0, approved: 1, rejected: 2 } as const;
     return [...(data?.items ?? [])].sort((a, b) => rank[a.status] - rank[b.status]);
   }, [data?.items]);
+  const focus = Math.max(0, ordered.findIndex((i) => i.id === focusId));
+  const openCard = useCallback((id: string | undefined) => {
+    if (!id) return;
+    moved.current = true;
+    setFocusId(id);
+  }, []);
+  /** After new items arrive: leave an unreviewed card open, otherwise open the first item to review. */
+  const openNew = () => setFocusId((id) => (ordered.some((i) => i.id === id && i.status === "unreviewed") ? id : null));
 
   const review = useCallback(async (item: ResearchItem, decision: ResearchItem["status"], statement?: string) => {
     setActionError(null);
     if (!(await lock.ensure())) { setActionError(researchBusyMessage); return; }
+    // Once an item is decided, the next one to review opens by itself; after the last, back to any that were skipped.
+    const at = ordered.findIndex((i) => i.id === item.id);
+    const waiting = (i: ResearchItem) => i.status === "unreviewed" && i.id !== item.id;
+    const next = decision === "unreviewed" ? item : ordered.slice(at + 1).find(waiting) ?? ordered.find(waiting) ?? item;
+    openCard(next.id);
     // Optimistic: reviewing is the fast path, so don't wait for the round trip.
     setData((d) => d && { ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, status: decision, statement: statement ?? i.statement } : i)) });
     const { error: err } = await supabase.rpc("review_item", { item: item.id, decision, new_statement: statement ?? null });
     if (err) {
       setActionError(err.message);
+      openCard(item.id);
       reload();
     }
-  }, [setData, reload, lock.ensure]);
+  }, [setData, reload, lock.ensure, ordered, openCard]);
 
   // Keyboard review: j/k to move, a to approve, r to reject, u to undo.
   useEffect(() => {
@@ -84,8 +103,9 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
       const item = ordered[focus];
-      if (e.key === "j") setFocus((f) => Math.min(f + 1, ordered.length - 1));
-      else if (e.key === "k") setFocus((f) => Math.max(f - 1, 0));
+      // At either end there is no card to move to.
+      if (e.key === "j") openCard(ordered[focus + 1]?.id);
+      else if (e.key === "k") openCard(ordered[focus - 1]?.id);
       else if (item && e.key === "a") review(item, "approved");
       else if (item && e.key === "r") review(item, "rejected");
       else if (item && e.key === "u") review(item, "unreviewed");
@@ -94,10 +114,15 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [ordered, focus, review, locked, reviewing]);
+  }, [ordered, focus, review, openCard, locked, reviewing]);
 
   useEffect(() => {
-    document.getElementById(`item-${ordered[focus]?.id}`)?.scrollIntoView({ block: "nearest" });
+    const card = document.getElementById(`item-${ordered[focus]?.id}`);
+    card?.scrollIntoView({ block: "nearest" });
+    // Never take the cursor from a text box, in this card or anywhere else, or from a button in this card.
+    const typing = document.activeElement?.closest("input, textarea, select, [contenteditable]");
+    if (moved.current && !typing && !card?.contains(document.activeElement)) card?.focus({ preventScroll: true });
+    moved.current = false;
   }, [focus, ordered]);
 
   if (error) return <ErrorText>{error}</ErrorText>;
@@ -128,6 +153,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
 
   const onSearchDone = (r: { added: number; unverified?: number; cost_usd: number | null }) => {
     setNote(`${plural(r.added, "new item")} to review.${r.unverified ? ` ${r.unverified} quote${r.unverified === 1 ? "" : "s"} couldn't be found on the page; check those first.` : ""} ${showCosts && r.cost_usd !== null ? `This search cost ${formatCost(r.cost_usd)}.` : ""}`.trim());
+    openNew();
     reload();
   };
 
@@ -160,12 +186,12 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
   });
 
   return (
-    <div className="workbench">
+    <div className="workbench research-bench">
       <div className="stack-lg">
         {lock.other && (
           <LockBanner holder={lock.other} what="the research" problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
         )}
-        <div className="gate">
+        <div className="gate review-bar">
           <div className="stack" style={{ gap: 4 }}>
             <strong>
               {data.items.length === 0
@@ -173,33 +199,11 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
                 : !reviewing
                 ? `${plural(counts.approved, "item")}, approved automatically`
                 : counts.unreviewed > 0
-                ? `${counts.unreviewed}/${data.items.length} items to review`
+                ? <><span className="count-chip">{counts.unreviewed} / {data.items.length}</span> items to review</>
                 : `${counts.approved} approved, ${counts.rejected} rejected`}
             </strong>
           </div>
           <span className="spacer" />
-          {!locked && canSearch && (
-            <AiAction<{ added: number; unverified?: number; cost_usd: number | null }>
-              fn="research"
-              label={data.items.length ? "Search again" : "Do automated research"}
-              disabled={Boolean(blocked)}
-              reason="Not yet: see the note in this step"
-              payload={{ action: "search", ...scopePayload }}
-              onDone={onSearchDone}
-            />
-          )}
-          {!locked && (
-            <button type="button" className={`btn ${canSearch && data.items.length === 0 ? "" : "btn-primary"}`} disabled={busy || (reviewing && counts.unreviewed > 0)}
-              onClick={() => act(async () => {
-                const { error: err } = section
-                  ? await supabase.rpc("complete_section_research", { target_section: section.id })
-                  : await supabase.rpc("complete_piece_research", { target_piece: piece.id });
-                if (err) throw err;
-                onAdvanced();
-              }, false)}>
-              {counts.approved === 0 ? "Continue without research" : "Finish research"}
-            </button>
-          )}
           {!locked && (
             <ClearButton what={section ? "this section's research" : "the research"} label="Clear research"
               consequence={`Every research item${section ? " for this section" : ""} is removed, approved or not. Your library of saved sources stays.`}
@@ -217,6 +221,29 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
                 setNote(null);
                 await reload();
               }} />
+          )}
+          {!locked && canSearch && (
+            <AiAction<{ added: number; unverified?: number; cost_usd: number | null }>
+              fn="research"
+              label={data.items.length ? "Search again" : "Do automated research"}
+              primary={data.items.length === 0}
+              disabled={Boolean(blocked)}
+              reason="Not yet: see the note in this step"
+              payload={{ action: "search", ...scopePayload }}
+              onDone={onSearchDone}
+            />
+          )}
+          {!locked && (
+            <button type="button" className={`btn${counts.approved > 0 || !canSearch ? " btn-primary" : ""}`} disabled={busy || (reviewing && counts.unreviewed > 0)}
+              onClick={() => act(async () => {
+                const { error: err } = section
+                  ? await supabase.rpc("complete_section_research", { target_section: section.id })
+                  : await supabase.rpc("complete_piece_research", { target_piece: piece.id });
+                if (err) throw err;
+                onAdvanced();
+              }, false)}>
+              {counts.approved === 0 ? <>Continue without research <span aria-hidden="true">→</span></> : "Finish research"}
+            </button>
           )}
           {locked && <span className="tag ok">Locked</span>}
           {locked && (section ? section.status === "brief" : piece.stage !== "contract" && piece.stage !== "done") && (
@@ -236,10 +263,6 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
         <ErrorText>{actionError}</ErrorText>
         {note && <p className="notice">{note}</p>}
 
-        {!locked && reviewing && data.items.length > 0 && (
-          <p className="small faint">Keys: <span className="mono">j</span>/<span className="mono">k</span> move, <span className="mono">a</span> approve, <span className="mono">r</span> reject, <span className="mono">u</span> undo.</p>
-        )}
-
         <div className="card-list">
           {ordered.map((item, i) => (
             <ItemView
@@ -247,7 +270,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
               item={item}
               focused={!locked && i === focus}
               locked={locked}
-              onFocus={() => setFocus(i)}
+              onFocus={() => { if (!locked && i !== focus) openCard(item.id); }}
               onReview={(d, s) => review(item, d, s)}
               onLibrary={(inLibrary) => item.source_id && act(async () => {
                 const r = await callFunction<{ in_library: boolean; saved_text?: boolean }>("research", {
@@ -271,7 +294,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
               <div className="stack" style={{ gap: 8 }}>
               <p className="small muted">Already approved for the piece. Reuse what this section needs.</p>
               {unusedPieceItems.slice(0, 8).map((i) => (
-                <div key={i.id} className="source">
+                <div key={i.id} className="insight-item">
                   <span className="small">{i.statement}</span>
                   <div className="row"><span className="tag">{SOURCE_TYPE_LABELS[i.source_type]}</span><span className="spacer" />
                     <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(async () => {
@@ -286,21 +309,30 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
           {recipe.research.manual && (
             <details className="side-group" open={addOpen} onToggle={(e) => setAddOpen(e.currentTarget.open)}>
               <summary>Add your own sources</summary>
-              <AddSource piece={piece} scope={scopePayload} onAdded={(n) => { setAddOpen(false); setNote(`${plural(n, "new item")} from your source.`); reload(); }} />
+              <AddSource piece={piece} scope={scopePayload} onAdded={(n) => { setAddOpen(false); setNote(`${plural(n, "new item")} from your source.`); openNew(); reload(); }} />
             </details>
           )}
 
           {recipe.research.cards && cardSuggestions.length > 0 && (
-            <details className="side-group">
+            <details className="side-group" open>
               <summary>Your insights <span className="muted">· {cardSuggestions.length}</span></summary>
               <div className="stack" style={{ gap: 8 }}>
-              {cardSuggestions.map(({ c }) => (
-                <div key={c.id} className="source">
-                  <span className="small"><strong>{c.claim}</strong></span>
-                  <div className="row"><span className="tag">{c.citation}</span><span className="spacer" />
+              {(allInsights ? cardSuggestions : cardSuggestions.slice(0, 3)).map(({ c }) => (
+                <div key={c.id} className="insight-item">
+                  <span className="small">{c.claim}</span>
+                  <div className="row"><span className="faint">{[c.citation === "internal" ? "Internal" : "Public", c.source_where || c.source_who, c.source_date].filter(Boolean).join(" · ")}</span>
                     <button type="button" className="btn btn-small" disabled={busy} onClick={() => addCard(c)}>Add</button></div>
                 </div>
               ))}
+              <div className="row">
+                {cardSuggestions.length > 3 && (
+                  <button type="button" className="link-button" onClick={() => setAllInsights((v) => !v)}>
+                    {allInsights ? "Show fewer" : `Show ${cardSuggestions.length - 3} more`}
+                  </button>
+                )}
+                <span className="spacer" />
+                <Link to="/insights" className="btn btn-small">+ Add insight</Link>
+              </div>
               </div>
             </details>
           )}
@@ -310,14 +342,14 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
               <summary>From your library <span className="muted">· {librarySuggestions.length}</span></summary>
               <div className="stack" style={{ gap: 8 }}>
               {librarySuggestions.map(({ s }) => (
-                <div key={s.id} className="source">
+                <div key={s.id} className="insight-item">
                   <strong className="small">{s.title}</strong>
                   <AiAction<{ added: number }>
                     fn="research"
                     primary={false}
                     label="Use"
                     payload={{ action: "extract_source", ...scopePayload, source_id: s.id }}
-                    onDone={(r) => { setNote(`${plural(r.added, "new item")} from your library.`); reload(); }}
+                    onDone={(r) => { setNote(`${plural(r.added, "new item")} from your library.`); openNew(); reload(); }}
                   />
                 </div>
               ))}
