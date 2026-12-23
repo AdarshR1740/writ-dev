@@ -13,6 +13,9 @@ import {
   DRAFT_SUBHEADING_NOTE,
   DRAFT_LINKS_NOTE,
   DRAFT_POINTS_NOTE,
+  DRAFT_PROSE_NOTE,
+  POINTS_WHY_NOTE,
+  PROSE_SYSTEM,
   REVISE_SYSTEM,
   VOICE_SYSTEM,
   OUTLINE_BUILD_SYSTEM,
@@ -220,7 +223,12 @@ export const ENTRIES: Entry[] = [
     when: "On the Writing step, when you press Prepare sections. For each section in turn, after its web search.",
     tier: "reason",
     receives: ["Brief", "Scope", "The section, its sub-sections and the points it owes", "The outline", "What earlier sections cover", "Approved research for the piece and the section"],
-    units: [{ key: "section_points", label: "Prompt", text: SECTION_POINTS_SYSTEM }],
+    units: [{
+      key: "section_points",
+      label: "Prompt",
+      text: SECTION_POINTS_SYSTEM,
+      locked: [{ label: "Always added: why each point matters", text: POINTS_WHY_NOTE }],
+    }],
   },
   {
     id: "section_brief",
@@ -248,6 +256,7 @@ export const ENTRIES: Entry[] = [
       locked: [
         { label: "Always added: headings (H3 and H4) inside the section", text: DRAFT_HEADINGS_NOTE },
         { label: "Added instead when the section is itself a sub-heading (H3)", text: DRAFT_SUBHEADING_NOTE },
+        { label: "Always added: develop the notes into full prose", text: DRAFT_PROSE_NOTE },
         { label: "Always added: sources are linked in the text", text: DRAFT_LINKS_NOTE },
         { label: "Added when the section has talking points", text: DRAFT_POINTS_NOTE },
       ],
@@ -307,6 +316,15 @@ export const ENTRIES: Entry[] = [
     tier: "reason",
     receives: ["Approved research", "Your section text"],
     units: [{ key: "fact", label: "Prompt", text: FACT_SYSTEM }],
+  },
+  {
+    id: "prose_check",
+    group: "Checks while writing",
+    title: "Reads well check",
+    when: "On the Writing step, when you run Reads well.",
+    tier: "reason",
+    receives: ["The talking points (or the brief)", "Approved research", "Core voice", "Format style profile", "Voice memory", "Your section text"],
+    units: [{ key: "prose", label: "Prompt", text: PROSE_SYSTEM }],
   },
   {
     id: "contract_check",

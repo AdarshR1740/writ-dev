@@ -18,7 +18,7 @@ export type Recipe = {
   sections?: { timing?: string; research?: boolean };
   writing?: { ai_draft?: boolean };
   image_prompts?: { enabled?: boolean };
-  checks?: { grammar?: boolean; fact?: boolean; contract?: boolean; seo?: boolean; geo?: boolean };
+  checks?: { grammar?: boolean; fact?: boolean; prose?: boolean; contract?: boolean; seo?: boolean; geo?: boolean };
 };
 
 /**
@@ -37,6 +37,8 @@ export function workflowOf(recipe: Recipe | null | undefined) {
     section_research: r.sections?.research === true,
     checks: {
       grammar: r.checks?.grammar === true, fact: r.checks?.fact === true,
+      // A workflow saved before this check existed has no switch for it, which counts as on (as in the web app).
+      prose: r.checks?.prose !== false,
       contract: r.checks?.contract === true && r.contract?.mode !== "off", seo: r.checks?.seo === true, geo: r.checks?.geo === true,
     },
     ...(r.outline?.mode === "fixed" && r.outline.template?.length ? { fixed_sections: r.outline.template } : {}),

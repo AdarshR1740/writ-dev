@@ -296,6 +296,14 @@ export interface FactFlag {
   item_id: string | null;
 }
 
+/** A passage that reads as planning notes. An empty replacement means only the writer can supply what is missing. */
+export interface ProseFlag {
+  kind: "fragment" | "copied_note" | "unexplained" | "jump";
+  original: string;
+  issue: string;
+  replacement: string;
+}
+
 export interface Section {
   id: string;
   piece_id: string;
@@ -315,6 +323,7 @@ export interface Section {
   contract_check: { checked_at: string; rev?: number | null; results: CheckResult[] } | null;
   fact_check: { checked_at: string; rev?: number; flags: FactFlag[] } | null;
   grammar_check: { checked_at: string; rev: number; found: number } | null;
+  prose_check: { checked_at: string; rev: number; flags: ProseFlag[] } | null;
   /** Goes up by one each time the text changes; a check is current only while its rev matches. */
   content_rev: number;
   /** What the section is made of, planned in the outline. */

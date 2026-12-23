@@ -180,7 +180,7 @@ async function savePoints(
     titles: [...new Set(data.titles.map((t) => t.trim()).filter((t) => t && t !== section.heading))].slice(0, 4),
     points,
     extra_sub_sections: (parent ? [] : data.extra_sub_sections).map((e) => ({ heading: e.heading.trim(), why: e.why.trim() })).filter((e) => e.heading).slice(0, 5),
-    thin: data.thin.map((t) => t.trim()).filter(Boolean).slice(0, 6),
+    thin: data.thin.map((t) => t.trim()).filter(Boolean).slice(0, 12),
     prepared_at: new Date().toISOString(),
   };
   // The brief is kept in step with the points (it is what an optional AI draft and the checks work from), and the
@@ -218,7 +218,7 @@ export async function prepareSectionPoints(userId: string, body: AiBody): Promis
   const context = await contextFor(piece, ["brief", "contract", "outline"], section);
   const user = `${context}\n\n<earlier_sections>\n${earlier}\n</earlier_sections>\n\n<research>\n${researchText}\n</research>`;
   return task<PointsData>(
-    "section_points", "reason", piece, userId, (await promptSet(piece.company_id))("section_points", SECTION_POINTS_SYSTEM) + (parent ? `
+    "section_points", "reason", piece, userId, (await promptSet(piece.company_id))("section_points", SECTION_POINTS_SYSTEM) + `\n\n${POINTS_WHY_NOTE}` + (parent ? `
 
 ${POINTS_PARENT_NOTE}` : ""), user, sectionPointsSchema, 3500,
     (data, cost, model) => savePoints(piece, section, userId, parent, sectionItems, all, data, cost, model));
@@ -239,14 +239,14 @@ WHAT YOU RECEIVE
 - <section> may list a planned structure: the blocks the section is made of.
 
 STEPS
-1. Follow the brief bullets in order. Every bullet must appear in the draft.
+1. Follow the brief bullets in order. Cover the content of every bullet; do not reuse its wording.
    If a planned structure is given, build the section from its blocks in order: answer = a short standalone answer of about 40 to 60 words; bullets = a "- " list; steps = a numbered list; table = a markdown table; subheading = a "### " line; faq = the question in bold, then a short answer; example, data, quote, takeaway = a short paragraph of that kind.
 2. Open with the "answer:" bullet's point, in one or two plain sentences.
 3. For each fact or figure, use the approved item it comes from and say in the text where it comes from.
 4. Write in the company's core voice, with the habits of the format profile, and obey the voice memory.
 
 RULES
-- Use only the approved research for facts and figures. Do NOT add any other number, name, date or claim.
+- Use only the approved research for facts and figures. Do NOT add any other number, name, date or factual claim. Reasoning that follows from the research or the notes is not a new claim (see PROSE).
 - Bullets without a research item are the writer's own view. Write them as that view and add no facts.
 - No heading for the section itself (the writer adds it), no preamble, no closing summary, no "In conclusion".
 - Without a planned structure, write prose, organised under headings as HEADINGS says. With one, use the formatting its blocks call for, and the headings HEADINGS asks for.
@@ -264,6 +264,25 @@ The section's own heading (H2) is added separately: never write one, and never u
 - ### (H3) for each part of the section that stands on its own: a planned block of the kind steps, table, example, data, faq or subheading, or a group of points that belong to one planned sub-section. Open each with an H3 that names that part specifically, in plain words.
 - #### (H4) for a smaller part inside an H3, only when that part needs its own label.
 A short opening (an "answer" block or a first paragraph) comes before the first heading and has none. A section with only one or two small parts needs no headings. Headings are short noun phrases or plain statements, never "Introduction", "Overview" or "Conclusion", and never a question (a question belongs in an faq block, in bold).`;
+
+/**
+ * Added to every draft prompt, also when the company has its own version of it: the notes are clipped on purpose (they are
+ * made for writing by hand), so the draft has to develop them. Mirrored in mcp-server/src/prompts.ts (DRAFT_RULES).
+ */
+export const DRAFT_PROSE_NOTE = `PROSE
+Write developed prose. The points, brief bullets, evidence and section purpose are planning notes: raw material, never finished wording.
+- Do not copy a note's wording or turn each note into one sentence. Say the idea in your own words and give it the room it needs.
+- Use full sentences in paragraphs, in list items and after a bold label. Only headings and table cells may be fragments.
+- For each main point, say why it matters to this reader or what follows from it, unless the text already makes that plain.
+- Connect each point to the one before it, so the reader can follow the argument. Combine notes that belong together. Vary sentence length: a run of short, flat statements reads as notes.
+- Reasoning is allowed: explain a cause, a consequence or what a fact means for the reader, when it follows from the research or the notes. A new fact, figure, name, date or claimed result is not allowed. If no reason can be given honestly, leave it out.
+- Never write the planning instructions into the text, such as a caution about how to word a claim.
+- Explaining is not padding. Do not repeat a point, add filler or announce what comes next.
+- Where the format is slides, a thread, a caption or a script, or the company's voice or format profile asks for short lines, keep them short on purpose. They must still be clear on their own.`;
+
+/** Added to every talking points prompt: the reason behind each point. Mirrored in mcp-server/src/prompts.ts (step 5). */
+export const POINTS_WHY_NOTE = `WHY EACH POINT MATTERS
+In "direction", also say why the point matters to this reader, or what follows from it, so the writer can explain it and not only state it. Take the reason from <research> or <brief>. If neither gives one, do not invent it: add a line to "thin" that asks the writer for the reason, as one question.`;
 
 /** Replaces the headings note for a main heading (H2) that has sub-headings: they are written as their own sections. */
 export const DRAFT_PARENT_NOTE = `MAIN HEADING WITH SUB-HEADINGS
@@ -286,7 +305,7 @@ export const DRAFT_POINTS_NOTE = `TALKING POINTS
 <talking_points> lists what this section must address, each with the direction for it and its evidence. Address every point, in order, following the planned structure. Use the evidence given and say where it comes from. A point marked "no evidence" is the writer's own view: write it as a view and add no facts. Do not number the points or write the section as a list of them.`;
 
 /** What the section is meant to cover, for the AI: its talking points (with evidence cited as [n]), or the hand-made brief. */
-async function sectionGuide(piece: Piece, section: Awaited<ReturnType<typeof sectionFor>>["section"]): Promise<{ points: boolean; guide: string }> {
+export async function sectionGuide(piece: Piece, section: Awaited<ReturnType<typeof sectionFor>>["section"]): Promise<{ points: boolean; guide: string }> {
   const points = section.points?.points?.length ? section.points.points : null;
   if (points) {
     // The evidence is cited by the same [n] as in <section_research>.
@@ -317,7 +336,7 @@ export async function prepareDraft(userId: string, body: AiBody): Promise<Prepar
   const points = hasPoints ? [true] : null;
   const parent = await hasSubHeadings(piece, section);
   const user = `${context}\n\n${guide}`;
-  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "");
+  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "");
   return task<{ text: string }>("section_draft", "write", piece, userId, draftSystem, user, obj({ text: str }), parent ? 1500 : points ? 3500 : 2500,
     async (data, cost, model) => {
       const patch: Record<string, unknown> = { ai_draft: data.text };

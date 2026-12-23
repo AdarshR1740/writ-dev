@@ -63,6 +63,7 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["image_prompts", { piece_id: PIECE }, WRITTEN],
   ["grammar_check", { ...base }, WRITTEN],
   ["fact_check", { ...base }, WRITTEN],
+  ["prose_check", { ...base }, WRITTEN],
   ["contract_check", { piece_id: PIECE }, WRITTEN],
   ["learn_voice", { company_id: COMPANY, piece_id: PIECE, text: "We moved to weekly planning. It worked." }, WRITTEN],
   ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],

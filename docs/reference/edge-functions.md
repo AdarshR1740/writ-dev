@@ -38,7 +38,7 @@ The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, 
 
 Tasks that call a model: `consolidate`, `extract_cards`, `contract_suggest`, `analysis`, `analysis_fix`, `analysis_verify`,
 `seo_geo_verify`, `seo_geo_check`, `seo_fix`, `outline_suggest`, `outline_build`, `outline_structure`, `section_brief`,
-`section_points`, `section_draft`, `section_revise`, `section_voice`, `image_prompts`, `grammar_check`, `fact_check`, `contract_check`,
+`section_points`, `section_draft`, `section_revise`, `section_voice`, `image_prompts`, `grammar_check`, `fact_check`, `prose_check`, `contract_check`,
 `learn_voice`, `repurpose_plan`, `ask`, `memory_check`.
 
 Tasks that call no model and cost nothing: `prompts` (lists every prompt), `seo_fix_apply` (applies one accepted edit),
@@ -51,7 +51,7 @@ Tasks that write take the edit lock first, as the person asking, from their tab,
 | `analysis`, `analysis_verify`, `seo_geo_verify` | outline |
 | `seo_geo_check` | final when `scope` is `final`, otherwise outline |
 | `section_points` | the section, and research |
-| `section_draft`, `grammar_check`, `fact_check`, `seo_fix_apply` | the section |
+| `section_draft`, `grammar_check`, `fact_check`, `prose_check`, `seo_fix_apply` | the section |
 | `contract_check` | the section when `section_id` is given, otherwise final |
 
 An estimate takes no lock. If someone else holds the lock, the call is refused with `edit_locked` and nothing is spent. If the lock was
@@ -88,6 +88,7 @@ entry (`piece_events`). Every `ai` answer from a model run also carries `cost_us
 | `section_voice` | `section_id`, `text`, `voice_id` (with a profile) | | `reply`, `edits` (up to 20) | nothing |
 | `grammar_check` | `section_id`; grammar check on; text | `text` (else the saved content) | `suggestions` | `piece_sections.grammar_check` (only if the text is the saved content) |
 | `fact_check` | `section_id`; fact check on; written content | | `checked_at`, `rev`, `flags` | `piece_sections.fact_check` |
+| `prose_check` | `section_id`; Reads well check on; written content | | `checked_at`, `rev`, `flags` | `piece_sections.prose_check` |
 | `contract_check` | `piece_id` (whole piece) or `section_id`; contract checks on; written text | `section_id` | `checked_at`, `rev`, `results` | `piece_sections.contract_check` or `pieces.final_check` |
 | `seo_geo_check` | `piece_id`; the outline saved (scope outline) or written text (scope final) | `scope` | `checked_at`, `checks`; with scope final also `meta_title`, `meta_description` | `pieces.seo_geo_outline` or `pieces.seo_geo_final` |
 | `seo_fix` | `piece_id`; a saved check with fixable gaps | `scope` | outline: `reply`, `summary`, `sections`; final: `reply`, `edits` (up to 8) | nothing |

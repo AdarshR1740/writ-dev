@@ -125,6 +125,7 @@ export async function aiLockPlan(task: string, body: Record<string, unknown>): P
     case "section_draft":
     case "grammar_check":
     case "fact_check":
+    case "prose_check":
     case "seo_fix_apply":
       needs = [{ scope: "section", sectionId }]; break;
     case "contract_check":

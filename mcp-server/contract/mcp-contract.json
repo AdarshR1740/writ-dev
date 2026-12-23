@@ -1224,6 +1224,46 @@
             ],
             "type": "object"
           },
+          "prose": {
+            "description": "original is copied exactly from the text; leave replacement out when only the writer can give the missing reason",
+            "properties": {
+              "flags": {
+                "items": {
+                  "properties": {
+                    "issue": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "fragment",
+                        "copied_note",
+                        "unexplained",
+                        "jump"
+                      ],
+                      "type": "string"
+                    },
+                    "original": {
+                      "type": "string"
+                    },
+                    "replacement": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "original",
+                    "issue"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "flags"
+            ],
+            "type": "object"
+          },
           "section_id": {
             "description": "The section id",
             "type": "string"

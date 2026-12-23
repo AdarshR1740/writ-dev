@@ -23,7 +23,7 @@ export interface Recipe {
   sections: { research: boolean; timing: "just_in_time" | "up_front"; reuse_piece_items: boolean; brief: boolean };
   writing: { ai_draft: boolean };
   image_prompts: { enabled: boolean };
-  checks: { grammar: boolean; fact: boolean; contract: boolean; seo: boolean; geo: boolean; customer_approval: boolean };
+  checks: { grammar: boolean; fact: boolean; prose: boolean; contract: boolean; seo: boolean; geo: boolean; customer_approval: boolean };
   signoff: { required: boolean; editor_required: boolean; final_paste: boolean; learn: boolean };
 }
 
@@ -38,7 +38,7 @@ export const LONG_FORM: Recipe = {
   sections: { research: true, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
   image_prompts: { enabled: false },
-  checks: { grammar: true, fact: true, contract: true, seo: true, geo: true, customer_approval: false },
+  checks: { grammar: true, fact: true, prose: true, contract: true, seo: true, geo: true, customer_approval: false },
   signoff: { required: true, editor_required: false, final_paste: true, learn: true },
 };
 
@@ -54,7 +54,7 @@ const SHORT_FORM: Recipe = {
   sections: { research: false, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
   image_prompts: { enabled: false },
-  checks: { grammar: true, fact: true, contract: true, seo: false, geo: false, customer_approval: false },
+  checks: { grammar: true, fact: true, prose: true, contract: true, seo: false, geo: false, customer_approval: false },
   signoff: { required: true, editor_required: false, final_paste: true, learn: true },
 };
 
@@ -68,7 +68,7 @@ const CASE_STUDY: Recipe = {
   sections: { research: false, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
   image_prompts: { enabled: false },
-  checks: { grammar: true, fact: true, contract: true, seo: true, geo: true, customer_approval: true },
+  checks: { grammar: true, fact: true, prose: true, contract: true, seo: true, geo: true, customer_approval: true },
   signoff: { required: true, editor_required: true, final_paste: true, learn: true },
 };
 
@@ -126,7 +126,8 @@ export function presetFor(templateKey: string | null): Recipe {
       r.analysis = { ...r.analysis, enabled: false, gaps: false, contract_suggestions: false };
       r.outline = { mode: "fixed", template: ["Hook", "Setup", "Segment 1", "Segment 2", "Segment 3", "Call to action"], ai_thread: false, seo_geo_check: false };
       r.sections = { ...r.sections, research: false };
-      r.checks = { ...r.checks, seo: false, geo: false };
+      // Spoken lines, not prose.
+      r.checks = { ...r.checks, prose: false, seo: false, geo: false };
       return r;
     }
     case "newsletter": {
@@ -140,8 +141,8 @@ export function presetFor(templateKey: string | null): Recipe {
       r.analysis = { ...r.analysis, contract_suggestions: false };
       r.outline = { mode: "fixed", template: ["Opening", "Agenda", "Part 1", "Part 2", "Part 3", "Q&A", "Close"], ai_thread: false, seo_geo_check: false };
       r.sections = { ...r.sections, research: false };
-      // Talking points, not prose: no grammar or SEO/GEO checks.
-      r.checks = { ...r.checks, grammar: false, seo: false, geo: false };
+      // Talking points, not prose: no grammar, Reads well or SEO/GEO checks.
+      r.checks = { ...r.checks, grammar: false, prose: false, seo: false, geo: false };
       return r;
     }
     default:
@@ -154,6 +155,8 @@ function slides(template: string[]): Recipe {
   const r = clone(SHORT_FORM);
   r.outline = { mode: "fixed", template, ai_thread: false, seo_geo_check: false };
   r.research = { ...r.research, library: false };
+  // Short lines are normal on a slide or in a beat.
+  r.checks.prose = false;
   return r;
 }
 

@@ -35,7 +35,7 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_apply_alignment_fixes` | Applies the writer's chosen fixes through Writ's `apply_alignment_fixes`: reject research, edit, remove or add scope points, add sections |
 | `writ_add_expert_answer` | Saves the writer's own answer to a gap's expert question as an insight card and approved research (Writ's `add_answer_to_research`) |
 | `writ_save_outline_checks` | Saves the outline's SEO and GEO check in `seo_geo_outline` |
-| `writ_save_section_checks` | Saves a section's grammar, fact and scope check results in the app's fields, stamped with the text version they were run on |
+| `writ_save_section_checks` | Saves a section's grammar, fact, Reads well and scope check results in the app's fields, stamped with the text version they were run on |
 | `writ_save_final_checks` | Saves the final scope check and the final SEO/GEO check (with meta title and description) |
 | `writ_save_section_draft` | Saves a draft as the section's AI draft (and as its text if the writer has none yet). Never overwrites the writer's text |
 

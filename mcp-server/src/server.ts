@@ -325,7 +325,7 @@ const seoGeoCheck = z.object({
 
 server.registerTool("writ_get_check_input", {
   title: "Read what a check needs",
-  description: "Everything needed to run one of the checks, with the numbering the save tools expect. scope \"analysis\": the gap analysis (brief, scope points, approved research). scope \"outline\": the outline's SEO and GEO check. scope \"section\" (with section_id): the grammar, fact and contract checks on one section's saved text, with its content_rev. scope \"piece\": the final contract and SEO/GEO checks on the whole piece. It also says which checks this piece's format uses.",
+  description: "Everything needed to run one of the checks, with the numbering the save tools expect. scope \"analysis\": the gap analysis (brief, scope points, approved research). scope \"outline\": the outline's SEO and GEO check. scope \"section\" (with section_id): the grammar, fact, prose and contract checks on one section's saved text, with its content_rev. scope \"piece\": the final contract and SEO/GEO checks on the whole piece. It also says which checks this piece's format uses.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     scope: z.enum(["analysis", "outline", "section", "piece"]),
@@ -406,17 +406,19 @@ server.registerTool("writ_save_outline_checks", {
 
 server.registerTool("writ_save_section_checks", {
   title: "Save a section's check results",
-  description: "Saves the grammar, fact and contract check results for one section, stamped with the text version they were run on (content_rev from writ_get_check_input). Refuses if the text has changed since. These are advisory.",
+  description: "Saves the grammar, fact, prose (\"Reads well\") and contract check results for one section, stamped with the text version they were run on (content_rev from writ_get_check_input). Refuses if the text has changed since. These are advisory.",
   inputSchema: {
     section_id: z.string().describe("The section id"),
     content_rev: z.number().int().describe("The content_rev from writ_get_check_input"),
     grammar: z.object({ suggestions: z.array(z.object({ original: z.string(), replacement: z.string(), reason: z.string().optional() })) }).optional(),
     fact: z.object({ flags: z.array(z.object({ sentence: z.string(), kind: z.enum(["unsupported", "mismatch"]), issue: z.string(), item: z.number().int().optional() })) }).optional()
       .describe("item is the research number for a mismatch; leave it out or use 0 for unsupported"),
+    prose: z.object({ flags: z.array(z.object({ kind: z.enum(["fragment", "copied_note", "unexplained", "jump"]), original: z.string(), issue: z.string(), replacement: z.string().optional() })) }).optional()
+      .describe("original is copied exactly from the text; leave replacement out when only the writer can give the missing reason"),
     contract: z.object({ results: z.array(contractResult) }).optional(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ section_id, content_rev, grammar, fact, contract }) => run((c) => lockedSection(c, section_id, () => saveSectionChecks(c, section_id, content_rev, { grammar, fact, contract }))));
+}, ({ section_id, content_rev, grammar, fact, prose, contract }) => run((c) => lockedSection(c, section_id, () => saveSectionChecks(c, section_id, content_rev, { grammar, fact, prose, contract }))));
 
 server.registerTool("writ_save_final_checks", {
   title: "Save the final checks",

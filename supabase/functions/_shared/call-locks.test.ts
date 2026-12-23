@@ -201,7 +201,7 @@ Deno.test("aiLockPlan: seo_geo_check locks the final step when asked for it, the
 });
 
 Deno.test("aiLockPlan: section tasks lock the section; section_points also locks the research", async () => {
-  for (const task of ["section_draft", "grammar_check", "fact_check", "seo_fix_apply"]) {
+  for (const task of ["section_draft", "grammar_check", "fact_check", "prose_check", "seo_fix_apply"]) {
     assert.deepEqual((await aiLockPlan(task, { piece_id: "p1", section_id: "s1" }))?.needs, [{ scope: "section", sectionId: "s1" }], task);
   }
   assert.deepEqual((await aiLockPlan("section_points", { piece_id: "p1", section_id: "s1" }))?.needs, [{ scope: "section", sectionId: "s1" }, { scope: "research" }]);

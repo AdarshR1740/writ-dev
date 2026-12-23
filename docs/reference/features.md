@@ -102,6 +102,9 @@ OpenAI-compatible base URL, ending in `/v1`, plus a key if your server needs one
     accepted or ignored.
   - **Fact check:** flags claims that aren't supported, or don't match, the approved
     items.
+  - **Reads well check:** finds passages that read like planning notes (clipped lines,
+    copied notes, points with no reason, missing links). Each can be accepted or
+    ignored. No score.
   - **Section scope check:** met / partly / missing, with evidence. No score.
   - **"Draft with AI"** is tucked away. A section drafted that way is recorded as
     `ai_then_writer`.

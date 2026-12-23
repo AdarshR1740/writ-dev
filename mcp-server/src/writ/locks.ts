@@ -41,20 +41,21 @@ const seenVersions = new Map<string, string>();
 const versionKey = (clientId: string, pieceId: string, scope: LockScope, sectionId: string | null) =>
   `${clientId}|${pieceId}|${scope}|${scope === "section" ? sectionId ?? "" : ""}`;
 
-type Version = { ok: true; version: string; by: string } | { ok: false };
+type Version = { ok: true; version: string; by: string; /** The AI connection that made the change; null for a person. */ client: string | null } | { ok: false };
 const versionsMissing = (e: { code?: string; message?: string }) =>
-  e.code === "42P01" || e.code === "PGRST205" || (/step_versions/.test(e.message ?? "") && /does not exist|schema cache|Could not find/i.test(e.message ?? ""));
+  // A missing column is not a missing table: it means a migration was skipped, and carrying on would turn the check off without a word.
+  e.code !== "42703" && (e.code === "42P01" || e.code === "PGRST205" || (/step_versions/.test(e.message ?? "") && /does not exist|schema cache|Could not find/i.test(e.message ?? "")));
 
 async function readVersion(db: SupabaseClient, pieceId: string, scope: LockScope, sectionId: string | null): Promise<Version> {
-  const r = await db.from("step_versions").select("version, changed_by_label").eq("piece_id", pieceId).eq("scope", scope)
+  const r = await db.from("step_versions").select("version, changed_by_label, changed_by_client").eq("piece_id", pieceId).eq("scope", scope)
     .eq("section_id", scope === "section" && sectionId ? sectionId : NIL_SECTION).maybeSingle();
   // A database without step versions yet behaves as before: nothing is checked.
   if (r.error) {
     if (versionsMissing(r.error)) return { ok: false };
     throw new WritError(`Could not check whether ${LOCK_WORDS[scope]} has changed: ${r.error.message}`);
   }
-  const row = r.data as { version?: string; changed_by_label?: string } | null;
-  return { ok: true, version: row?.version ?? "none", by: row?.changed_by_label ?? "Someone" };
+  const row = r.data as { version?: string; changed_by_label?: string; changed_by_client?: string | null } | null;
+  return { ok: true, version: row?.version ?? "none", by: row?.changed_by_label ?? "Someone", client: row?.changed_by_client ?? null };
 }
 
 /** Remembers that this connection has read these steps, at the version they are at now. Call it before returning the content. */
@@ -153,8 +154,8 @@ export async function withLock<T>(db: SupabaseClient, pieceId: string, scope: Lo
     if (!was.ok || seenVersions.get(k) !== was.version) continue; // Claude had not read it, or it was already stale
     const [, , rScope, rSection] = k.split("|");
     const now = await readVersion(db, pieceId, rScope as LockScope, rSection || null).catch((): Version => ({ ok: false }));
-    // Only a change made by Claude itself is taken over; a writer's change stays a change Claude has not seen.
-    if (now.ok && now.version !== was.version && now.by.startsWith("Claude (for ")) seenVersions.set(k, now.version);
+    // Only a change made by this connection is taken over; one by a writer or another AI app stays a change it has not seen.
+    if (now.ok && now.version !== was.version && now.client === clientId) seenVersions.set(k, now.version);
   }
   return result;
 }

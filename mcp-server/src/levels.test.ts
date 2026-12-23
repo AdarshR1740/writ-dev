@@ -440,8 +440,8 @@ describe("step versions: Claude does not save over what changed after it read", 
   /** A stand-in that keeps a version per step, so one write can move several steps on. */
   function versionStore() {
     const NIL = "00000000-0000-0000-0000-000000000000";
-    const rows = new Map<string, { version: string; changed_by_label: string }>();
-    const set = (scope: string, section: string | null, version: string, by: string) => rows.set(`${scope}|${section ?? NIL}`, { version, changed_by_label: by });
+    const rows = new Map<string, { version: string; changed_by_label: string; changed_by_client: string | null }>();
+    const set = (scope: string, section: string | null, version: string, by: string, client: string | null = null) => rows.set(`${scope}|${section ?? NIL}`, { version, changed_by_label: by, changed_by_client: client });
     const db = {
       rpc: async () => ({ data: { ok: true, token: "t" }, error: null }),
       from(table: string) {
@@ -462,20 +462,35 @@ describe("step versions: Claude does not save over what changed after it read", 
     const { db, set } = versionStore();
     set("outline", null, "v1", "Adarsh"); set("section", S1, "v1", "Adarsh");
     await noteRead(db, "ai-h", PIECE, [{ scope: "outline" }, { scope: "section", sectionId: S1 }]);
-    await lockedOutline(db, "SI-0001", async () => { set("outline", null, "v2", "Claude (for Adarsh)"); set("section", S1, "v2", "Claude (for Adarsh)"); }, "ai-h");
+    await lockedOutline(db, "SI-0001", async () => { set("outline", null, "v2", "Antigravity (for Adarsh)", "ai-h"); set("section", S1, "v2", "Antigravity (for Adarsh)", "ai-h"); }, "ai-h");
     await lockedSection(db, S1, async () => undefined, "ai-h");
   });
   it("still refuses a section the writer changed while Claude saved the outline", async () => {
     const { db, set } = versionStore();
     set("outline", null, "v1", "Adarsh"); set("section", S1, "v1", "Adarsh");
     await noteRead(db, "ai-i", PIECE, [{ scope: "outline" }, { scope: "section", sectionId: S1 }]);
-    await lockedOutline(db, "SI-0001", async () => { set("outline", null, "v2", "Claude (for Adarsh)"); set("section", S1, "v2", "Priya"); }, "ai-i");
+    await lockedOutline(db, "SI-0001", async () => { set("outline", null, "v2", "Claude (for Adarsh)", "ai-i"); set("section", S1, "v2", "Priya"); }, "ai-i");
     await expect(lockedSection(db, S1, async () => undefined, "ai-i")).rejects.toThrow(/Priya changed the section/);
+  });
+  it("refuses a section another connection of the same app changed while this one saved the outline", async () => {
+    const { db, set } = versionStore();
+    set("outline", null, "v1", "Adarsh"); set("section", S1, "v1", "Adarsh");
+    await noteRead(db, "ai-j", PIECE, [{ scope: "outline" }, { scope: "section", sectionId: S1 }]);
+    await lockedOutline(db, "SI-0001", async () => { set("outline", null, "v2", "Claude (for Adarsh)", "ai-j"); set("section", S1, "v2", "Claude (for Adarsh)", "ai-other"); }, "ai-j");
+    await expect(lockedSection(db, S1, async () => undefined, "ai-j")).rejects.toThrow(/changed the section/);
   });
   it("behaves as before on a database without step versions", async () => {
     const { db, state } = versionDb();
     state.missing = true;
     expect(await lockedPiece(db, "SI-0001", "research", async () => 5, "ai-f")).toBe(5);
+  });
+  it("refuses to save, instead of skipping the check, when the database lacks the newest version column", async () => {
+    const q: Record<string | symbol, unknown> = new Proxy({}, { get: (_t, prop) => prop === "maybeSingle"
+      ? async () => ({ data: null, error: { code: "42703", message: "column step_versions.changed_by_client does not exist" } }) : () => q });
+    const db = { rpc: async () => ({ data: { ok: true, token: "t" }, error: null }), from: () => q } as unknown as SupabaseClient;
+    let ran = false;
+    await expect(withLock(db, PIECE, "research", null, async () => { ran = true; }, "ai-k")).rejects.toThrow(/Could not check whether the research has changed/);
+    expect(ran).toBe(false);
   });
   it("tells Claude, when it reads a step to write it, that the writer is already in it", async () => {
     const busy = { rpc: async () => ({ data: { ok: false, holder_label: "Priya", holder_kind: "person", since: "2026-11-17T10:02:00Z", expires_at: "x" }, error: null }) } as unknown as SupabaseClient;

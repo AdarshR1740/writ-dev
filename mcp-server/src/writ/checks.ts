@@ -38,6 +38,8 @@ function enabledChecks(recipe: Recipe | null | undefined) {
   return {
     grammar: flagOn(recipe, "checks.grammar"),
     fact: flagOn(recipe, "checks.fact"),
+    // A workflow saved before this check existed has no switch for it, which counts as on (as in the web app).
+    prose: recipe?.checks?.prose !== false,
     contract: flagOn(recipe, "checks.contract") && recipe?.contract?.mode !== "off",
     seo: flagOn(recipe, "checks.seo"),
     geo: flagOn(recipe, "checks.geo"),
@@ -58,16 +60,18 @@ export async function getCheckInput(db: SupabaseClient, ref: string, sectionId?:
   const all = c.expectations ?? [];
   if (sectionId) {
     if (!UUID.test(sectionId.trim())) throw new WritError("section_id must be the id shown by writ_get_piece.");
-    const s = must(await db.from("piece_sections").select("id, piece_id, heading, purpose, status, content, content_rev, expectation_ids").eq("id", sectionId.trim()).maybeSingle(), "Section") as
-      Pick<SectionRow, "id" | "piece_id" | "heading" | "purpose" | "status" | "content" | "expectation_ids"> & { content_rev: number };
+    const s = must(await db.from("piece_sections").select("id, piece_id, heading, purpose, status, content, content_rev, expectation_ids, points, brief").eq("id", sectionId.trim()).maybeSingle(), "Section") as
+      Pick<SectionRow, "id" | "piece_id" | "heading" | "purpose" | "status" | "content" | "expectation_ids"> & { content_rev: number; points: { points?: { point: string; direction?: string }[] } | null; brief: { text: string }[] | null };
     if (s.piece_id !== piece.id) throw new WritError("That section belongs to a different piece.");
     if (!s.content.trim()) throw new WritError("This section has no saved text yet, so there is nothing to check.");
     const owed = all.filter((e) => (s.expectation_ids ?? []).includes(e.id));
     return {
-      code: piece.code, scope: "section", enabled: { grammar: enabled.grammar, fact: enabled.fact, contract: enabled.contract && owed.length > 0 },
+      code: piece.code, scope: "section", enabled: { grammar: enabled.grammar, fact: enabled.fact, prose: enabled.prose, contract: enabled.contract && owed.length > 0 },
       section: { id: s.id, heading: s.heading, purpose: s.purpose, text: s.content, content_rev: s.content_rev },
-      research: enabled.fact ? (await researchForChecks(db, piece, s.id)).map(({ n, type, source, statement, url }) => ({ n, type, source, statement, url })) : [],
+      research: enabled.fact || enabled.prose ? (await researchForChecks(db, piece, s.id)).map(({ n, type, source, statement, url }) => ({ n, type, source, statement, url })) : [],
       reader_question: c.core_question ?? "",
+      // The notes the text was planned from, so the prose check can tell a sentence that only repeats one.
+      ...(enabled.prose ? { notes: s.points?.points?.length ? s.points.points.map((p) => [p.point, p.direction].filter(Boolean).join(": ")) : (s.brief ?? []).map((b) => b.text) } : {}),
       scope_points_owed: owed.map((e) => ({ n: all.findIndex((x) => x.id === e.id) + 1, text: e.text })).map((e, i) => ({ n: i + 1, text: e.text })),
     };
   }
@@ -96,15 +100,33 @@ function contractResults(exp: { id: string; text: string }[], results: ContractR
   });
 }
 
-/** Saves the grammar, fact and contract check results for one section, stamped with the text version they were run on. */
+export type ProseFlag = { kind: "fragment" | "copied_note" | "unexplained" | "jump"; original: string; issue: string; replacement?: string };
+
+/** The flags the app can show and apply (the same rules as usableProseFlags in supabase/functions/ai/writing/checks.ts). */
+function usableProseFlags(raw: ProseFlag[], text: string) {
+  const kept: { at: number; end: number; flag: Required<ProseFlag> }[] = [];
+  for (const f of raw) {
+    const at = f.original.trim() ? text.indexOf(f.original) : -1;
+    if (at < 0 || text.indexOf(f.original, at + 1) >= 0) continue;
+    if (!f.issue.trim() || f.original === f.replacement) continue;
+    const end = at + f.original.length;
+    if (kept.some((k) => at < k.end && k.at < end)) continue;
+    kept.push({ at, end, flag: { kind: f.kind, original: f.original, issue: f.issue.trim(), replacement: f.replacement?.trim() ? f.replacement : "" } });
+    if (kept.length === 8) break;
+  }
+  return kept.sort((a, b) => a.at - b.at).map((k) => k.flag);
+}
+
+/** Saves the grammar, fact, prose and contract check results for one section, stamped with the text version they were run on. */
 export async function saveSectionChecks(db: SupabaseClient, sectionId: string, contentRev: number, a: {
   grammar?: { suggestions: { original: string; replacement: string; reason?: string }[] };
   fact?: { flags: { sentence: string; kind: "unsupported" | "mismatch"; issue: string; item?: number }[] };
+  prose?: { flags: ProseFlag[] };
   contract?: { results: ContractResult[] };
 }) {
   const id = sectionId.trim();
   if (!UUID.test(id)) throw new WritError("section_id must be the id shown by writ_get_piece.");
-  if (!a.grammar && !a.fact && !a.contract) throw new WritError("Give at least one of grammar, fact or contract.");
+  if (!a.grammar && !a.fact && !a.prose && !a.contract) throw new WritError("Give at least one of grammar, fact, prose or contract.");
   const s = must(await db.from("piece_sections").select("id, piece_id, content, content_rev, expectation_ids").eq("id", id).maybeSingle(), "Section") as
     Pick<SectionRow, "id" | "piece_id" | "content" | "expectation_ids"> & { content_rev: number };
   if (!s.content.trim()) throw new WritError("This section has no saved text yet, so there is nothing to check.");
@@ -132,6 +154,12 @@ export async function saveSectionChecks(db: SupabaseClient, sectionId: string, c
     });
     patch.fact_check = { checked_at, rev: s.content_rev, flags };
     out.fact = { flags: flags.length };
+  }
+  if (a.prose) {
+    if (!on.prose) throw new WritError("The Reads well check is switched off for this piece's format.");
+    const flags = usableProseFlags(a.prose.flags, s.content);
+    patch.prose_check = { checked_at, rev: s.content_rev, flags };
+    out.prose = { flags: flags.length, dropped: a.prose.flags.length - flags.length };
   }
   if (a.contract) {
     const ct = await db.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();

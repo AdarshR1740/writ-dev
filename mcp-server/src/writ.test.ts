@@ -554,7 +554,7 @@ describe("FORMAT_PRESETS (generated from the app)", () => {
     Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) ? flat(v as Flat, p + k + ".") : [[p + k, v] as [string, unknown]]));
   const blog = FORMAT_PRESETS.find((p) => p.key === "longform_blog")!;
   // Settings that make a format itself, not a step of the workflow.
-  const FORMAT_OWN = /^(base|brief\.customer|brief\.offer|checks\.customer_approval|signoff\..*|outline\.mode|outline\.template)$/;
+  const FORMAT_OWN = /^(base|brief\.customer|brief\.offer|checks\.customer_approval|checks\.prose|signoff\..*|outline\.mode|outline\.template)$/;
 
   it("has the standard formats with unique keys", () => {
     expect(FORMAT_PRESETS.length).toBeGreaterThanOrEqual(14);
@@ -572,6 +572,10 @@ describe("FORMAT_PRESETS (generated from the app)", () => {
       expect(off, p.key + " has blog steps switched off").toEqual([]);
       expect((p.recipe as { contract: { mode: string } }).contract.mode, p.key + " scope").toBe("full");
     }
+  });
+  it("has the Reads well check on, except where short lines are normal", () => {
+    const off = FORMAT_PRESETS.filter((p) => (p.recipe as { checks: { prose: boolean } }).checks.prose !== true).map((p) => p.key).sort();
+    expect(off).toEqual(["instagram_carousel", "linkedin_carousel", "short_video_script", "video_script", "webinar_outline", "x_thread"]);
   });
   it("keeps a fixed outline's sections for the formats that have them, and a free outline for the rest", () => {
     for (const p of FORMAT_PRESETS) {
@@ -861,7 +865,7 @@ describe("section checks", () => {
     expect(r.section).toMatchObject({ content_rev: 3, text: SECTION.content });
     expect(r.research.map((x) => x.n)).toEqual([1, 2]);
     expect(r.scope_points_owed).toEqual([{ n: 1, text: "Second" }]);
-    expect(r.enabled).toEqual({ grammar: true, fact: true, contract: true });
+    expect(r.enabled).toEqual({ grammar: true, fact: true, prose: true, contract: true });
     await expect(getCheckInput(mk({ section: { ...SECTION, content: "  " } }).db, "SI-0099", SEC)).rejects.toThrow(/no saved text/);
     expect((await getReviewInput(mk().db, "SI-0099", "section", SEC) as { scope: string }).scope).toBe("section");
     await expect(getReviewInput(mk().db, "SI-0099", "section")).rejects.toThrow(/section_id/);
@@ -882,6 +886,34 @@ describe("section checks", () => {
       { sentence: "Another claim.", kind: "unsupported", issue: "No source", item: 0, item_id: null },
     ]);
     expect(p.contract_check.results).toEqual([{ expectation_id: "e2", text: "Second", status: "partly", evidence: "says 40%", gap: "no cause given" }]);
+  });
+  it("gives the notes the section was planned from, for the prose check", async () => {
+    const points = { points: [{ point: "Growth is fast", direction: "say why it matters" }, { point: "No direction" }] };
+    const read = async (extra: object, recipe: object = FULL) => (await getCheckInput(mk({ piece: { recipe }, section: { ...SECTION, ...extra } }).db, "SI-0099", SEC)) as { notes?: string[] };
+    expect((await read({ points })).notes).toEqual(["Growth is fast: say why it matters", "No direction"]);
+    expect((await read({ brief: [{ text: "answer: fast" }] })).notes).toEqual(["answer: fast"]);
+    expect((await read({ points }, { ...FULL, checks: { ...FULL.checks, prose: false } })).notes).toBeUndefined();
+  });
+  it("saves the prose flags that can be applied, and drops the rest", async () => {
+    const { db, updates } = mk();
+    const r = await saveSectionChecks(db, SEC, 3, { prose: { flags: [
+      { kind: "unexplained", original: "40% grew.", issue: " Why does it matter? " },
+      { kind: "fragment", original: "Teh text", issue: "clipped", replacement: "The text" },
+      { kind: "jump", original: "says 40% grew.", issue: "overlaps", replacement: "x" },
+      { kind: "jump", original: "not in the text", issue: "x", replacement: "y" },
+      { kind: "jump", original: "e", issue: "more than once", replacement: "y" },
+    ] } });
+    expect(r).toMatchObject({ saved: true, prose: { flags: 2, dropped: 3 } });
+    expect(updates[0].patch.prose_check).toMatchObject({ rev: 3, flags: [
+      { kind: "fragment", original: "Teh text", issue: "clipped", replacement: "The text" },
+      { kind: "unexplained", original: "40% grew.", issue: "Why does it matter?", replacement: "" },
+    ] });
+  });
+  it("counts the prose check as on for a workflow saved before it existed, and refuses it when switched off", async () => {
+    const save = (recipe: object) => saveSectionChecks(mk({ piece: { recipe } }).db, SEC, 3, { prose: { flags: [] } });
+    await expect(save({ checks: {} })).resolves.toMatchObject({ prose: { flags: 0 } });
+    await expect(save({ checks: { prose: false } })).rejects.toThrow(/switched off/);
+    await expect(saveSectionChecks(mk().db, SEC, 2, { prose: { flags: [] } })).rejects.toThrow(/text changed after it was read/);
   });
   it("marks a scope point the model skipped as missing and not assessed", async () => {
     const { db, updates } = mk({ section: { ...SECTION, expectation_ids: ["e1", "e2"] } });

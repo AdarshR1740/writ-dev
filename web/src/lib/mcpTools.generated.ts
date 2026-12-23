@@ -743,6 +743,12 @@ export const MCP_REFERENCE: McpReference = {
               "description": "item is the research number for a mismatch; leave it out or use 0 for unsupported"
             },
             {
+              "name": "prose",
+              "type": "{ flags: list of { kind: one of \"fragment\", \"copied_note\", \"unexplained\", \"jump\", original: string, issue: string, replacement?: string } }",
+              "required": false,
+              "description": "original is copied exactly from the text; leave replacement out when only the writer can give the missing reason"
+            },
+            {
               "name": "contract",
               "type": "{ results: list of { expectation: whole number, status: one of \"met\", \"partly\", \"missing\", evidence?: string, gap?: string } }",
               "required": false,

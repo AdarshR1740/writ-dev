@@ -385,6 +385,7 @@ Saves a section's grammar, fact and scope check results, stamped with the text v
 | `content_rev` | whole number | yes | The content_rev from writ_get_check_input |
 | `grammar` | { suggestions: list of { original: string, replacement: string, reason?: string } } | no |  |
 | `fact` | { flags: list of { sentence: string, kind: one of "unsupported", "mismatch", issue: string, item?: whole number } } | no | item is the research number for a mismatch; leave it out or use 0 for unsupported |
+| `prose` | { flags: list of { kind: one of "fragment", "copied_note", "unexplained", "jump", original: string, issue: string, replacement?: string } } | no | original is copied exactly from the text; leave replacement out when only the writer can give the missing reason |
 | `contract` | { results: list of { expectation: whole number, status: one of "met", "partly", "missing", evidence?: string, gap?: string } } | no |  |
 
 ## Image prompts
