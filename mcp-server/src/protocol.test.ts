@@ -47,9 +47,18 @@ describe("MCP server over stdio", () => {
     expect(newPiece).toContain("DRAFTING RULES");
     expect(newPiece).toContain("You are drafting ONE section");
     // The drafting rules develop the notes, the points carry a reason, and the prose check is offered.
-    for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "workflow.checks.prose"]) expect(newPiece).toContain(rule);
+    for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "Speak to the writer directly", "A heading is not a link", "workflow.checks.prose"]) expect(newPiece).toContain(rule);
     await client.close();
   });
+
+  it("tells an app that uses only the tools how to draft", async () => {
+    const client = await connect();
+    const tool = (name: string) => tools.find((t) => t.name === name)?.description ?? "";
+    const { tools } = await client.listTools();
+    expect(tool("writ_get_section")).toContain("rules for drafting it");
+    expect(tool("writ_save_section_draft")).toContain("Write developed prose");
+    await client.close();
+  }, 20000);
 
   it("onboarding shows the guide first, then branches on where the writer stands", async () => {
     const client = await connect();
