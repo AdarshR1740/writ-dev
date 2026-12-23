@@ -1,6 +1,6 @@
 // Export a finished piece: Markdown, HTML (file, clipboard, WordPress) and Word.
-// Section text is plain Markdown-ish writing: paragraphs, ### and #### subheads, - and 1. lists, tables,
-// **bold**, *italic* and [links](https://…). Everything else is kept as text.
+// Section text is the Markdown the editor writes; sectionMarkdown.ts reads it. Anything it doesn't know is kept as text.
+import { blocksToMarkdown, parseBlocks, parseInline, type Block, type Inline } from "./sectionMarkdown";
 
 /** `level` 3 is a sub-heading under the main heading above it; anything else is a main heading. */
 export interface ExportSection { heading: string; content: string; level?: number | null }
@@ -14,70 +14,56 @@ export interface ExportPiece {
   metaDescription?: string | null;
 }
 
-type Block =
-  | { kind: "h2" | "h3" | "h4" | "p"; text: string }
-  | { kind: "ul"; items: string[] }
-  | { kind: "ol"; items: string[] }
-  | { kind: "table"; rows: string[][] };
-
-const tableRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
-const tableRule = (l: string) => /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-*:?\s*\|?\s*$/.test(l);
-// A cell can hold an escaped pipe (\|), which is not a cell boundary.
-const tableCells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
-
-// The editor writes a backslash before characters that would otherwise read as Markdown (snake\_case, 2\*3). They are
-// set aside while links, bold and italic are read, then put back as the plain character.
-const ESCAPED = /\\([\\*_[\]()#|~>+!.-])/g;
-const SET_ASIDE = /(\d+)/g;
-const protect = (text: string) => text.replace(ESCAPED, (_m, ch: string) => `${ch.charCodeAt(0)}`);
-const restore = (text: string, map: (ch: string) => string = (c) => c) =>
-  text.replace(SET_ASIDE, (_m, code: string) => map(String.fromCharCode(Number(code))));
-// A link address may hold one level of brackets, as in https://en.wikipedia.org/wiki/Foo_(bar).
-const LINK_RE = /\[([^\]]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g;
-
 /** Sections as blocks. A single section headed like the piece doesn't repeat the title. */
 export function toBlocks(piece: ExportPiece): Block[] {
   const single = piece.sections.length === 1 && piece.sections[0].heading.trim().toLowerCase() === piece.title.trim().toLowerCase();
   const out: Block[] = [];
   for (const s of piece.sections) {
     if (!single && s.heading.trim()) out.push({ kind: s.level === 3 ? "h3" : "h2", text: s.heading.trim() });
-    for (const raw of s.content.trim().split(/\n{2,}/)) {
-      const block = raw.trim();
-      if (!block) continue;
-      const lines = block.split("\n");
-      if (lines.every((l) => /^\s*[-*] /.test(l))) out.push({ kind: "ul", items: lines.map((l) => l.replace(/^\s*[-*] /, "")) });
-      else if (lines.every((l) => /^\s*\d+[.)] /.test(l))) out.push({ kind: "ol", items: lines.map((l) => l.replace(/^\s*\d+[.)] /, "")) });
-      else if (lines.length >= 2 && lines.every(tableRow) && tableRule(lines[1])) out.push({ kind: "table", rows: [lines[0], ...lines.slice(2)].map(tableCells) });
-      else if (/^#{2,4} /.test(block) && lines.length === 1) out.push({ kind: block.startsWith("## ") ? "h2" : block.startsWith("### ") ? "h3" : "h4", text: block.replace(/^#+ /, "") });
-      else out.push({ kind: "p", text: lines.join(" ") });
-    }
+    out.push(...parseBlocks(s.content));
   }
   return out;
 }
 
+/** A source's address, when it is one a reader can safely open. */
+const webUrl = (url: string | null): string => (url && /^https?:\/\//i.test(url) ? url : "");
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const TAG = { strong: "strong", em: "em", u: "u", s: "s" } as const;
 
 /** Inline Markdown to HTML. Only http(s) links become links. */
 export function inlineHtml(text: string): string {
-  const html = escapeHtml(protect(text))
-    .replace(new RegExp(LINK_RE.source, "g"), (_m, label: string, url: string) => `<a href="${url}">${label}</a>`)
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
-  return restore(html, escapeHtml);
+  const html = (nodes: Inline[]): string => nodes.map((n) => {
+    if (n.kind === "text") return escapeHtml(n.text.replace(/\n/g, " "));
+    if (n.kind === "link") return `<a href="${escapeHtml(n.url)}">${html(n.children)}</a>`;
+    return `<${TAG[n.kind]}>${html(n.children)}</${TAG[n.kind]}>`;
+  }).join("");
+  return html(parseInline(text));
+}
+
+// Numbered lists go 1, a, i by depth, then start again, like the editor.
+const OL_TYPE = ["", ' type="a"', ' type="i"'];
+
+/** `depth` counts the lists around this block. */
+function blockHtml(b: Block, depth = 0): string {
+  if (b.kind === "ul" || b.kind === "ol") {
+    const attrs = b.kind === "ol" ? `${OL_TYPE[depth % 3]}${b.start !== undefined ? ` start="${b.start}"` : ""}` : "";
+    const items = b.items.map((item) => `  <li>${item.map((x, i) => (i === 0 && x.kind === "p" ? inlineHtml(x.text) : `\n${blockHtml(x, depth + 1)}`)).join("")}</li>`);
+    return `<${b.kind}${attrs}>\n${items.join("\n")}\n</${b.kind}>`;
+  }
+  if (b.kind === "quote") return `<blockquote>\n${b.blocks.map((x) => blockHtml(x, depth)).join("\n")}\n</blockquote>`;
+  if (b.kind === "table") {
+    const [head, ...body] = b.rows;
+    return `<table>\n<thead><tr>${head.map((c) => `<th>${inlineHtml(c)}</th>`).join("")}</tr></thead>\n<tbody>\n${body.map((r) => `<tr>${r.map((c) => `<td>${inlineHtml(c)}</td>`).join("")}</tr>`).join("\n")}\n</tbody>\n</table>`;
+  }
+  return `<${b.kind}>${inlineHtml(b.text)}</${b.kind}>`;
 }
 
 /** The body as HTML, without the title: what a CMS editor or WordPress wants. */
 export function bodyHtml(piece: ExportPiece): string {
-  const parts = toBlocks(piece).map((b) => {
-    if (b.kind === "ul" || b.kind === "ol") return `<${b.kind}>\n${b.items.map((i) => `  <li>${inlineHtml(i)}</li>`).join("\n")}\n</${b.kind}>`;
-    if (b.kind === "table") {
-      const [head, ...body] = b.rows;
-      return `<table>\n<thead><tr>${head.map((c) => `<th>${inlineHtml(c)}</th>`).join("")}</tr></thead>\n<tbody>\n${body.map((r) => `<tr>${r.map((c) => `<td>${inlineHtml(c)}</td>`).join("")}</tr>`).join("\n")}\n</tbody>\n</table>`;
-    }
-    return `<${b.kind}>${inlineHtml(b.text)}</${b.kind}>`;
-  });
+  const parts = toBlocks(piece).map((b) => blockHtml(b));
   if (piece.sources?.length) {
-    parts.push("<h2>Sources</h2>", `<ol>\n${piece.sources.map((s) => `  <li>${s.url ? `<a href="${escapeHtml(s.url)}">${escapeHtml(s.title || s.url)}</a>` : escapeHtml(s.title)}${s.published ? `, ${escapeHtml(s.published)}` : ""}</li>`).join("\n")}\n</ol>`);
+    parts.push("<h2>Sources</h2>", `<ol>\n${piece.sources.map((s) => `  <li>${webUrl(s.url) ? `<a href="${escapeHtml(webUrl(s.url))}">${escapeHtml(s.title || webUrl(s.url))}</a>` : escapeHtml(s.title)}${s.published ? `, ${escapeHtml(s.published)}` : ""}</li>`).join("\n")}\n</ol>`);
   }
   if (piece.disclosure?.trim()) parts.push(`<p><em>${escapeHtml(piece.disclosure.trim())}</em></p>`);
   return parts.join("\n");
@@ -101,18 +87,7 @@ ${bodyHtml(piece)}
 }
 
 export function markdown(piece: ExportPiece): string {
-  const blocks = toBlocks(piece).map((b) => {
-    if (b.kind === "h2") return `## ${b.text}`;
-    if (b.kind === "h3") return `### ${b.text}`;
-    if (b.kind === "h4") return `#### ${b.text}`;
-    if (b.kind === "ul") return b.items.map((i) => `- ${i}`).join("\n");
-    if (b.kind === "ol") return b.items.map((i, n) => `${n + 1}. ${i}`).join("\n");
-    if (b.kind === "table") {
-      const row = (cs: string[]) => `| ${cs.join(" | ")} |`;
-      return [row(b.rows[0]), row(b.rows[0].map(() => "---")), ...b.rows.slice(1).map(row)].join("\n");
-    }
-    return b.text;
-  });
+  const blocks = [blocksToMarkdown(toBlocks(piece))].filter(Boolean);
   if (piece.sources?.length) blocks.push("## Sources", piece.sources.map((s, i) => `${i + 1}. ${s.url ? `[${s.title || s.url}](${s.url})` : s.title}${s.published ? `, ${s.published}` : ""}`).join("\n"));
   if (piece.disclosure?.trim()) blocks.push(`*${piece.disclosure.trim()}*`);
   return `# ${piece.title}\n\n${blocks.join("\n\n")}\n`;
@@ -120,52 +95,72 @@ export function markdown(piece: ExportPiece): string {
 
 /** A Word document (opens in Word, Google Docs and Pages). Loaded only when asked for. */
 export async function docxBlob(piece: ExportPiece): Promise<Blob> {
-  const { Document, ExternalHyperlink, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import("docx");
-  const runs = (raw: string) => {
-    // Links, bold and italic, from the same Markdown as the HTML.
-    const text = protect(raw);
-    const out: InstanceType<typeof TextRun | typeof ExternalHyperlink>[] = [];
-    const re = new RegExp(`${LINK_RE.source}|\\*\\*([^*]+)\\*\\*|\\*([^*\\s][^*]*)\\*`, "g");
-    let last = 0;
-    for (let m = re.exec(text); m; m = re.exec(text)) {
-      if (m.index > last) out.push(new TextRun(restore(text.slice(last, m.index))));
-      if (m[1]) out.push(new ExternalHyperlink({ link: m[2], children: [new TextRun({ text: restore(m[1]), style: "Hyperlink" })] }));
-      else if (m[3]) out.push(new TextRun({ text: restore(m[3]), bold: true }));
-      else out.push(new TextRun({ text: restore(m[4]), italics: true }));
-      last = m.index + m[0].length;
-    }
-    if (last < text.length) out.push(new TextRun(restore(text.slice(last))));
-    return out;
+  const { AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, LevelFormat, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import("docx");
+  type Run = InstanceType<typeof TextRun | typeof ExternalHyperlink>;
+  type Marks = { bold?: boolean; italics?: boolean; underline?: object; strike?: boolean; style?: string };
+  const MARK = { strong: { bold: true }, em: { italics: true }, u: { underline: {} }, s: { strike: true } } as const;
+  const inlineRuns = (nodes: Inline[], marks: Marks): Run[] => nodes.flatMap((n): Run[] => {
+    if (n.kind === "text") return [new TextRun({ ...marks, text: n.text.replace(/\n/g, " ") })];
+    if (n.kind === "link") return [new ExternalHyperlink({ link: n.url, children: inlineRuns(n.children, { ...marks, style: "Hyperlink" }) })];
+    return inlineRuns(n.children, { ...marks, ...MARK[n.kind] });
+  });
+  const runs = (text: string, marks: Marks = {}) => inlineRuns(parseInline(text), marks);
+
+  type Child = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
+  const HEADINGS = { h2: HeadingLevel.HEADING_1, h3: HeadingLevel.HEADING_2, h4: HeadingLevel.HEADING_3, h5: HeadingLevel.HEADING_4 };
+  const NUMBERS = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN];
+  const STEP = 720; // half an inch per list level or quote
+  // Each numbered list has its own numbering, so it counts from its own start and not on from the list before it.
+  const numbering: { reference: string; levels: object[] }[] = [];
+  const numberList = (start: number): string => {
+    const reference = `list-${numbering.length + 1}`;
+    numbering.push({
+      reference,
+      levels: Array.from({ length: 9 }, (_, level) => ({
+        level, start, format: NUMBERS[level % 3], text: `%${level + 1}.`, alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: STEP * (level + 1), hanging: 360 } } },
+      })),
+    });
+    return reference;
   };
-  const children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = [new Paragraph({ text: piece.title, heading: HeadingLevel.TITLE })];
-  for (const b of toBlocks(piece)) {
-    if (b.kind === "h2") children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_1 }));
-    else if (b.kind === "h3") children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_2 }));
-    else if (b.kind === "h4") children.push(new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_3 }));
-    else if (b.kind === "ul") b.items.forEach((i) => children.push(new Paragraph({ children: runs(i), bullet: { level: 0 } })));
-    else if (b.kind === "ol") b.items.forEach((i, n) => children.push(new Paragraph({ children: [new TextRun(`${n + 1}. `), ...runs(i)], indent: { left: 360 } })));
-    else if (b.kind === "table") {
-      children.push(new Table({
+  /** `depth` counts the lists around the block; a quote adds an indent and a line down its left side. */
+  const docx = (b: Block, depth = 0, quoted = false): Child[] => {
+    const border = quoted ? { border: { left: { style: BorderStyle.SINGLE, size: 12, space: 12, color: "BFBFBF" } } } : {};
+    const left = STEP * (depth + (quoted ? 1 : 0));
+    const indent = left ? { indent: { left } } : {};
+    if (b.kind === "ul" || b.kind === "ol") {
+      const level = Math.min(depth, 8);
+      const mark = b.kind === "ul" ? { bullet: { level } } : { numbering: { reference: numberList(b.start ?? 1), level } };
+      return b.items.flatMap((item) => item.flatMap((x, i) => (i === 0 && x.kind === "p"
+        ? [new Paragraph({ children: runs(x.text), ...mark, ...border })]
+        : docx(x, depth + 1, quoted))));
+    }
+    if (b.kind === "quote") return b.blocks.flatMap((x) => docx(x, depth, true));
+    if (b.kind === "table") {
+      return [new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: b.rows.map((r, ri) => new TableRow({
           tableHeader: ri === 0,
-          children: r.map((c) => new TableCell({ children: [new Paragraph({ children: ri === 0 ? [new TextRun({ text: c, bold: true })] : runs(c) })] })),
+          children: r.map((c) => new TableCell({ children: [new Paragraph({ children: runs(c, ri === 0 ? { bold: true } : {}) })] })),
         })),
-      }));
-    } else children.push(new Paragraph({ children: runs(b.text) }));
-  }
+      })];
+    }
+    if (b.kind === "p") return [new Paragraph({ children: runs(b.text), ...indent, ...border })];
+    return [new Paragraph({ children: runs(b.text), heading: HEADINGS[b.kind], ...indent, ...border })];
+  };
+  const children: Child[] = [new Paragraph({ text: piece.title, heading: HeadingLevel.TITLE }), ...toBlocks(piece).flatMap((b) => docx(b))];
   if (piece.sources?.length) {
     children.push(new Paragraph({ text: "Sources", heading: HeadingLevel.HEADING_1 }));
     piece.sources.forEach((s, i) => children.push(new Paragraph({
       children: [
         new TextRun(`${i + 1}. `),
-        s.url ? new ExternalHyperlink({ link: s.url, children: [new TextRun({ text: s.title || s.url, style: "Hyperlink" })] }) : new TextRun(s.title),
+        webUrl(s.url) ? new ExternalHyperlink({ link: webUrl(s.url), children: [new TextRun({ text: s.title || webUrl(s.url), style: "Hyperlink" })] }) : new TextRun(s.title),
         ...(s.published ? [new TextRun(`, ${s.published}`)] : []),
       ],
     })));
   }
   if (piece.disclosure?.trim()) children.push(new Paragraph({ children: [new TextRun({ text: piece.disclosure.trim(), italics: true })] }));
-  const doc = new Document({ creator: "Writ", title: piece.title, description: piece.metaDescription ?? undefined, sections: [{ children }] });
+  const doc = new Document({ creator: "Writ", title: piece.title, description: piece.metaDescription ?? undefined, numbering: { config: numbering as never }, sections: [{ children }] });
   return Packer.toBlob(doc);
 }
 

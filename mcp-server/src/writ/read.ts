@@ -123,6 +123,8 @@ export async function getSection(db: SupabaseClient, sectionId: string) {
     reader_question: contract.data?.core_question ?? "",
     outline: outlineRows.map((r) => ({ position: r.position, level: r.level === 3 ? 3 : 2, heading: r.heading, purpose: r.purpose })),
     section: { id: s.id, position: s.position, level: s.level === 3 ? 3 : 2, depth: s.depth ?? "standard", parent: (at >= 0 ? parentOf(outlineRows, at) : "") || undefined, heading: s.heading, purpose: s.purpose, status: s.status, planned_structure: s.structure ?? [] },
+    // The format has no outline: the piece is this one section under its title, so its own headings start at ##.
+    one_section: pieceRow.recipe?.outline?.mode === "off",
     talking_points: points.length
       ? points.map((p, i) => ({
         n: i + 1, point: p.point, direction: p.direction || undefined, for: p.sub_section || undefined,
@@ -146,7 +148,7 @@ export async function saveSectionDraft(db: SupabaseClient, sectionId: string, te
   const body = text.trim();
   if (!body) throw new WritError("The draft is empty.");
   if (body.length > 60000) throw new WritError("The draft is too long for one section.");
-  if (/^#{1,2}\s/m.test(body)) throw new WritError("Remove any # or ## headings: the section's own heading is added separately. Use ### and ####.");
+  if (/^#\s/m.test(body)) throw new WritError("Remove any # heading: the title is added separately.");
   const s = must(await db.from("piece_sections").select("*").eq("id", sectionId.trim()).maybeSingle(), "Section") as
     Pick<SectionRow, "id" | "piece_id" | "level" | "status" | "content" | "heading" | "ai_draft">;
   // A sub-heading's own heading is added when the piece is put together, and anything inside it is #### at most.
@@ -155,6 +157,7 @@ export async function saveSectionDraft(db: SupabaseClient, sectionId: string, te
   if (s.status === "research") throw new WritError("This section isn't prepared yet. Prepare it in Writ (research, then talking points or a brief) first.");
   const piece = must(await db.from("pieces").select("recipe").eq("id", s.piece_id).maybeSingle(), "Piece") as Pick<PieceRow, "recipe">;
   if (piece.recipe?.writing?.ai_draft !== true) throw new WritError("AI drafts are switched off for this piece's recipe in Writ.");
+  if (piece.recipe?.outline?.mode !== "off" && /^##\s/m.test(body)) throw new WritError("Remove any ## headings: the section's own heading is added separately. Use ### and ####.");
   // The section text is replaced when it is empty, or when it is still exactly the last AI draft (the writer has not touched
   // it), so a revision made in chat lands in the editor. Anything the writer has changed is never overwritten.
   const untouched = Boolean(s.ai_draft?.trim()) && s.content.trim() === s.ai_draft!.trim();

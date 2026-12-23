@@ -41,4 +41,14 @@ describe("section editor markdown", () => {
   it("leaves plain paragraphs alone", () => {
     expect(trip("One paragraph.\n\nAnother one.").trim()).toBe("One paragraph.\n\nAnother one.");
   });
+
+  it("keeps quotes, underline, strikethrough and a smaller heading", () => {
+    const md = "##### Small\n\n> A quote with <u>underline</u>.\n>\n> - a point\n\nThis is ~~gone~~ and **<u>both</u>**.";
+    expect(trip(md)).toBe(md);
+  });
+
+  it("keeps lists inside lists, also of the other kind", () => {
+    const md = "1. one\n   1. a\n      1. i\n   2. b\n2. two\n   - bullet";
+    expect(trip(md)).toBe(md);
+  });
 });

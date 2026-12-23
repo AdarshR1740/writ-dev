@@ -91,7 +91,7 @@ server.registerTool("writ_get_voice", {
 
 server.registerTool("writ_save_section_draft", {
   title: "Save a section draft to Writ",
-  description: "Saves a drafted section into Writ for the writer to review and edit. It becomes the section's text only if the writer has not written any yet, and is always kept as the AI draft (so the record shows it was AI-drafted). Never overwrites the writer's text. Write developed prose, not the talking points turned into sentences: follow drafting_rules from writ_get_section. Markdown only: ### and #### headings, no # or ##.",
+  description: "Saves a drafted section into Writ for the writer to review and edit. It becomes the section's text only if the writer has not written any yet, and is always kept as the AI draft (so the record shows it was AI-drafted). Never overwrites the writer's text. Write developed prose, not the talking points turned into sentences: follow drafting_rules from writ_get_section. Markdown only: ### and #### headings, no # or ## (when writ_get_section says one_section is true: ## and ###, no #).",
   inputSchema: { section_id: z.string(), text: z.string().describe("The section text as Markdown") },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 }, ({ section_id, text }) => run((c) => lockedSection(c, section_id, () => saveSectionDraft(c, section_id, text))));

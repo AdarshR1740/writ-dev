@@ -34,7 +34,7 @@ vi.mock("../lib/showCosts", () => ({ useShowCosts: () => false }));
 const ctx = vi.hoisted(() => ({
   lock: { other: null as null | { label: string; kind: "person"; since: string }, problem: null, takeOver: async () => {}, ensure: async () => true },
 }));
-vi.mock("../lib/locks", () => ({ useEditLock: () => ctx.lock }));
+vi.mock("../lib/locks", () => ({ useEditLock: () => ctx.lock, withShortLock: (_p: string, _s: string, fn: () => Promise<unknown>) => fn() }));
 vi.mock("./ui", async (orig) => {
   const real = await orig<typeof import("./ui")>();
   return {
@@ -70,6 +70,7 @@ function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updat
       if (names.includes("single")) return { data: { content: opts.serverText ? opts.serverText(q) : rows[0].content } };
       return { data: rows };
     }
+    if (q.table === "pieces") return { data: [{ id: "p1" }] };
     if (q.table === "piece_contracts") return { data: contract };
     return { data: [] };
   }, (n) => opts.rpc?.(n));
@@ -98,7 +99,7 @@ describe("WritingStep", () => {
 
   it("opens the first section not yet written and shows the progress", async () => {
     setup([section({ id: "a", position: 1, heading: "First", status: "written", content: "Done text" }), section({ id: "b", position: 2, heading: "Second", content: "" })]);
-    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    render(<WritingStep piece={piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } })} onChanged={() => {}} />);
     expect(await screen.findByText("Section 2 of 2")).toBeTruthy();
     expect(screen.getByText("1 of 2 written")).toBeTruthy();
     expect((screen.getByLabelText("Section heading (H2)") as HTMLInputElement).value).toBe("Second");
@@ -284,8 +285,8 @@ describe("WritingStep", () => {
   });
 
   it("saves a changed heading when the writer leaves the box, and restores an empty one", async () => {
-    const db = setup([section()]);
-    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    const db = setup([section({ content: "Text" })]);
+    render(<WritingStep piece={piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } })} onChanged={() => {}} />);
     const h = (await screen.findByLabelText("Section heading (H2)")) as HTMLInputElement;
     fireEvent.change(h, { target: { value: "  A better heading " } });
     fireEvent.blur(h);
@@ -294,6 +295,33 @@ describe("WritingStep", () => {
     fireEvent.blur(h);
     expect(h.value).toBe("Why plans fail");
     expect(updates(db)).toHaveLength(1);
+  });
+
+  const pieceUpdates = (db: ReturnType<typeof fakeDb>) =>
+    db.queries.filter((q) => q.table === "pieces" && q.calls.some((c) => c.name === "update")).map((q) => q.calls.find((c) => c.name === "update")!.args[0]);
+
+  it("edits the piece's title in a one-section format, and keeps the section's heading the same", async () => {
+    const db = setup([section({ heading: "Weekly planning" })]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    const h = (await screen.findByLabelText("Title (H1)")) as HTMLInputElement;
+    expect(h.value).toBe("Weekly planning");
+    expect(screen.queryByText(/two titles/)).toBeNull();
+    fireEvent.blur(h);
+    fireEvent.change(h, { target: { value: "Plan by the week" } });
+    fireEvent.blur(h);
+    await waitFor(() => expect(updates(db)).toEqual([{ heading: "Plan by the week" }]));
+    expect(pieceUpdates(db)).toEqual([{ title: "Plan by the week" }]);
+  });
+
+  it("asks which title to keep when an older one-section piece has two", async () => {
+    const db = setup([section({ heading: "Why plans fail" })]);
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    expect(await screen.findByText(/This piece has two titles/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep the first" }));
+    await waitFor(() => expect(updates(db)).toEqual([{ heading: "Weekly planning" }]));
+    expect(pieceUpdates(db)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Keep the second" }));
+    await waitFor(() => expect(pieceUpdates(db)).toEqual([{ title: "Why plans fail" }]));
   });
 
   it("shows the research step for a section still in research", async () => {

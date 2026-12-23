@@ -48,6 +48,14 @@ describe("saveSectionDraft", () => {
     expect(r.became_section_text).toBe(false);
     expect(updates).toEqual([{ ai_draft: "Draft" }]);
   });
+  it("takes ## headings only when the format is one section, and never a # heading", async () => {
+    const one = { writing: { ai_draft: true }, outline: { mode: "off" } };
+    const { db, updates } = fake(base, one);
+    await saveSectionDraft(db, ID, "Opening.\n\n## Part\n\nText");
+    expect(updates[0].content).toBe("Opening.\n\n## Part\n\nText");
+    await expect(saveSectionDraft(fake(base, one).db, ID, "# Title\nx")).rejects.toThrow(/title/);
+    await expect(saveSectionDraft(fake(base, { ...one, outline: { mode: "free" } }).db, ID, "## Part\nx")).rejects.toThrow(/###/);
+  });
   it("refuses written, unprepared, empty, # headings and recipes without AI drafts", async () => {
     await expect(saveSectionDraft(fake({ ...base, status: "written" }).db, ID, "x")).rejects.toThrow(WritError);
     await expect(saveSectionDraft(fake({ ...base, status: "research" }).db, ID, "x")).rejects.toThrow(/prepared/);

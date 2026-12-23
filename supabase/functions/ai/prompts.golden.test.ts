@@ -41,6 +41,8 @@ const WRITTEN: WorldOptions = {
   tables: TABLES,
   section: { status: "writing", content: "Weekly planning cut stock-outs by 18%. Teams reorder faster.", points: POINTS, brief: [{ text: "Say why weekly", refs: [] }] },
 };
+/** A format with no outline (a LinkedIn article): the piece is one section, so its headings start at H2. */
+const ONE_SECTION: WorldOptions = { ...WRITTEN, piece: { ...WRITTEN.piece, recipe: { ...RECIPE, outline: { mode: "off" } } } };
 
 const base = { piece_id: PIECE, section_id: SECTION };
 const CASES: [string, Record<string, unknown>, WorldOptions][] = [
@@ -58,6 +60,8 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["section_brief", { ...base }, { ...WRITTEN, section: { ...WRITTEN.section, status: "brief" } }],
   ["section_points", { ...base }, WRITTEN],
   ["section_draft", { ...base }, WRITTEN],
+  ["section_draft_single", { ...base }, ONE_SECTION],
+  ["section_revise_single", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, ONE_SECTION],
   ["section_revise", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, WRITTEN],
   ["section_voice", { ...base, text: "Weekly planning cut stock-outs by 18%.", voice_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, leader_voices: () => ({ data: { name: "Priya", role: "COO", profile: "Short, direct, numbers first." } }) } }],
   ["image_prompts", { piece_id: PIECE }, WRITTEN],
@@ -69,10 +73,10 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],
 ];
 
-const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_build", "outline_structure", "section_draft", "section_revise", "prose_check", "image_prompts"]);
+const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_build", "outline_structure", "section_draft", "section_draft_single", "section_revise", "section_revise_single", "prose_check", "image_prompts"]);
 
 for (const [name, extra, opts] of CASES) {
-  const task = name.replace(/_(section|outline|final)$/, "");
+  const task = name.replace(/_(section|outline|final|single)$/, "");
   Deno.test(`ai prompt: ${name} sends the same text to the model`, async () => {
     signIn(USER);
     const w = await world({ provider: "openai", ...opts });
