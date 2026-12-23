@@ -27,6 +27,8 @@ Not in scope: text alignment and indented paragraphs (Markdown cannot hold them)
    Test: `web/src/components/WritingStep.test.tsx`
 7. AI drafts and revisions of a one-section piece use ## for main parts, in the app and in the connector. A post, caption, script or email has no headings.
    Test: `supabase/functions/ai/prompts.golden.test.ts`, `mcp-server/src/writ.test.ts`. What the model does with it: none.
+8. Opening a section, clicking in it, or locking and unlocking it is not an edit: nothing is saved and its checks stay current. The cursor starts at the beginning, and stays in place when the text changes from outside.
+   Test: `web/src/components/RichEditor.test.tsx`
 
 ## Data
 No migration. Section text stays Markdown. Underline is stored as `<u>`, because Markdown has no mark for it.

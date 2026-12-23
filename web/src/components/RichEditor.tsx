@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { EditorContent, useEditor, useEditorState, type Command, type Editor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
 import { Placeholder } from "@tiptap/extensions";
+import { Selection } from "@tiptap/pm/state";
 import { richExtensions } from "../lib/richExtensions";
 import { closeFind, FindReplace, findStatus, openFind, replaceAll, replaceCurrent, setFindQuery, stepFind } from "../lib/findReplace";
 import type { HeadingLevel } from "../lib/headingRule";
@@ -156,7 +157,9 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
     editable: !readOnly,
     immediatelyRender: true,
     editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" } },
-    onUpdate: ({ editor: e }) => {
+    onUpdate: ({ editor: e, transaction }) => {
+      // A click can make the editor add the empty line it keeps after a table. That is not an edit: it goes out with the next one.
+      if (!transaction.docChanged) return;
       const md = e.getMarkdown();
       emitted.current = md;
       onChange(md);
@@ -165,7 +168,8 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!readOnly);
+    // Without `false` this reports a change, though nobody typed: the section would be locked, saved, and its checks go out of date.
+    editor.setEditable(!readOnly, false);
     if (readOnly) closeFind(editor);
   }, [editor, readOnly]);
 
@@ -206,7 +210,12 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   useEffect(() => {
     if (!editor || value === emitted.current) return;
     emitted.current = value;
-    editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
+    // The editor's own form of the text it already holds: nothing to load, and the selection stays.
+    if (value === editor.getMarkdown()) return;
+    // New content sends the cursor to the end, so it is put back where it was, or as near as the new text allows.
+    const at = editor.state.selection.from;
+    editor.chain().setContent(value, { contentType: "markdown", emitUpdate: false })
+      .command(({ tr }) => { tr.setSelection(Selection.near(tr.doc.resolve(Math.min(at, tr.doc.content.size)))); return true; }).run();
   }, [editor, value]);
 
   // Which tools are on at the cursor, so the toolbar shows them pressed.

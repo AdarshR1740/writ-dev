@@ -208,3 +208,47 @@ describe("Find and replace", () => {
     expect(screen.queryByLabelText("Find")).toBeNull();
   });
 });
+
+describe("Loading text", () => {
+  // The editor lines up a table's columns when it writes it out, so its form of this text differs from the stored one.
+  const text = "Alpha\n\nBeta\n\n| a | b |\n| --- | --- |\n| long cell | d |";
+  const setup = (readOnly = false) => {
+    const onChange = vi.fn();
+    const view = (value: string, ro = readOnly) => <RichEditor value={value} onChange={onChange} label="Text" readOnly={ro} />;
+    const { rerender } = render(view(text));
+    const dom = screen.getByRole("textbox", { name: "Text" }) as HTMLElement & { editor: Editor };
+    return { onChange, dom, show: (value: string, ro?: boolean) => rerender(view(value, ro)) };
+  };
+  it("opens with the cursor at the start, and does not count as an edit", () => {
+    const e = setup();
+    expect(e.dom.editor.state.selection.from).toBe(1);
+    expect(e.onChange).not.toHaveBeenCalled();
+  });
+  it("does not count locking and unlocking as an edit, and can be edited after", () => {
+    const e = setup(true);
+    expect(e.dom.getAttribute("contenteditable")).toBe("false");
+    e.show(text, false);
+    expect(e.dom.getAttribute("contenteditable")).toBe("true");
+    expect(e.onChange).not.toHaveBeenCalled();
+    act(() => { e.dom.editor.commands.insertContentAt(1, "My "); });
+    expect(e.onChange).toHaveBeenCalledTimes(1);
+  });
+  it("keeps the selected passage when it is given its own form of the text (Revise does this first)", () => {
+    const e = setup();
+    act(() => { e.dom.editor.commands.setTextSelection({ from: 1, to: 6 }); });
+    e.show(e.dom.editor.getMarkdown());
+    const { from, to } = e.dom.editor.state.selection;
+    expect([from, to]).toEqual([1, 6]);
+  });
+  it("keeps the cursor where it was when the text changes from outside", () => {
+    const e = setup();
+    act(() => { e.dom.editor.commands.setTextSelection(3); });
+    e.show(text.replace("Beta", "Gamma"));
+    expect(e.dom.textContent).toContain("Gamma");
+    expect(e.dom.editor.state.selection.from).toBe(3);
+    act(() => { e.dom.editor.commands.setTextSelection(12); });
+    e.show("Hi");
+    expect(e.dom.editor.state.selection.from).toBe(3);
+    expect(e.onChange).not.toHaveBeenCalled();
+  });
+});
