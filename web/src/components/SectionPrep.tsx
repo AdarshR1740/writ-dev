@@ -258,8 +258,11 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
   const latest = useRef(sections);
   latest.current = sections;
   // Sections still to write: prepared, with no text of their own yet.
-  const needs = (s: Section) => s.status === "writing" && !s.content.trim();
+  // A section drafted in this panel counts as done at once: the reload that brings its text can arrive after the run ends.
+  const drafted = useRef(new Set<string>());
+  const needs = (s: Section) => s.status === "writing" && !s.content.trim() && !drafted.current.has(s.id);
   const todo = sections.filter(needs);
+  const notPrepared = sections.filter(isUnprepared);
   const total = sections.length;
 
   async function run() {
@@ -272,19 +275,18 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
     setFailed(null);
     let at = "";
     try {
-      for (const s of sections.filter(needs)) {
+      // Picks the next one from the sections as they are now, so one written or prepared in the meantime is noticed.
+      for (let s = latest.current.find(needs); s; s = latest.current.find(needs)) {
         if (stop.current) { setStopped(true); return; }
-        const now = latest.current.find((x) => x.id === s.id);
-        if (!now || !needs(now)) continue;
         at = s.id;
         setCurrent(s.id);
         await callFunction("ai", { task: "section_draft", section_id: s.id });
+        drafted.current.add(s.id);
         onProgress();
       }
-      // A stop pressed during the last section still counts as a stop, and sections that couldn't be written (not
-      // prepared yet) mean it isn't finished.
-      if (stop.current) { setStopped(true); return; }
-      if (latest.current.some(needs)) { setSkipped(true); return; }
+      // Nothing is left to write here, so a stop pressed during the last section changes nothing. Sections that couldn't
+      // be written (not prepared yet) mean it isn't finished.
+      if (latest.current.some(isUnprepared)) { setSkipped(true); return; }
       onFinished();
     } catch (e) {
       setFailed({ id: at, message: errorMessage(e) });
@@ -335,7 +337,7 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
       <h2>{stopped ? "Writing paused" : failed ? "Writing stopped" : skipped ? "Some sections weren't written" : "Getting ready…"}</h2>
       {failed && <p className="notice" role="alert">Stopped at section {position(failed.id)}: {failed.message} Sections already written are kept.</p>}
       {stopped && <p className="muted">{todo.length} {todo.length === 1 ? "section is" : "sections are"} still to write.</p>}
-      {skipped && <p className="muted">{todo.length} {todo.length === 1 ? "section couldn't" : "sections couldn't"} be written, because {todo.length === 1 ? "it isn't" : "they aren't"} prepared yet. Prepare {todo.length === 1 ? "it" : "them"} first.</p>}
+      {skipped && <p className="muted">{notPrepared.length} {notPrepared.length === 1 ? "section couldn't" : "sections couldn't"} be written, because {notPrepared.length === 1 ? "it isn't" : "they aren't"} prepared yet. Prepare {notPrepared.length === 1 ? "it" : "them"} first.</p>}
       <div className="row">
         {(failed || stopped) && todo.length > 0 && <button type="button" className="btn btn-primary" onClick={() => void run()}>{failed ? "Try again" : "Carry on"}</button>}
         <button type="button" className="btn btn-quiet btn-small" onClick={onBack}>Back</button>
