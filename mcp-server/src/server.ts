@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DRAFT_RULES, IMAGE_PROMPT_RULES, IMAGE_PROMPTS_TASK, NEW_PIECE_FINISH, NEW_PIECE_RULES, ONBOARDING } from "./prompts.js";
+import { DRAFT_RULES, DRAFT_RULES_SHORT, IMAGE_PROMPT_RULES, IMAGE_PROMPTS_TASK, NEW_PIECE_FINISH, NEW_PIECE_RULES, ONBOARDING } from "./prompts.js";
 import {
   WritError, addExpertAnswer, checkPiece as checkPieceFor, lockedOutline as lockedOutlineFor, lockedSection as lockedSectionFor,
   lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addResearch, applyAlignmentFixes, completeResearch, confirmOutline, confirmScope, createCompany,
@@ -65,12 +65,12 @@ server.registerTool("writ_get_piece", {
 
 server.registerTool("writ_get_section", {
   title: "Get everything needed to write a section",
-  description: "One section's brief: its heading and purpose, the outline around it, the reader's question, the talking points with their evidence, the approved research (numbered, with URLs to link), the planned structure and the current text. Use the section id from writ_get_piece.",
+  description: "One section's brief: its heading and purpose, the outline around it, the reader's question, the talking points with their evidence, the approved research (numbered, with URLs to link), the planned structure and the current text. It also gives the rules for drafting it. Use the section id from writ_get_piece.",
   inputSchema: { section_id: z.string().describe("The section id") },
   annotations: { readOnlyHint: true },
 }, ({ section_id }) => run(async (c) => {
   await noteReadSection(c, ctx.clientId, section_id);
-  const section = await getSection(c, section_id);
+  const section = { ...(await getSection(c, section_id)), drafting_rules: DRAFT_RULES_SHORT };
   // Reading a section to write it: hold it for a short while, or say that the writer is already in it.
   return withNotice(section, await readNotice(c, ctx.clientId, { section: section_id }));
 }));
@@ -91,7 +91,7 @@ server.registerTool("writ_get_voice", {
 
 server.registerTool("writ_save_section_draft", {
   title: "Save a section draft to Writ",
-  description: "Saves a drafted section into Writ for the writer to review and edit. It becomes the section's text only if the writer has not written any yet, and is always kept as the AI draft (so the record shows it was AI-drafted). Never overwrites the writer's text. Markdown only: ### and #### headings, no # or ##.",
+  description: "Saves a drafted section into Writ for the writer to review and edit. It becomes the section's text only if the writer has not written any yet, and is always kept as the AI draft (so the record shows it was AI-drafted). Never overwrites the writer's text. Write developed prose, not the talking points turned into sentences: follow drafting_rules from writ_get_section. Markdown only: ### and #### headings, no # or ##.",
   inputSchema: { section_id: z.string(), text: z.string().describe("The section text as Markdown") },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 }, ({ section_id, text }) => run((c) => lockedSection(c, section_id, () => saveSectionDraft(c, section_id, text))));

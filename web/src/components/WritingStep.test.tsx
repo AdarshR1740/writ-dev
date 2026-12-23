@@ -311,6 +311,13 @@ describe("WritingStep", () => {
     expect(await screen.findByText("Section 2 of 2")).toBeTruthy();
   });
 
+  it.each([[1, "1 section has no text yet."], [2, "2 sections have no text yet."]])("counts the sections with no text (%i)", async (n, words) => {
+    const empty = Array.from({ length: n }, (_, i) => section({ id: `e${i}`, position: i + 2 }));
+    setup([section({ id: "a", content: "Drafted", ai_draft: "Drafted" }), ...empty]);
+    render(<WritingStep piece={piece({ recipe: { outline: { mode: "off" }, sections: { research: false }, writing: { ai_draft: true } } })} onChanged={() => {}} />);
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
   it("does not offer to delete the only section", async () => {
     setup([section()]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);

@@ -122,9 +122,9 @@ WHAT YOU RECEIVE
 
 WHAT TO FLAG
 - "fragment": a line in a paragraph or list item that is not a full sentence and reads as clipped.
-- "copied_note": a sentence that repeats a note's wording with little change, so it reads as a label or an instruction.
-- "unexplained": a main point that is stated without saying why it matters to the reader or what follows from it, when the text around it does not make that plain.
-- "jump": two neighbouring sentences or paragraphs with no clear link, or a run of short, flat statements that reads as a list of notes.
+- "copied_note": a sentence that follows a note's wording closely, or takes over its figure of speech. A few swapped words do not make it new, and a full, correct sentence can still be a copied note. Shared names, figures, quotes and fixed terms do not count.
+- "unexplained": a main point that is stated without saying why it matters to the reader or what follows from it, when the text around it does not make that plain. Saying the point again in other words is not a reason.
+- "jump": two neighbouring sentences or paragraphs with no clear link, a part under a new heading that does not pick up from what came before, or a run of short, flat statements that reads as a list of notes.
 
 DO NOT FLAG
 - Headings, table cells, code, quotes, and the words of a bold label.
@@ -133,8 +133,10 @@ DO NOT FLAG
 
 STEPS
 1. Read the whole section first, as its reader would.
-2. Find the passages that most hurt the reading. Flag at most 8, one kind each. Flag each problem once.
-3. For each, write the smallest edit that fixes it, in the company's voice.
+2. Take the notes one by one. Find the sentence that covers each note and compare the two for "copied_note".
+3. Read each paragraph against the one before it for "jump", and each main point for "unexplained".
+4. Keep the passages that most hurt the reading. Flag at most 8, one kind each. Flag each problem once.
+5. For each, write the smallest edit that fixes it, in the company's voice.
 
 OUTPUT (for each flag)
 - kind: "fragment", "copied_note", "unexplained" or "jump".
@@ -142,7 +144,9 @@ OUTPUT (for each flag)
 - issue: one plain sentence saying what is wrong.
 - replacement: the new passage, in Markdown. Keep every fact, figure, name and link. Use only facts that are in the text or the research. If the fix needs a reason that is in neither the text, the notes nor the research, leave this empty and end "issue" with one question to the writer.
 
-If the section reads well, return an empty list.`;
+For a "copied_note", the replacement says the idea afresh; it does not only swap words.
+
+If the section still reads well after steps 2 and 3, return an empty list.`;
 
 export const PROSE_KINDS = ["fragment", "copied_note", "unexplained", "jump"] as const;
 export type ProseKind = typeof PROSE_KINDS[number];
@@ -182,7 +186,7 @@ export async function prepareProse(userId: string, body: AiBody): Promise<Prepar
       const result = { checked_at: new Date().toISOString(), rev: section.content_rev, flags: usableProseFlags(data.flags, section.content) };
       const { error } = await admin.from("piece_sections").update({ prose_check: result }).eq("id", section.id);
       if (error) throw error;
-      await logEvent(piece, userId, "prose_check_run", { section: section.id, flags: result.flags.length });
+      await logEvent(piece, userId, "prose_check_run", { section: section.id, flags: result.flags.length, dropped: data.flags.length - result.flags.length });
       return { ...result, cost_usd: cost, model };
     });
 }

@@ -52,6 +52,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   // Formats with an outline are prepared by the AI: a web search and talking points for each section, in turn.
   const autoPrepare = recipe.outline.mode !== "off";
   const unprepared = sections.filter(isUnprepared);
+  const noText = sections.filter((s) => s.status === "writing" && !s.content.trim());
   // Once every section is prepared and no one has started writing, the choice is how: by hand, or using the AI.
   const { startable } = writingState(sections, autoPrepare);
   const showStart = startable && (selected === null || selected === "start");
@@ -171,9 +172,9 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
               </p>
             )}
             {/* Part way through an AI run (some sections have an AI draft, others are still empty): a way to carry on. */}
-            {recipe.writing.ai_draft && unprepared.length === 0 && sections.some((s) => s.ai_draft) && sections.some((s) => s.status === "writing" && !s.content.trim()) && (
+            {recipe.writing.ai_draft && unprepared.length === 0 && sections.some((s) => s.ai_draft) && noText.length > 0 && (
               <p className="notice small row">
-                <span>{sections.filter((s) => s.status === "writing" && !s.content.trim()).length} sections have no text yet.</span>
+                <span>{noText.length} {noText.length === 1 ? "section has" : "sections have"} no text yet.</span>
                 <span className="spacer" />
                 <button type="button" className="btn btn-small" onClick={() => setAiWriting(true)}>Write the rest using AI</button>
               </p>

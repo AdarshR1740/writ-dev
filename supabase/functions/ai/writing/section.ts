@@ -271,18 +271,24 @@ A short opening (an "answer" block or a first paragraph) comes before the first 
  */
 export const DRAFT_PROSE_NOTE = `PROSE
 Write developed prose. The points, brief bullets, evidence and section purpose are planning notes: raw material, never finished wording.
-- Do not copy a note's wording or turn each note into one sentence. Say the idea in your own words and give it the room it needs.
+- Do not copy a note's wording or turn each note into one sentence. Say the idea in your own words and give it the room it needs. A note with a few words swapped is still a copy, and so is a figure of speech taken from a note. Names, figures, quotes and fixed terms stay as they are.
+  Note: "Start with the night shift: fewer handovers to manage."
+  Copied: "You should start with the night shift, as there are fewer handovers to manage."
+  Developed: "The night shift is the easier place to begin. It hands work over less often, so there are fewer moments when a new step can be missed or passed on wrongly."
 - Use full sentences in paragraphs, in list items and after a bold label. Only headings and table cells may be fragments.
 - For each main point, say why it matters to this reader or what follows from it, unless the text already makes that plain.
-- Connect each point to the one before it, so the reader can follow the argument. Combine notes that belong together. Vary sentence length: a run of short, flat statements reads as notes.
+- Connect each point to the one before it, so the reader can follow the argument. A heading is not a link: the first sentence under it still picks up from what came before. Combine notes that belong together, and do not give every point its own heading with one short paragraph under it, unless the planned structure asks for it. Vary sentence length: a run of short, flat statements reads as notes.
 - Reasoning is allowed: explain a cause, a consequence or what a fact means for the reader, when it follows from the research or the notes. A new fact, figure, name, date or claimed result is not allowed. If no reason can be given honestly, leave it out.
 - Never write the planning instructions into the text, such as a caution about how to word a claim.
 - Explaining is not padding. Do not repeat a point, add filler or announce what comes next.
-- Where the format is slides, a thread, a caption or a script, or the company's voice or format profile asks for short lines, keep them short on purpose. They must still be clear on their own.`;
+- Where the format is slides, a thread, a caption or a script, or the company's voice or format profile asks for short lines, keep them short on purpose. They must still be clear on their own.
+Before you answer, read the text against the notes once. Rewrite each sentence that still follows a note's wording, and each paragraph that could be moved elsewhere without the reader noticing (parts that stand alone by design, such as faq answers, table rows, slides or thread posts, are fine).`;
 
 /** Added to every talking points prompt: the reason behind each point. Mirrored in mcp-server/src/prompts.ts (step 5). */
 export const POINTS_WHY_NOTE = `WHY EACH POINT MATTERS
-In "direction", also say why the point matters to this reader, or what follows from it, so the writer can explain it and not only state it. Take the reason from <research> or <brief>. If neither gives one, do not invent it: add a line to "thin" that asks the writer for the reason, as one question.`;
+In "direction", also say why the point matters to this reader, or what follows from it, so the writer can explain it and not only state it. Take the reason from <research> or <brief>. If neither gives one, do not invent it: add a line to "thin" that names the point and asks the writer why it matters, as one question. This comes before any other question in "thin".
+Before you answer, go through the points one by one: each has its reason in "direction", or its own question in "thin". Repeating the point in other words is not a reason.
+Speak to the writer directly in "direction": "Explain...", "Warn against...", "Show...". Never write about the writer, as in "Tell the writer to..." or "The writer should...".`;
 
 /** Replaces the headings note for a main heading (H2) that has sub-headings: they are written as their own sections. */
 export const DRAFT_PARENT_NOTE = `MAIN HEADING WITH SUB-HEADINGS
