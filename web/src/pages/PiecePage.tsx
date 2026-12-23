@@ -66,7 +66,7 @@ export function PiecePage() {
         </div>
         <p className="muted small">
           {piece.primary_keyword && <><span>{piece.primary_keyword}</span> · </>}
-          {piece.section_timing === "up_front" ? "Section research up front" : "Section research one at a time"} · started {formatDate(piece.created_at)}
+          {recipe.sections.research && <>{piece.section_timing === "up_front" ? "Section research up front" : "Section research one at a time"} · </>}started {formatDate(piece.created_at)}
           {piece.stage === "done" && !piece.revised_by && piece.review_due_at && new Date(piece.review_due_at) > new Date() && (
             <> · next review {formatDate(piece.review_due_at)}{piece.last_reviewed_at ? ` (last ${formatDate(piece.last_reviewed_at)})` : ""}</>
           )}
