@@ -9,6 +9,7 @@ import { must, useLoad } from "../lib/useLoad";
 import { formatDate } from "../lib/format";
 import { STAGES, type Format, type Piece } from "../lib/types";
 import { LONG_FORM, normalise, presetFor } from "../lib/recipes";
+import { isOneSection } from "../lib/stepViews";
 import { FORMAT_TEMPLATES } from "../lib/sections";
 import { useSetupStatus } from "../components/Layout";
 import { ErrorText, LoadMore, Loading, Modal, CleanTextarea } from "../components/ui";
@@ -206,7 +207,7 @@ function NewPiece({ onClose }: { onClose: () => void }) {
   // A template not added yet creates a format, which only an editor may do.
   const unused = isEditorRole(company.role) ? FORMAT_TEMPLATES.filter((t) => !(formats ?? []).some((f) => f.template_key === t.key)) : [];
   const recipe = template ? presetFor(template.key) : chosen ? normalise(chosen.recipe) : LONG_FORM;
-  const hasSections = recipe.outline.mode !== "off" && recipe.sections.research;
+  const hasSections = !isOneSection(recipe.outline.mode) && recipe.sections.research;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -272,7 +273,7 @@ function NewPiece({ onClose }: { onClose: () => void }) {
           </label>
         )}
         <label className="field field-row field-top">
-          <span>{recipe.outline.mode === "off" ? "The point you want to make" : "Topic and angle"}</span>
+          <span>{isOneSection(recipe.outline.mode) ? "The point you want to make" : "Topic and angle"}</span>
           <CleanTextarea rows={3} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What you want to say, and why now" style={{ minHeight: 80, resize: "vertical" }} />
         </label>
         {(recipe.brief.goal || recipe.brief.audience) && (

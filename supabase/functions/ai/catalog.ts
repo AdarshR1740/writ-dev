@@ -3,8 +3,9 @@
 // "unit" with a key; the company's saved version (if any) is merged in. A unit's `locked` parts are added
 // by Writ after the editable text and can't be changed, because code depends on their exact shape.
 
+import { BEATS_SYSTEM } from "./writing/beats.ts";
 import { admin } from "../_shared/supabase.ts";
-import { consolidateTemplate, CONTRACT_LITE, CONTRACT_SYSTEM, EXTRACT_SYSTEM } from "./prompts.ts";
+import { consolidateTemplate, CONTRACT_LITE, CONTRACT_POST, CONTRACT_SYSTEM, EXTRACT_SYSTEM } from "./prompts.ts";
 import { WEB_LOOKUP_SYSTEM } from "./chat.ts";
 import { COMPANY_RULES_NOTE } from "./writing/common.ts";
 import {
@@ -116,6 +117,7 @@ export const ENTRIES: Entry[] = [
       { key: "contract.base", label: "Prompt", text: CONTRACT_SYSTEM },
       { key: "chat.web", label: "Web lookup in the conversation (scope and outline)", text: WEB_LOOKUP_SYSTEM, hint: "Runs when \"Search the web\" is ticked or the writer asks for a search in words. Needs an Anthropic or OpenAI key." },
       { key: "contract.lite", label: "Added for short formats (short-format scope)", text: CONTRACT_LITE },
+      { key: "contract.post", label: "Added for posts planned in beats", text: CONTRACT_POST },
     ],
   },
   {
@@ -373,6 +375,20 @@ export const ENTRIES: Entry[] = [
         label: "Added when only some sections need sub-sections (Define sub-sections)",
         text: "SOME SECTIONS ARE ALREADY PLANNED\nPlan only the sections marked [PLAN THIS ONE]. Sections marked [already planned] stay as they are: use them to avoid repeating the same shape, and return no entry for them.",
       }, { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }],
+    }],
+  },
+  {
+    id: "beats_suggest",
+    group: "Outline and writing",
+    title: "Suggest beats",
+    when: "On the Outline step of a post, when you press Suggest beats. It plans the order of the post; the writer edits it.",
+    tier: "reason",
+    receives: ["Brief", "Scope", "Approved piece research", "Core voice", "Format style profile", "Voice memory", "The beats so far"],
+    units: [{
+      key: "beats",
+      label: "Prompt",
+      text: BEATS_SYSTEM,
+      locked: [{ label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }],
     }],
   },
   {

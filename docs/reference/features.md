@@ -90,6 +90,10 @@ OpenAI-compatible base URL, ending in `/v1`, plus a key if your server needs one
   expert question, and the answer can be saved as an insight card.
 - **Outline.** The writer owns it and the AI suggests in a thread. Each section ticks
   the expectations it owes, and expectations no section covers are flagged.
+- **Beats (posts).** A post has no sections. Its Outline step is a short ordered list of
+  beats (Hook, Point, Proof, Close to start with), each a name and one line. AI can
+  suggest them, with Undo. The post is one text with no headings, and the beats never
+  appear in it. See `docs/specs/post-beats.md`.
 - **Section research.** One section at a time, or every section up front (chosen per
   piece in the brief).
   - *One at a time:* a section's research waits until the earlier sections are written.
@@ -130,9 +134,9 @@ templates are presets:
 | Long-form blog | Full | Web plus search landscape, reviewed | Free, analysis | Grammar, fact, scope, SEO, GEO | Named |
 | Thought leadership blog | Full | Same | Free, analysis | Same, minus SEO | Named |
 | Case study | Full | Internal: cards, library, your own sources | Fixed: challenge, approach, result, quote | All, plus customer approval | Editor |
-| Thought leadership LinkedIn post | Lite | Light web (3 searches) | Off (single section) | Grammar, fact, scope | Named |
-| Promotional social | Off | Your own sources (offer facts), no review | Off | Grammar, fact | Named |
-| Short-form social | Off | Insight cards | Off | Grammar, fact | Named |
+| Thought leadership LinkedIn post | Full (AI proposes 1 to 3 points) | Light web (3 searches) | Beats | Grammar, fact, scope | Named |
+| Promotional social | Full (AI proposes 1 to 3 points) | Your own sources (offer facts) | Beats | Grammar, fact, scope | Named |
+| Short-form social | Full (AI proposes 1 to 3 points) | Insight cards | Beats | Grammar, fact, scope | Named |
 
 - **Dependencies are enforced.** The editor shows why a setting can't be saved.
 - **Review and sign-off can be switched off.** Editors can turn off research review

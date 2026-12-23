@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { UUID, WritError, must } from "./core.js";
+import { UUID, WritError, must, type PieceRow } from "./core.js";
 import { findPiece, sectionRows } from "./read.js";
 import { readAnalysis, type Analysis, writeAnalysis } from "./analysis.js";
 
@@ -103,10 +103,26 @@ const MAX_OUTLINE_SECTIONS = 12;
 /** Saves the outline draft. "covers" lists the numbers (1-based) of the scope points a section serves. Open outlines only. */
 const DEPTHS = ["short", "standard", "deep"];
 
-export async function saveOutline(db: SupabaseClient, ref: string, sections: { heading: string; purpose?: string; covers?: number[]; id?: string; level?: number; depth?: string }[]) {
+type Beat = { name: string; line?: string };
+
+/** Saves a post's beats. The database keeps the limits, and never touches the text of the post. */
+async function saveBeats(db: SupabaseClient, piece: Pick<PieceRow, "id" | "code" | "title">, beats: Beat[]) {
+  if (beats.some((b) => !b.name.trim())) throw new WritError("Each beat needs a name.");
+  const structure = beats.map((b) => ({ type: "beat", name: b.name.trim(), note: (b.line ?? "").trim() }));
+  const r = await db.rpc("save_outline", { target_piece: piece.id, sections: [{ heading: piece.title, structure }] });
+  if (r.error) throw new WritError(`Could not save the beats: ${r.error.message}`);
+  return { saved: true, code: piece.code, beats: structure.map((b) => ({ name: b.name, line: b.note })), confirmed: false };
+}
+
+export async function saveOutline(db: SupabaseClient, ref: string, sections: { heading: string; purpose?: string; covers?: number[]; id?: string; level?: number; depth?: string }[] | undefined, beats?: Beat[]) {
   const piece = await findPiece(db, ref);
   if (piece.stage !== "outline") throw new WritError(`The outline is not open (this piece is at ${piece.stage}).`);
-  if (!sections.length) throw new WritError(`Give 1 to ${MAX_OUTLINE_SECTIONS} sections.`);
+  if (piece.recipe?.outline?.mode === "beats") {
+    if (sections || !beats?.length) throw new WritError("This format is planned in beats. Send beats, not sections.");
+    return saveBeats(db, piece, beats);
+  }
+  if (beats) throw new WritError("This format has no beats. Send sections.");
+  if (!sections?.length) throw new WritError(`Give 1 to ${MAX_OUTLINE_SECTIONS} sections.`);
   if (sections.some((s) => s.level !== undefined && s.level !== 2 && s.level !== 3)) throw new WritError("A level is 2 (main heading) or 3 (sub-heading).");
   if (sections.some((s) => s.depth !== undefined && !DEPTHS.includes(s.depth))) throw new WritError("A depth is short, standard or deep.");
   if (sections[0].level === 3) throw new WritError("The outline has to start with a main heading (level 2).");

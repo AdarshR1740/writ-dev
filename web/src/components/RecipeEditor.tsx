@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BASES, presetFor, validate, type Base, type Recipe } from "../lib/recipes";
+import { BASES, presetFor, validate, withBeats, type Base, type Recipe } from "../lib/recipes";
+import { isOneSection } from "../lib/stepViews";
 import { ErrorText, CleanTextarea } from "./ui";
 
 type Shown = { show?: (r: Recipe) => boolean; sub?: boolean };
@@ -75,11 +76,12 @@ const MODULES: { title: string; lede: string; controls: Control[] }[] = [
       { path: "outline.mode", label: "Outline", kind: "select", options: [
         { value: "free", label: "Free (writer builds it)" },
         { value: "fixed", label: "Fixed template" },
+        { value: "beats", label: "Beats (one section, no headings)" },
         { value: "off", label: "Off (single section)" },
       ] },
       { path: "outline.template", label: "Template headings", kind: "list" },
       { show: (r) => r.outline.mode === "free", path: "outline.ai_thread", label: "AI suggestions in a conversation", kind: "bool" },
-      { show: (r) => r.outline.mode !== "off", path: "outline.seo_geo_check", label: "SEO/GEO check on the outline", kind: "bool" },
+      { show: (r) => !isOneSection(r.outline.mode), path: "outline.seo_geo_check", label: "SEO/GEO check on the outline", kind: "bool" },
     ],
   },
   {
@@ -87,7 +89,7 @@ const MODULES: { title: string; lede: string; controls: Control[] }[] = [
     lede: "What happens before each section is written.",
     controls: [
       { path: "sections.research", label: "Research per section", kind: "bool" },
-      { show: (r) => r.sections.research && r.outline.mode !== "off", sub: true, path: "sections.timing", label: "Section research timing (default)", kind: "select", options: [
+      { show: (r) => r.sections.research && !isOneSection(r.outline.mode), sub: true, path: "sections.timing", label: "Section research timing (default)", kind: "select", options: [
         { value: "just_in_time", label: "One section at a time" },
         { value: "up_front", label: "All sections up front" },
       ] },
@@ -197,7 +199,10 @@ export function RecipeEditor({ initial, editable, onSave }: {
                   {c.kind === "select" && (
                     <label className="field">
                       <span>{c.label}</span>
-                      <select value={String(value)} onChange={(e) => setRecipe(set(recipe, c.path, e.target.value))}>
+                      <select value={String(value)} onChange={(e) => {
+                        const next = set(recipe, c.path, e.target.value);
+                        setRecipe(c.path === "outline.mode" && e.target.value === "beats" ? withBeats(next) : next);
+                      }}>
                         {c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
                     </label>
@@ -209,9 +214,9 @@ export function RecipeEditor({ initial, editable, onSave }: {
                       {c.label}
                     </label>
                   )}
-                  {c.kind === "list" && recipe.outline.mode === "fixed" && (
+                  {c.kind === "list" && (recipe.outline.mode === "fixed" || recipe.outline.mode === "beats") && (
                     <label className="field">
-                      <span>{c.label} (one per line)</span>
+                      <span>{recipe.outline.mode === "beats" ? "Beat names" : c.label} (one per line)</span>
                       <CleanTextarea rows={4} value={(value as string[]).join("\n")} style={{ minHeight: 90 }}
                         onChange={(e) => setRecipe(set(recipe, c.path, e.target.value.split("\n")))} />
                     </label>

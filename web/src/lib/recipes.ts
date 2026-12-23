@@ -2,6 +2,9 @@
 // Presets ship with the product; editors adjust them per format. Each piece
 // keeps a snapshot of the recipe it started with.
 
+import { BEAT_NAME_MAX, MAX_BEATS } from "./beats";
+import { hasOutlineStep, type OutlineMode } from "./stepViews";
+
 export type Base = "long_form" | "short_form" | "case_study";
 
 export interface Recipe {
@@ -19,7 +22,7 @@ export interface Recipe {
     review: boolean;
   };
   analysis: { enabled: boolean; gaps: boolean; contract_suggestions: boolean };
-  outline: { mode: "off" | "fixed" | "free"; template: string[]; ai_thread: boolean; seo_geo_check: boolean };
+  outline: { mode: OutlineMode; template: string[]; ai_thread: boolean; seo_geo_check: boolean };
   sections: { research: boolean; timing: "just_in_time" | "up_front"; reuse_piece_items: boolean; brief: boolean };
   writing: { ai_draft: boolean };
   image_prompts: { enabled: boolean };
@@ -44,6 +47,8 @@ export const LONG_FORM: Recipe = {
 
 const clone = (r: Recipe): Recipe => JSON.parse(JSON.stringify(r));
 
+// Also fills the gaps in older saved short-form recipes, and is what the newsletter, carousel and thread presets are built
+// from. New posts start from POST below.
 const SHORT_FORM: Recipe = {
   base: "short_form",
   brief: { keyword: false, goal: true, audience: false, customer: false, offer: false },
@@ -57,6 +62,26 @@ const SHORT_FORM: Recipe = {
   checks: { grammar: true, fact: true, prose: true, contract: true, seo: false, geo: false, customer_approval: false },
   signoff: { required: true, editor_required: false, final_paste: true, learn: true },
 };
+
+export const DEFAULT_BEATS = ["Hook", "Point", "Proof", "Close"];
+
+/** A post: a full scope, light research, and one section planned as beats instead of a bullet brief. */
+const POST: Recipe = {
+  ...SHORT_FORM,
+  contract: { mode: "full", ai_thread: true },
+  outline: { mode: "beats", template: DEFAULT_BEATS, ai_thread: false, seo_geo_check: false },
+  sections: { ...SHORT_FORM.sections, brief: false },
+};
+
+/** The recipe with its outline set to beats, and the settings that cannot go with beats switched off. */
+export function withBeats(r: Recipe): Recipe {
+  return {
+    ...r,
+    analysis: { enabled: false, gaps: false, contract_suggestions: false },
+    outline: { mode: "beats", template: r.outline.template.some((h) => h.trim()) ? r.outline.template : [...DEFAULT_BEATS], ai_thread: false, seo_geo_check: false },
+    sections: { ...r.sections, research: false, brief: false },
+  };
+}
 
 const CASE_STUDY: Recipe = {
   base: "case_study",
@@ -74,7 +99,7 @@ const CASE_STUDY: Recipe = {
 
 export const BASES: Record<Base, { label: string; recipe: Recipe }> = {
   long_form: { label: "Long-form (full workflow)", recipe: LONG_FORM },
-  short_form: { label: "Short-form (single section, light research)", recipe: SHORT_FORM },
+  short_form: { label: "Short-form (single section, planned in beats)", recipe: SHORT_FORM },
   case_study: { label: "Case study (internal sources, fixed outline, customer approval)", recipe: CASE_STUDY },
 };
 
@@ -88,24 +113,20 @@ export function presetFor(templateKey: string | null): Recipe {
     case "case_study":
       return clone(CASE_STUDY);
     case "tl_linkedin":
-      return clone(SHORT_FORM);
+      return clone(POST);
     case "promo_social": {
-      const r = clone(SHORT_FORM);
+      const r = clone(POST);
       r.brief = { ...r.brief, offer: true };
-      r.contract = { mode: "off", ai_thread: false };
       r.research = { ...r.research, web_search: false, cards: false, library: false };
-      r.checks.contract = false;
       return r;
     }
     case "short_social": {
-      const r = clone(SHORT_FORM);
-      r.contract = { mode: "off", ai_thread: false };
+      const r = clone(POST);
       r.research = { ...r.research, web_search: false, library: false, manual: false };
-      r.checks.contract = false;
       return r;
     }
     case "instagram_caption": {
-      const r = clone(SHORT_FORM);
+      const r = clone(POST);
       r.research = { ...r.research, web_search: false, library: false };
       r.image_prompts = { enabled: true };
       return r;
@@ -182,6 +203,14 @@ export function validate(r: Recipe): Issue[] {
   need(r.analysis.contract_suggestions && r.contract.mode === "off", "analysis.contract_suggestions", "Scope suggestions need a scope.");
   need(r.contract.ai_thread && r.contract.mode === "off", "contract.ai_thread", "The scope conversation needs a scope.");
   need(r.outline.mode === "fixed" && r.outline.template.filter((h) => h.trim()).length === 0, "outline.template", "A fixed outline needs at least one heading.");
+  const beats = r.outline.mode === "beats";
+  need(beats && r.outline.template.filter((h) => h.trim()).length === 0, "outline.template", "Beats need at least one name.");
+  need(beats && r.outline.template.filter((h) => h.trim()).length > MAX_BEATS, "outline.template", "A post can have at most 8 beats.");
+  need(beats && r.outline.template.some((h) => h.trim().length > BEAT_NAME_MAX), "outline.template", "A beat name can have at most 60 characters.");
+  need(beats && r.analysis.enabled, "analysis.enabled", "Beats can't be used with a benchmark.");
+  need(beats && r.sections.research, "sections.research", "Beats can't be used with section research.");
+  need(beats && r.sections.brief, "sections.brief", "The beats replace the bullet brief. Turn the brief off.");
+  need(beats && r.outline.seo_geo_check, "outline.seo_geo_check", "Beats can't be used with the outline SEO/GEO check.");
   need(r.outline.ai_thread && r.outline.mode !== "free", "outline.ai_thread", "Outline suggestions need a free outline.");
   need(r.outline.seo_geo_check && r.outline.mode === "off", "outline.seo_geo_check", "The outline check needs an outline.");
   need(r.outline.seo_geo_check && !r.brief.keyword, "outline.seo_geo_check", "The outline SEO/GEO check needs a primary keyword.");
@@ -230,7 +259,7 @@ export function stagesFor(r: Recipe): ("contract" | "research" | "outline" | "wr
   return [
     ...(r.contract.mode !== "off" ? ["contract" as const] : []),
     ...(r.research.enabled ? ["research" as const] : []),
-    ...(r.outline.mode !== "off" ? ["outline" as const] : []),
+    ...(hasOutlineStep(r.outline.mode) ? ["outline" as const] : []),
     "writing" as const,
     "done" as const,
   ];

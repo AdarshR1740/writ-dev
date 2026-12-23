@@ -301,7 +301,7 @@ Saves your own answer to a gap's expert question as an insight card and approved
 
 ### `writ_save_outline`
 
-Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.
+Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.
 
 - **Used:** When you have agreed the outline.
 - **Effect:** Saves data you can still edit in Writ.
@@ -309,7 +309,8 @@ Saves the outline: sections in order, each with a heading, a one-line purpose an
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
-| `sections` | list of { heading: string, purpose?: string, covers?: list of whole number, id?: string, level?: whole number, depth?: one of "short", "standard", "deep" } | yes | 1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included) |
+| `sections` | list of { heading: string, purpose?: string, covers?: list of whole number, id?: string, level?: whole number, depth?: one of "short", "standard", "deep" } | no | 1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats |
+| `beats` | list of { name: string, line?: string } | no | Only when workflow.outline is "beats": 1 to 8 beats in order, usually 3 to 6 |
 
 ### `writ_confirm_outline`
 

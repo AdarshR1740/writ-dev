@@ -263,7 +263,7 @@ server.registerTool("writ_complete_research", {
 
 server.registerTool("writ_save_outline", {
   title: "Save a piece's outline draft",
-  description: "Saves the outline: the sections in order, each with a specific heading, a one-line purpose, and the numbers of the scope points it serves. Replaces the sections already saved (keep a section's id to keep its work). Works only while the outline step is open. It does not confirm the outline, and it reports any scope point no section serves.",
+  description: "Saves the outline: the sections in order, each with a specific heading, a one-line purpose, and the numbers of the scope points it serves. Replaces the sections already saved (keep a section's id to keep its work). A post (workflow.outline is beats) has no sections: send beats instead, which replaces its beats and never touches its text. Works only while the outline step is open. It does not confirm the outline, and it reports any scope point no section serves.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     sections: z.array(z.object({
@@ -273,10 +273,14 @@ server.registerTool("writ_save_outline", {
       id: z.string().optional().describe("The section id, when keeping an existing section"),
       level: z.number().int().min(2).max(3).optional().describe("2 for a main heading (H2), 3 for a sub-heading (H3) under the main heading above it. Omit to keep a section's level (a new one is a main heading). Sub-headings are only for formats with a free outline, and a sub-heading has no scope points"),
       depth: z.enum(["short", "standard", "deep"]).optional().describe("How much a sub-heading should say. Omit to keep it"),
-    })).describe("1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included)"),
+    })).optional().describe("1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats"),
+    beats: z.array(z.object({
+      name: z.string().max(60).describe("One to three words, such as Hook or Proof. A label for the writer: it never appears in the post"),
+      line: z.string().max(300).optional().describe("One line: what goes there"),
+    })).max(8).optional().describe("Only when workflow.outline is \"beats\": 1 to 8 beats in order, usually 3 to 6"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ piece, sections }) => run((c) => lockedOutline(c, piece, () => saveOutline(c, piece, sections))));
+}, ({ piece, sections, beats }) => run((c) => lockedOutline(c, piece, () => saveOutline(c, piece, sections, beats))));
 
 server.registerTool("writ_confirm_outline", {
   title: "Confirm a piece's outline",

@@ -108,6 +108,13 @@ describe("states that should be flagged", () => {
   it("a first sub-heading, and sub-headings in a format whose outline is not free", () => {
     const subs = [section(1, "x", { level: 3 }), section(2, "B")];
     expect(ids(mcpPiece({ sections: subs }))).toContain("first-is-subheading");
+    const post = { ...mcpPiece().recipe, outlineMode: "beats" as const, analysisEnabled: false };
+    const open = describePiece(mcpPiece({ recipe: post, stage: "outline", outlineConfirmed: false, sections: [section(1, "T", { status: "writing", hasPoints: false, hasBrief: false })] }));
+    expect(open.sees.outline).toBe("The beats, open for editing.");
+    const writing = describePiece(mcpPiece({ recipe: post, stage: "writing", outlineConfirmed: true, sections: [section(1, "T", { status: "writing", words: 0, hasPoints: false, hasBrief: false })] }));
+    expect(writing.sees.outline).toBe("The beats, confirmed.");
+    expect(writing.sees.writing).toBe("The choice of writing by hand or with AI.");
+    expect(writing.concerns.map((c) => c.id).filter((id) => /no-guide|unprepared|subheadings/.test(id))).toEqual([]);
     const fixed = mcpPiece({ recipe: { ...mcpPiece().recipe, outlineMode: "fixed" }, sections: [section(1, "A"), section(2, "a1", { level: 3 })] });
     expect(ids(fixed)).toContain("subheadings-not-free");
   });

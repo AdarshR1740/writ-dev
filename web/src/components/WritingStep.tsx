@@ -4,7 +4,7 @@ import { must, useLoad } from "../lib/useLoad";
 import { type Contract, type Piece, type Section } from "../lib/types";
 import { ErrorText, Loading } from "./ui";
 import { normalise } from "../lib/recipes";
-import { writingState } from "../lib/stepViews";
+import { hasOutlineStep, writingState } from "../lib/stepViews";
 import { AiWritePanel, DraftOverview, FullDraft, PreparePanel, StartChoice, isUnprepared } from "./SectionPrep";
 import { STATUS_LABEL } from "./writing/CheckStatus";
 import { SectionWork } from "./writing/SectionWork";
@@ -52,7 +52,8 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   const recipe = normalise(piece.recipe);
   const targetLabel = finishLabel ?? (recipe.image_prompts.enabled ? "image prompts" : recipe.signoff.required ? "Sign-off" : "Finish");
   // Formats with an outline are prepared by the AI: a web search and talking points for each section, in turn.
-  const autoPrepare = recipe.outline.mode !== "off";
+  // A post planned in beats is ready to write as soon as its beats are confirmed, so nothing is left to prepare.
+  const autoPrepare = hasOutlineStep(recipe.outline.mode);
   const unprepared = sections.filter(isUnprepared);
   const noText = sections.filter((s) => s.status === "writing" && !s.content.trim());
   // Once every section is prepared and no one has started writing, the choice is how: by hand, or using the AI.

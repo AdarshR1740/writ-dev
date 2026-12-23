@@ -7,6 +7,7 @@ import { type OutlineRowDb, approvedItems, sectionTexts, contextFor, on, require
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { outlinePrefix } from "../../_shared/assemble.ts";
+import { isOneSection } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { str, obj, list, pieceFor, task } from "./common.ts";
 
@@ -305,7 +306,7 @@ export async function prepareAnalysisFix(userId: string, body: AiBody): Promise<
   const context = `${await contextFor(piece, ["brief", "contract", "piece_items_plain", "analysis"])}\n\n<outline>\n${outline || "(no sections yet)"}\n</outline>`;
 
   const canEditScope = setting<string>(piece, "contract.mode") !== "off";
-  const canAddSections = setting<string>(piece, "outline.mode") !== "off";
+  const canAddSections = !isOneSection(setting<string>(piece, "outline.mode"));
   const withGaps = body.include_gaps === true;
   const { validRefs, openGaps, gapPointIds, nothingToFix } = openFindings(row.analysis, points, secs, withGaps);
   const maxPoints = setting<string>(piece, "contract.mode") === "lite" ? 2 : 7;

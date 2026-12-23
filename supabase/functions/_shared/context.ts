@@ -5,7 +5,7 @@ import { admin } from "./supabase.ts";
 import { UserError } from "./cors.ts";
 import { insertEvent } from "./records.ts";
 import { OUTLINE_LEGEND, outlinePrefix } from "./assemble.ts";
-import { familyNote, sectionFamily, type FamilyRow } from "./outline.ts";
+import { familyNote, sectionFamily, structureLines, type FamilyRow } from "./outline.ts";
 
 export type Block =
   | "brief"
@@ -80,7 +80,7 @@ export interface SectionRow {
   content: string;
   ai_draft: string | null;
   content_rev: number;
-  structure: { type: string; note: string }[] | null;
+  structure: { type: string; name?: string; note: string }[] | null;
   /** What the Writing step's prepare run worked out for the section (talking points with their evidence). */
   points?: { points: { point: string; direction: string; evidence: string; refs: string[]; sub_section: string }[] } | null;
 }
@@ -240,7 +240,7 @@ Heading: ${section.heading}
 Purpose: ${section.purpose || "(not given)"}
 Contract expectations this section owes:
 ${owed.map((e) => `- ${e.text}`).join("\n") || "(none assigned)"}${
-      section.structure?.length && !kin.children.length ? `\nPlanned structure, in order:\n${section.structure.map((b) => `- ${b.type}: ${b.note}`).join("\n")}` : ""}${
+      section.structure?.length && !kin.children.length ? `\n${section.structure[0].type === "beat" ? "Beats, in order" : "Planned structure, in order"}:\n${structureLines(section.structure)}` : ""}${
       family ? `\n${family}` : ""}
 </section>`);
   }

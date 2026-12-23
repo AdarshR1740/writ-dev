@@ -9,6 +9,7 @@ import { normalise } from "../lib/recipes";
 import { asDepth, blankMainWithSubs, groupEnd, type Draft } from "../lib/outlineRows";
 import { outlineView } from "../lib/stepViews";
 import { useEditLock } from "../lib/locks";
+import { BeatsStep } from "./BeatsStep";
 import { LockBanner } from "./LockBanner";
 import { AnalysisPanel } from "./outline/AnalysisPanel";
 import { OutlineRow } from "./outline/OutlineRow";
@@ -19,8 +20,15 @@ import { key, outlineSig } from "../lib/outlineDraft";
 import { claimKeys, createOutlineFlow, draftFromFix, mergeSuggested } from "../lib/outlineBuild";
 import { useDialogs } from "./Dialogs";
 
+type Props = { piece: Piece; onAdvanced: () => void; onChanged: () => void };
+
+/** The Outline step: beats for a post, sections for everything else. */
+export function OutlineStep(props: Props) {
+  return normalise(props.piece.recipe).outline.mode === "beats" ? <BeatsStep {...props} /> : <SectionsOutline {...props} />;
+}
+
 /** Analysis of the reviewed research, then the outline (writer-owned, AI-suggested). */
-export function OutlineStep({ piece, onAdvanced, onChanged }: { piece: Piece; onAdvanced: () => void; onChanged: () => void }) {
+function SectionsOutline({ piece, onAdvanced, onChanged }: Props) {
   const { confirm } = useDialogs();
   const { data, error, reload } = useLoad(async () => {
     const [contract, sections, thread, approved, pending] = await Promise.all([

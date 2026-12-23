@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { UUID, WritError, must, type PieceRow, type SectionRow } from "./core.js";
 import { findPiece, sectionResearch, sectionRows } from "./read.js";
 import { type Recipe } from "./setup.js";
+import { isOneSection, type OutlineMode } from "../step-views.js";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Checks. The web app runs these on the server and saves the results in the piece's own fields; here Claude runs them
@@ -19,7 +20,7 @@ export const CHECK_LABEL = (key: string) => key.replace(/_/g, " ").replace(/^./,
 
 /** Approved research as the fact check sees it: a section's own items, or the piece's when sections have no research of their own. */
 async function researchForChecks(db: SupabaseClient, piece: Pick<PieceRow, "id" | "recipe">, sectionId: string) {
-  const sectionScoped = piece.recipe?.outline?.mode !== "off" && flagOn(piece.recipe, "sections.research");
+  const sectionScoped = !isOneSection((piece.recipe?.outline?.mode ?? "free") as OutlineMode) && flagOn(piece.recipe, "sections.research");
   if (sectionScoped) return sectionResearch(db, piece.id, sectionId);
   const r = await db.from("research_items").select("id, statement, source_type, sources(title, url)").eq("piece_id", piece.id).eq("scope", "piece").eq("status", "approved").order("created_at").order("id");
   return must(r, "Could not read the research").map((row, i) => {

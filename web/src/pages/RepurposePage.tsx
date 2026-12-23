@@ -5,6 +5,7 @@ import { useCompany, useSession } from "../lib/session";
 import { must, useLoad } from "../lib/useLoad";
 import { plural } from "../lib/format";
 import { normalise } from "../lib/recipes";
+import { isOneSection } from "../lib/stepViews";
 import {
   SOURCE_TYPE_LABELS,
   type Format,
@@ -147,7 +148,7 @@ export function RepurposePlanPage() {
   if (!data || !entries) return <Loading />;
   const { plan, format, sources, items } = data;
   const recipe = normalise(format.recipe);
-  const hasOutline = recipe.outline.mode !== "off";
+  const hasOutline = !isOneSection(recipe.outline.mode);
   const used = plan.status === "created";
   const update = (i: number, patch: Partial<PlanEntry>) => setEntries(entries.map((e, j) => (j === i ? { ...e, ...patch } : e)));
 

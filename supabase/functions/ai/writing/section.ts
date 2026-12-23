@@ -6,7 +6,7 @@ import { admin } from "../../_shared/supabase.ts";
 import { type Piece, type SectionRow, approvedItems, sectionTexts, contextFor, on, requireStep, setting, logEvent } from "../../_shared/context.ts";
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
-import { type FamilyRow, sectionFamily } from "../../_shared/outline.ts";
+import { type FamilyRow, isOneSection, sectionFamily } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { COMPANY_RULES_NOTE, str, obj, list, sectionFor, task } from "./common.ts";
 
@@ -56,7 +56,7 @@ export async function prepareBrief(userId: string, body: AiBody): Promise<Prepar
   const { piece, section } = await sectionFor(userId, body);
   requireStep(piece, on(piece, "sections.brief"), "The section brief");
   if (section.status === "research") throw new UserError("Finish this section's research first.");
-  const single = setting<string>(piece, "outline.mode") === "off";
+  const single = isOneSection(setting<string>(piece, "outline.mode"));
   // Single-section formats have no section research: brief from the piece-level research.
   const items = await approvedItems(piece.id, single ? undefined : section.id);
   // Wiring: section, outline, analysis, the approved research. No voice: bullets carry content only.
@@ -198,7 +198,7 @@ async function savePoints(
 export async function prepareSectionPoints(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   const parent = await hasSubHeadings(piece, section);
-  requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Section talking points");
+  requireStep(piece, !isOneSection(setting<string>(piece, "outline.mode")), "Section talking points");
   if (section.status === "written") throw new UserError("This section is already written. Reopen it to prepare it again.");
   // Research for this section, then the piece's own approved research, as one numbered list.
   const sectionItems = await approvedItems(piece.id, section.id);
@@ -317,6 +317,12 @@ A short opening comes before the first heading and has none. Headings are short 
 export const REVISE_ONE_SECTION_NOTE = `HEADING LEVELS
 This piece is one section, so its main parts are ## headings. Keep the levels the text has. Where you add a heading, use ## for a main part and ### inside one, never #. This replaces the rule above about heading levels.`;
 
+/** Added when the piece is a post planned in beats (the format's outline is "beats"). */
+export const DRAFT_BEATS_NOTE = `BEATS
+This piece is one short post. <section> lists its beats in order: each has a name and what goes there. Follow them in that order, and give each its place in the post, so one leads into the next.
+The names are the writer's own labels. Never write a beat's name in the text.
+Write no headings at all: never start a line with "#" and a space. Hashtags are allowed where the format calls for them. The title is added separately: never write it. This replaces every rule above about headings.`;
+
 /** Added to every draft prompt: sources are linked in the text, so the writer can open each one and decide whether to keep it. */
 export const DRAFT_LINKS_NOTE = `INLINE SOURCES
 When the text uses a fact, figure or finding from a research item, link it in line as a markdown link, [text](URL), on the source's name or on the phrase that carries the fact. Take the URL from that item's "url" line in <section_research>. Use only URLs given there and never invent one. Link a source once per paragraph at most. An item with no url is not linked.`;
@@ -349,7 +355,8 @@ export async function prepareDraft(userId: string, body: AiBody): Promise<Prepar
   if (!section.points?.points?.length && !section.brief?.length && on(piece, "sections.brief")) throw new UserError("Confirm the brief first.");
   // Wiring for drafting: section, outline, section research, core voice, format profile, and the talking points
   // (or the brief for a section prepared by hand).
-  const single = setting<string>(piece, "outline.mode") === "off";
+  const single = isOneSection(setting<string>(piece, "outline.mode"));
+  const beats = setting<string>(piece, "outline.mode") === "beats";
   const context = await contextFor(piece,
     single ? ["brief", "piece_items", "core_voice", "format_profile", "voice_memory"]
       : ["outline", "section_items", "core_voice", "format_profile", "voice_memory"], section);
@@ -357,7 +364,7 @@ export async function prepareDraft(userId: string, body: AiBody): Promise<Prepar
   const points = hasPoints ? [true] : null;
   const parent = await hasSubHeadings(piece, section);
   const user = `${context}\n\n${guide}`;
-  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${single ? DRAFT_ONE_SECTION_NOTE : section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
+  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${beats ? DRAFT_BEATS_NOTE : single ? DRAFT_ONE_SECTION_NOTE : section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
   return task<{ text: string }>("section_draft", "write", piece, userId, draftSystem, user, obj({ text: str }), parent ? 1500 : points ? 3500 : 2500,
     async (data, cost, model) => {
       const patch: Record<string, unknown> = { ai_draft: data.text };
@@ -471,8 +478,9 @@ export async function prepareRevise(userId: string, body: AiBody): Promise<Prepa
   if (section.status === "written") throw new UserError("This section is marked written. Reopen it to revise it.");
   const { text, feedback, scope, excerpt } = readReviseRequest(body);
 
-  const single = setting<string>(piece, "outline.mode") === "off";
+  const single = isOneSection(setting<string>(piece, "outline.mode"));
   // Wiring: section, outline, section research (with urls), core voice, format profile, voice memory, the points or brief.
+  const beats = setting<string>(piece, "outline.mode") === "beats";
   const context = await contextFor(piece,
     single ? ["brief", "piece_items", "core_voice", "format_profile", "voice_memory"]
       : ["outline", "section_items", "core_voice", "format_profile", "voice_memory"], section);
@@ -481,7 +489,7 @@ export async function prepareRevise(userId: string, body: AiBody): Promise<Prepa
     ? `section: the whole section may change.`
     : `${scope}: change only this passage.\n<passage>\n${excerpt.trim()}\n</passage>`;
   const user = `${context}\n\n${guide}\n\n<feedback>\n${feedback}\n</feedback>\n\n<scope>\n${scopeText}\n</scope>\n\n<text>\n${text}\n</text>`;
-  const system = `${(await promptSet(piece.company_id))("revise", REVISE_SYSTEM)}${single ? `\n\n${REVISE_ONE_SECTION_NOTE}` : ""}\n\n${DRAFT_LINKS_NOTE}\n\n${COMPANY_RULES_NOTE}`;
+  const system = `${(await promptSet(piece.company_id))("revise", REVISE_SYSTEM)}${beats ? `\n\n${DRAFT_BEATS_NOTE}` : single ? `\n\n${REVISE_ONE_SECTION_NOTE}` : ""}\n\n${DRAFT_LINKS_NOTE}\n\n${COMPANY_RULES_NOTE}`;
   return task<{ reply: string; edits: { original: string; replacement: string; reason: string }[] }>(
     "section_revise", "write", piece, userId, system, user, reviseSchema, 3000,
     async (data, cost, model) => {

@@ -66,7 +66,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_add_expert_answer: { group: "Gap analysis (benchmark)", effect: "saves", summary: "Saves your own answer to a gap's expert question as an insight card and approved research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you answer a question only you can answer." },
 
   // --- Outline
-  writ_save_outline: { group: "Outline", effect: "saves", summary: "Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you have agreed the outline." },
+  writ_save_outline: { group: "Outline", effect: "saves", summary: "Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you have agreed the outline." },
   writ_confirm_outline: { group: "Outline", effect: "moves the piece on", summary: "Confirms the outline, which moves the piece on to writing. Refused, with a clear message, while the writer is editing it in Writ.", when: "Only after you approve the outline." },
   writ_save_outline_checks: { group: "Outline", effect: "saves", summary: "Saves the outline's SEO and GEO check results.", when: "After Claude checks the outline." },
 

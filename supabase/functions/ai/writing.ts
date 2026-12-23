@@ -23,6 +23,7 @@ import { prepareBrief, prepareDraft, prepareRevise, prepareSectionPoints, prepar
 import { prepareContractCheck, prepareFacts, prepareGrammar, prepareProse } from "./writing/checks.ts";
 import { prepareImagePrompts } from "./writing/images.ts";
 import { prepareLearn } from "./writing/learn.ts";
+import { prepareBeats } from "./writing/beats.ts";
 import { prepareOutline, prepareOutlineBuild, prepareStructure } from "./writing/outline.ts";
 import { prepareRepurpose } from "./writing/repurpose.ts";
 import { prepareSeoFix, prepareSeoGeo, prepareSeoVerify } from "./writing/seo.ts";
@@ -47,6 +48,7 @@ export const WRITING_TASKS: Record<string, (userId: string, body: AiBody) => Pro
   learn_voice: prepareLearn,
   seo_geo_check: prepareSeoGeo,
   outline_structure: prepareStructure,
+  beats_suggest: prepareBeats,
   seo_fix: prepareSeoFix,
   repurpose_plan: prepareRepurpose,
 };

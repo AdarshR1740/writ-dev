@@ -12,6 +12,7 @@ import { costUsd, estimateTokens, type TaskType } from "../_shared/models.ts";
 import { contextFor, loadPiece, logEvent, requireStep, setting } from "../_shared/context.ts";
 import {
   CONTRACT_LITE,
+  CONTRACT_POST,
   CONTRACT_SYSTEM,
   contractSchema,
   consolidateSchema,
@@ -161,6 +162,8 @@ async function prepareContract(userId: string, body: AiBody): Promise<Prepared> 
   const prompts = await promptSet(piece.company_id);
   const system = mode === "lite"
     ? `${prompts("contract.base", CONTRACT_SYSTEM)}\n\n${prompts("contract.lite", CONTRACT_LITE)}`
+    : setting<string>(piece, "outline.mode") === "beats"
+    ? `${prompts("contract.base", CONTRACT_SYSTEM)}\n\n${prompts("contract.post", CONTRACT_POST)}`
     : prompts("contract.base", CONTRACT_SYSTEM);
   return {
     companyId: piece.company_id,

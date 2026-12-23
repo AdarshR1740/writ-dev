@@ -42,6 +42,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
       contract: r.checks?.contract === true && r.contract?.mode !== "off", seo: r.checks?.seo === true, geo: r.checks?.geo === true,
     },
     ...(r.outline?.mode === "fixed" && r.outline.template?.length ? { fixed_sections: r.outline.template } : {}),
+    ...(r.outline?.mode === "beats" ? { beat_names: r.outline.template ?? [] } : {}),
     brief_asks_for: askFor,
     ai_drafts: r.writing?.ai_draft !== false,
     image_prompts: r.image_prompts?.enabled === true,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FORMAT_PRESETS } from "./format-presets.js";
 import {
-  addExpertAnswer, applyAlignmentFixes, getImagePromptInput, saveImagePrompts, getCheckInput, getAnalysisInput, getOutlineCheckInput, getReviewInput, markFindings, saveAnalysis,
+  addExpertAnswer, applyAlignmentFixes, getImagePromptInput, saveImagePrompts, getCheckInput, getAnalysisInput, getOutlineCheckInput, getReviewInput, markFindings, saveAnalysis, getPiece, getSection,
   saveFinalChecks, saveOutlineChecks, saveSectionChecks,
   addFormats, addResearch, completeResearch, confirmOutline, confirmScope, createCompany, getContextDocuments, getResearch, getSetup, reviewResearch,
   saveContextDocument, saveOutline, saveScope, saveSectionDraft, saveSectionPoints, startPiece, useResearch, workflowOf, WritError,
@@ -298,6 +298,30 @@ describe("saveOutline and confirmOutline", () => {
     await expect(saveOutline(open, "SI-0099", Array.from({ length: 13 }, (_, i) => ({ heading: `S${i}` })))).rejects.toThrow(/1 to 12/);
     await expect(saveOutline(open, "SI-0099", [{ heading: " " }])).rejects.toThrow(/heading/);
     await expect(saveOutline(fakeWrite({ piece: { stage: "writing" } }).db, "SI-0099", [{ heading: "A" }])).rejects.toThrow(/not open/);
+  });
+  describe("a post planned in beats", () => {
+    const post = (over: Record<string, unknown> = {}) => fakeWrite({
+      piece: { stage: "outline", recipe: { outline: { mode: "beats", template: ["Hook", "Close"] }, writing: { ai_draft: true } }, ...over },
+      section: { status: "writing", content: "", structure: [{ type: "beat", name: "Hook", note: "The audit" }] },
+      sections: [{ id: SEC, position: 1, heading: "T", purpose: "", content: "", structure: [{ type: "beat", name: "Hook", note: "The audit" }] }],
+    });
+    it("saves beats, not sections", async () => {
+      const { db, rpcs } = post();
+      expect(await saveOutline(db, "SI-0099", undefined, [{ name: " Hook ", line: " The audit " }, { name: "Close" }])).toMatchObject({ saved: true, beats: [{ name: "Hook", line: "The audit" }, { name: "Close", line: "" }] });
+      expect(rpcs).toEqual([{ fn: "save_outline", args: { target_piece: ID, sections: [{ heading: "T", structure: [{ type: "beat", name: "Hook", note: "The audit" }, { type: "beat", name: "Close", note: "" }] }] } }]);
+      await expect(saveOutline(db, "SI-0099", [{ heading: "A" }])).rejects.toThrow("This format is planned in beats. Send beats, not sections.");
+      await expect(saveOutline(fakeWrite({ piece: { stage: "outline" } }).db, "SI-0099", undefined, [{ name: "Hook" }])).rejects.toThrow("This format has no beats. Send sections.");
+      expect(rpcs).toHaveLength(1);
+    });
+    it("gives the beats with the piece and with its section", async () => {
+      expect(await getPiece(post().db, "SI-0099")).toMatchObject({ beats: [{ name: "Hook", line: "The audit" }], workflow: { outline: "beats", beat_names: ["Hook", "Close"] } });
+      expect(await getSection(post().db, SEC)).toMatchObject({ one_section: true, beats: [{ name: "Hook", line: "The audit" }], section: { planned_structure: [] } });
+    });
+    it("refuses headings in the draft, but not hashtags", async () => {
+      const { db } = post({ stage: "writing" });
+      for (const text of ["# Title\nx", "Text\n\n## Part", "### Small\nx"]) await expect(saveSectionDraft(db, SEC, text)).rejects.toThrow("A post has no headings. Remove the # lines.");
+      expect(await saveSectionDraft(db, SEC, "We cut the audit.\n\n#marketing #writing")).toMatchObject({ saved: true });
+    });
   });
   it("confirms through confirm_outline only while the outline is open", async () => {
     const ok = fakeWrite({ piece: { stage: "outline" }, rpc: (fn, _a, s) => { if (fn === "confirm_outline") s.piece.stage = "writing"; return undefined; } });
