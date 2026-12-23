@@ -10,6 +10,8 @@ export type ConfirmOptions = {
   confirmLabel?: string;
   /** Style the action button as dangerous. */
   danger?: boolean;
+  /** Only the action button: a message to read, with nothing to choose. */
+  noCancel?: boolean;
 };
 
 type Dialogs = {
@@ -65,8 +67,8 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           <div className="stack" style={{ gap: 14 }}>
             {open.options.message && <p>{open.options.message}</p>}
             <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
-              <button type="button" className="btn" onClick={() => answer(false)} autoFocus>Cancel</button>
-              <button type="button" className={`btn${open.options.danger ? " btn-danger" : " btn-primary"}`} onClick={() => answer(true)}>
+              {!open.options.noCancel && <button type="button" className="btn" onClick={() => answer(false)} autoFocus>Cancel</button>}
+              <button type="button" autoFocus={open.options.noCancel} className={`btn${open.options.danger ? " btn-danger" : " btn-primary"}`} onClick={() => answer(true)}>
                 {open.options.confirmLabel ?? "Continue"}
               </button>
             </div>

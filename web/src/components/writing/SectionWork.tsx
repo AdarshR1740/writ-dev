@@ -26,9 +26,12 @@ export function SectionWork({ piece, section, contract, recipe, blockedResearch,
   busyRun: boolean;
 }) {
   const owed = contract.expectations.filter((e) => section.expectation_ids.includes(e.id));
+  const inEditor = section.status === "writing" || section.status === "written";
+  // A piece's only section has no card above its text: what it is for shows in the editor's points panel instead.
+  const about = inEditor && allSections.length === 1 ? { purpose: section.purpose, owed } : undefined;
   return (
     <>
-      <div className="gate page-head">
+      {!about && <div className="gate page-head">
         <div className="row" style={{ alignItems: "center" }}>
           <span className="eyebrow">Section {section.position} of {allSections.length}</span>
           <span className="spacer" />
@@ -45,7 +48,7 @@ export function SectionWork({ piece, section, contract, recipe, blockedResearch,
           )}
         </div>
         {/* Once the section is being written its heading is edited in the editor, so it isn't shown twice. */}
-        {section.status !== "writing" && section.status !== "written" && <h2>{section.heading}</h2>}
+        {!inEditor && <h2>{section.heading}</h2>}
         {section.purpose && <p className="muted">{section.purpose}</p>}
         {owed.length > 0 && (
           // The points this section owes the reader, tucked away so the section's text starts higher up the page.
@@ -54,13 +57,13 @@ export function SectionWork({ piece, section, contract, recipe, blockedResearch,
             <ul className="owes small">{owed.map((e) => <li key={e.id}>{e.text}</li>)}</ul>
           </details>
         )}
-      </div>
+      </div>}
       {section.status === "research" && (
         <ResearchStep piece={piece} section={section} blocked={blockedResearch} onAdvanced={onChanged} />
       )}
       {section.status === "brief" && <BriefEditor section={section} scope={itemScope(recipe, section.id)} blocked={blockedBrief} onConfirmed={onChanged} />}
-      {(section.status === "writing" || section.status === "written") && (
-        <Writer piece={piece} section={section} recipe={recipe} onChanged={onChanged} onNext={onNext} nextDisabled={nextDisabled} allSections={allSections} />
+      {inEditor && (
+        <Writer piece={piece} section={section} recipe={recipe} onChanged={onChanged} onNext={onNext} nextDisabled={nextDisabled} allSections={allSections} about={about} />
       )}
     </>
   );

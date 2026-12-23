@@ -854,7 +854,8 @@ ul.memory li { display: flex; gap: 8px; align-items: center; padding: 12px 14px;
 .number-label input { width: 72px; padding: 4px 8px; }
 .recipe-control.has-issue { border-left: 2px solid var(--danger); padding-left: 8px; }
 .writing.single { grid-template-columns: 1fr; }
-.writing.single .section-nav { display: none; }
+/* The text keeps a readable line length on the full-width page. Padding, not a width, so a click beside the text still lands in it. */
+.writing.single .rich-body .ProseMirror { padding-right: max(20px, calc(100% - 820px)); }
 .check-label { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
 .check-label input[type="checkbox"] { margin-top: 3px; }
 
@@ -1367,3 +1368,23 @@ ol.points-list p { margin: 0; }
 .legal-table th, .legal-table td { border: 1px solid var(--rule); padding: 8px 10px; text-align: left; vertical-align: top; }
 .legal-links { font-size: 12.5px; color: var(--muted); margin: 0; }
 .legal-links a { color: inherit; }
+
+/* ---------- Scope: plain text once confirmed, one row per point while editing ---------- */
+.scope-part { padding: 18px 20px; }
+.scope-part + .scope-part { border-top: 1px solid var(--rule); }
+.scope-label { margin: 0; font: 600 12px var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+p.scope-question { margin: 8px 0 0; }
+.scope-question, .field textarea.scope-question { font: 17px/1.5 var(--font-doc); color: var(--ink); }
+.scope-points, .scope-edit { margin: 0; padding: 0; list-style: none; }
+.scope-points { margin-top: 6px; }
+.scope-points > li { display: flex; gap: 12px; padding: 11px 0; font: 16px/1.5 var(--font-doc); }
+.scope-points > li + li { border-top: 1px solid var(--rule); }
+.scope-points > li > span:last-child { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
+.scope-n { flex: none; width: 18px; text-align: right; font: 500 13px/24px var(--font-mono); color: var(--muted); }
+.scope-edit { display: grid; gap: 8px; }
+.scope-edit > li { display: flex; align-items: center; gap: 8px; }
+.scope-edit > li.dragging { opacity: 0.5; }
+.scope-edit textarea { flex: 1; min-width: 0; font: 15px/1.5 var(--font-doc); }
+.scope-part textarea { min-height: 0; padding: 8px 12px; resize: none; }
+.scope-grip { flex: none; padding: 6px 4px; letter-spacing: -2px; color: var(--muted); cursor: grab; user-select: none; }
+.scope-remove { flex: none; font-size: 18px; line-height: 1; }

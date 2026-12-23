@@ -27,5 +27,6 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [edit-locks](edit-locks.md) | Locks for outline, sections and AI runs |
 | [name-ai-apps](name-ai-apps.md) | Locks and changes name the connected AI app |
 | [image-prompts](image-prompts.md) | Image prompts for the Instagram image post |
+| [scope-and-single-section](scope-and-single-section.md) | Scope read and edit views, one-section writing page |
 | [account-deletion](account-deletion.md) | Owner role, request, cancel and erase an account (written before the code; status in the file) |
 

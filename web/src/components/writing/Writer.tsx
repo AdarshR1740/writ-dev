@@ -14,11 +14,11 @@ import { headingRule } from "../../lib/headingRule";
 import { LockBanner } from "../LockBanner";
 import { isDeleting } from "../../lib/deleting";
 import { ContractResults } from "./ContractResults";
-import { SectionRail } from "./SectionRail";
+import { SectionRail, type AboutSection } from "./SectionRail";
 import { openProseFlags, proseKey, SectionChecks, type GrammarFix } from "./SectionChecks";
 import { itemScope, useItems } from "./useItems";
 
-export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled, allSections }: { piece: Piece; section: Section; recipe: Recipe; onChanged: () => void; onNext?: () => void; nextDisabled?: boolean; allSections: Section[] }) {
+export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled, allSections, about }: { /** Set for a piece's only section: shown in the points panel. */ about?: AboutSection; piece: Piece; section: Section; recipe: Recipe; onChanged: () => void; onNext?: () => void; nextDisabled?: boolean; allSections: Section[] }) {
   const [text, setText] = useState(section.content);
   const [savedText, setSavedText] = useState(section.content);
   const [saving, setSaving] = useState(false);
@@ -158,7 +158,8 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
   const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${isTitle && !twoTitles ? "" : `${headingLine(s)}\n\n`}${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
 
-  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (items ?? []).length > 0;
+  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (items ?? []).length > 0
+    || Boolean(about?.purpose) || (about?.owed.length ?? 0) > 0;
 
   return (
     <div className={`workbench${railOpen && hasSide ? "" : " no-rail"}`}>
@@ -270,13 +271,13 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
                 const { error: err } = await supabase.rpc("complete_section", { target_section: section.id });
                 if (err) throw err;
                 onChanged();
-              })}>Mark section written</button>
+              })}>{allSections.length === 1 ? "Mark as written" : "Mark section written"}</button>
             )}
             {onNext && <button type="button" className="btn btn-quiet btn-small" disabled={nextDisabled || unsaved || saving} title={unsaved || saving ? "Saving your text first" : undefined} onClick={onNext}>Next section →</button>}
           </div>
         </section>
         <SourceLinks text={text} items={items} disabled={written || lockedOut} onChange={setText} />
-        {railOpen && hasSide && <SectionRail section={section} items={items} number={number} />}
+        {railOpen && hasSide && <SectionRail section={section} items={items} number={number} about={about} />}
 
         <ErrorText>{error}</ErrorText>
         {note && <p className="notice small">{note}</p>}
