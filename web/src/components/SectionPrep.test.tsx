@@ -6,7 +6,7 @@ import type { Section } from "../lib/types";
 const ai = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../lib/supabase", async (orig) => ({ ...(await orig<typeof import("../lib/supabase")>()), callFunction: ai.call }));
 
-import { AiWritePanel } from "./SectionPrep";
+import { AiWritePanel, StartChoice } from "./SectionPrep";
 
 const section = (id: string, position: number, over: Partial<Section> = {}): Section => ({
   id, piece_id: "p1", position, level: 2, depth: "standard", heading: `Part ${id}`, purpose: "", expectation_ids: [], status: "writing",
@@ -24,7 +24,36 @@ function show(sections: Section[]) {
 beforeEach(() => { ai.call.mockReset().mockResolvedValue({}); });
 afterEach(cleanup);
 
+describe("a post planned in beats", () => {
+  it("is offered as one text, with no talk of sections", () => {
+    const { container } = render(<StartChoice post canUseAi onStart={() => {}} onAi={() => {}} onAll={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Your beats are ready" })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/section|talking point|prepared/i);
+  });
+  it("is written, and fails, with no talk of sections", async () => {
+    let fail: (e: Error) => void = () => {};
+    ai.call.mockImplementationOnce(() => new Promise((_ok, no) => { fail = no; }));
+    const { container } = render(<AiWritePanel post sections={[section("a", 1)]} onRunningChange={() => {}} onProgress={() => {}} onFinished={() => {}} onBack={() => {}} />);
+    expect(await screen.findByText("Writing the post")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/section|prepared/i);
+    await act(async () => fail(new Error("Busy")));
+    expect(screen.getByRole("alert").textContent).toBe("The post was not written: Busy");
+  });
+});
+
 describe("AiWritePanel", () => {
+  it("stays on screen until the finished text has been loaded", async () => {
+    let loaded = () => {};
+    const onRunningChange = vi.fn();
+    render(<AiWritePanel sections={[section("a", 1)]} onRunningChange={onRunningChange} onProgress={() => {}} onFinished={() => new Promise<void>((ok) => { loaded = ok; })} onBack={() => {}} />);
+    await waitFor(() => expect(drafted()).toEqual(["a"]));
+    await act(async () => {});
+    expect(screen.getByText(/^Writing section 1 of 1/)).toBeTruthy();
+    expect(onRunningChange).toHaveBeenLastCalledWith(true);
+    await act(async () => loaded());
+    expect(onRunningChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("finishes when every section was drafted, even if the reload has not arrived yet", async () => {
     const { onFinished, onProgress } = show([section("a", 1), section("b", 2)]);
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));

@@ -54,6 +54,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   // Formats with an outline are prepared by the AI: a web search and talking points for each section, in turn.
   // A post planned in beats is ready to write as soon as its beats are confirmed, so nothing is left to prepare.
   const autoPrepare = hasOutlineStep(recipe.outline.mode);
+  const post = recipe.outline.mode === "beats";
   const unprepared = sections.filter(isUnprepared);
   const noText = sections.filter((s) => s.status === "writing" && !s.content.trim());
   // Once every section is prepared and no one has started writing, the choice is how: by hand, or using the AI.
@@ -136,7 +137,14 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
             sections={sections}
             onRunningChange={setAiRunning}
             onProgress={refresh}
-            onFinished={() => { refresh(); setAiWriting(false); setSelected(single ? sections[0].id : "draft"); }}
+            post={post}
+            onFinished={async () => {
+              // The new text first: the editor keeps the text it opens with, so opened too early it would stay empty.
+              await reload();
+              onChanged();
+              setAiWriting(false);
+              setSelected(single ? sections[0].id : "draft");
+            }}
             onBack={() => { setAiWriting(false); setSelected("start"); }}
           />
         ) : showDraft && !preparing ? (
@@ -145,6 +153,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
           <DraftOverview sections={sections} onOpen={(id) => setSelected(id)} />
         ) : showStart && !preparing ? (
           <StartChoice
+            post={post}
             canUseAi={recipe.writing.ai_draft}
             onStart={() => setSelected(sections[0].id)}
             onAi={() => setAiWriting(true)}
