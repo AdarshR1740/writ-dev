@@ -1118,6 +1118,12 @@ ol.points-list p { margin: 0; }
 .rich-find-count { min-width: 72px; color: var(--muted); }
 .find-match { background: var(--flag-soft); box-shadow: 0 1px 0 var(--flag); }
 .find-match.current { outline: 2px solid var(--flag); border-radius: 2px; }
+.more-menu-list.rich-table-menu { right: auto; min-width: 0; width: max-content; padding: 10px; gap: 6px; text-align: center; }
+.rich-table-grid { display: grid; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer; }
+.rich-table-grid > span { width: 18px; height: 18px; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--surface); }
+.rich-table-grid > .on { border-color: var(--pencil); background: var(--pencil-soft); }
+/* As wide as its longest word, so the toolbar does not shift as it changes. */
+.rich-status { margin-left: auto; min-width: 56px; text-align: right; color: var(--muted); }
 /* The editor has no outline of its own, so the frame shows where the cursor is. */
 .rich-body:focus-within { outline: 2px solid var(--pencil); outline-offset: 2px; }
 .rich-body .ProseMirror { min-height: 460px; padding: 18px 20px 32px; outline: none; font: 16px/1.65 var(--font-doc); color: var(--ink); }

@@ -126,7 +126,7 @@ describe("WritingStep", () => {
     await screen.findByLabelText("Section text");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     type("Hello there");
-    expect(screen.getByText(/unsaved/)).toBeTruthy();
+    expect(screen.getByText(/· unsaved/)).toBeTruthy();
     await act(async () => { await vi.advanceTimersByTimeAsync(899); });
     expect(updates(db)).toHaveLength(0);
     await act(async () => { await vi.advanceTimersByTimeAsync(2); });

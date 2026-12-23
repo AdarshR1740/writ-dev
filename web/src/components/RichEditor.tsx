@@ -73,6 +73,73 @@ function StyleMenu({ current, headings, disabled, onPick }: {
   );
 }
 
+/** The largest table the size grid offers. The table's own buttons add more rows and columns. */
+const MAX_TABLE = 10;
+
+/**
+ * The table button: a grid to pick the size of the new table, which grows as you reach its edge. Point and click, or use the
+ * arrow keys and Enter; Escape closes it.
+ */
+function TableMenu({ on, disabled, onPick }: { on: boolean; disabled: boolean; onPick: (cols: number, rows: number) => void }) {
+  const [size, setSize] = useState<{ cols: number; rows: number } | null>(null);
+  // Moves the grid left when it would not fit between the button and the edge of the screen at its largest.
+  const [shift, setShift] = useState(0);
+  const menu = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const grid = useRef<HTMLButtonElement>(null);
+  const open = size !== null;
+  useEffect(() => {
+    if (!open) return;
+    grid.current?.focus();
+    // A press anywhere else closes it. Losing the focus is not enough: the toolbar's buttons do not take it.
+    const close = (e: PointerEvent) => { if (!menu.current?.contains(e.target as Node)) setSize(null); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const shown = (n: number) => Math.min(MAX_TABLE, Math.max(5, n + 1));
+  // The square under the pointer, or the size already picked (the keyboard, or the gap between two squares).
+  const at = (target: EventTarget) => {
+    const { col, row } = (target as HTMLElement).dataset;
+    return col && row ? { cols: Number(col), rows: Number(row) } : size!;
+  };
+  function toggle() {
+    setShift(Math.min(0, document.documentElement.clientWidth - 260 - (button.current?.getBoundingClientRect().left ?? 0)));
+    setSize(open ? null : { cols: 1, rows: 1 });
+    if (open) button.current?.focus();
+  }
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!size) return;
+    if (e.key === "Escape") { e.stopPropagation(); setSize(null); button.current?.focus(); return; }
+    const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const within = (n: number) => Math.min(MAX_TABLE, Math.max(1, n));
+    setSize({ cols: within(size.cols + step[0]), rows: within(size.rows + step[1]) });
+  }
+  return (
+    <span ref={menu} className="rich-style" onKeyDown={onKeyDown} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSize(null); }}>
+      <button ref={button} type="button" className={`rich-tool${on ? " on" : ""}`} title="Insert a table" aria-label="Insert a table" aria-haspopup="dialog" aria-expanded={open}
+        disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={toggle}>
+        <Icon><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></Icon>
+      </button>
+      {size && (
+        <div className="more-menu-list rich-table-menu" role="dialog" aria-label="Table size" style={{ left: shift }} onMouseDown={(e) => e.preventDefault()}>
+          <button ref={grid} type="button" className="rich-table-grid" aria-label="Insert this table. The arrow keys change its size." style={{ gridTemplateColumns: `repeat(${shown(size.cols)}, 18px)` }}
+            onMouseMove={(e) => { const to = at(e.target); if (to.cols !== size.cols || to.rows !== size.rows) setSize(to); }}
+            onClick={(e) => { const { cols, rows } = at(e.target); setSize(null); onPick(cols, rows); }}>
+            {Array.from({ length: shown(size.rows) * shown(size.cols) }, (_, i) => {
+              const col = (i % shown(size.cols)) + 1;
+              const row = Math.floor(i / shown(size.cols)) + 1;
+              return <span key={`${col}-${row}`} data-col={col} data-row={row} className={col <= size.cols && row <= size.rows ? "on" : undefined} />;
+            })}
+          </button>
+          <span className="small" role="status" aria-label={`${size.cols} columns, ${size.rows} rows`}>{size.cols} × {size.rows}</span>
+        </div>
+      )}
+    </span>
+  );
+}
+
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** The find and replace box. The search itself is in the editor (lib/findReplace.ts); this shows it and drives it. */
@@ -133,7 +200,7 @@ const headingsToText: Command = ({ state, tr, dispatch }) => {
   return true;
 };
 
-export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4, 5], placeholder, label, handleRef }: {
+export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4, 5], placeholder, label, status, handleRef }: {
   /** The section's text, as Markdown. */
   value: string;
   onChange: (markdown: string) => void;
@@ -142,6 +209,8 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   headings?: HeadingLevel[];
   placeholder?: string;
   label: string;
+  /** Whether the text is saved, shown at the end of the toolbar, which stays in view while the text scrolls. */
+  status?: string;
   /** Lets the screen ask what is selected, or which part the cursor is in (for revising just that). */
   handleRef?: Ref<RichEditorHandle>;
 }) {
@@ -286,7 +355,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
             {tool(state?.list === "bulletList", "Bulleted list (Ctrl+Shift+8)", () => chain().toggleBulletList().run(), <Icon><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/><path d="M9 6h11M9 12h11M9 18h11"/></Icon>, inTable)}
             {tool(state?.list === "orderedList", "Numbered list (Ctrl+Shift+7)", () => chain().toggleOrderedList().run(), <Icon><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5l1.5-1v4M3.5 11.5c0-1.2 2.2-1.2 2.2 0 0 .9-2.2 1.6-2.2 2.5h2.4M3.5 16.5h2.2l-1 1.3c.8 0 1.2.5 1.2 1.1 0 .8-.8 1.1-2.4.9" strokeWidth="1.2"/></Icon>, inTable)}
             <span className="rich-sep" aria-hidden="true" />
-            {tool(state?.table ?? false, "Insert a table", () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), <Icon><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></Icon>, inTable)}
+            <TableMenu disabled={inTable || readOnly} on={inTable} onPick={(cols, rows) => chain().insertTable({ rows, cols, withHeaderRow: true }).run()} />
             <span className="rich-sep" aria-hidden="true" />
             {tool(false, "Clear formatting (links and lists stay)", () => chain().unsetBold().unsetItalic().unsetUnderline().unsetStrike().command(headingsToText).run(), <Icon><path d="M6 5h12M12 5l-2.5 14M4 4l16 16"/></Icon>)}
             <span className="rich-sep" aria-hidden="true" />
@@ -304,6 +373,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
                 <button type="button" className="rich-tool wide danger" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteTable().run()}>Delete table</button>
               </>
             )}
+            {status && <span className="rich-status small">{status}</span>}
           </div>
           {state?.find && <FindBox editor={editor} find={state.find} />}
         </div>

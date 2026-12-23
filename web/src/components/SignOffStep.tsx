@@ -346,6 +346,7 @@ function SectionEditor({ pieceId, section, headings, onText, onSaved, register }
     return () => register(section.id, null);
   }, [section.id]);
 
+  const saveStatus = saving ? "saving…" : text !== savedText ? "unsaved" : "saved";
   return (
     <div className="stack" style={{ gap: 8 }}>
       {conflict !== null && (
@@ -359,9 +360,9 @@ function SectionEditor({ pieceId, section, headings, onText, onSaved, register }
       {lock.other && (
         <LockBanner holder={lock.other} what="this section" unsaved={text !== savedText} problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
       )}
-      <RichEditor value={text} onChange={setText} readOnly={lock.other !== null} headings={headings} label={`Text of ${section.heading || "the piece"}`}
+      <RichEditor value={text} onChange={setText} status={saveStatus} readOnly={lock.other !== null} headings={headings} label={`Text of ${section.heading || "the piece"}`}
         placeholder="This section has no text yet." />
-      <span className="small faint">{countWords(text)} words · {saving ? "saving…" : text !== savedText ? "unsaved" : "saved"}</span>
+      <span className="small faint">{countWords(text)} words · {saveStatus}</span>
       <ErrorText>{error}</ErrorText>
     </div>
   );

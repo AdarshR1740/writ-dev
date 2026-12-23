@@ -129,6 +129,7 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
 
   const words = countWords(text);
   const unsaved = text !== savedText;
+  const saveStatus = saving ? "saving…" : unsaved ? "unsaved" : "saved";
 
   async function saveHeading(value: string) {
     const h = value.trim();
@@ -253,10 +254,10 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
               placeholder={isTitle ? "Title" : "Section heading"} aria-label={isTitle ? "Title (H1)" : `Section heading (${rule.title})`} />
           </div>
-          <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} label="Section text" headings={rule.inside} handleRef={editorRef}
+          <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} label="Section text" status={saveStatus} headings={rule.inside} handleRef={editorRef}
             placeholder="Write this section in your own words, from the talking points and sources." />
           <div className="writer-bar">
-            <span className="small faint">{words} words · {saving ? "saving…" : unsaved ? "unsaved" : "saved"}</span>
+            <span className="small faint">{words} words · {saveStatus}</span>
             <span className="spacer" />
             {written ? (
               <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(async () => {
