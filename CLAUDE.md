@@ -42,7 +42,7 @@
 - Run the tests through the `test-runner` agent. Say plainly when a check could not run (for example no Docker).
 
 ## Deploy
-- Merge to `main` by pull request with CI green. Then `./deploy/deploy.sh ubuntu@<vm-address>` from your machine. It shows a dry run of migrations and waits for `yes`.
+- Merge to `main` by pull request with CI green. Then `./deploy/deploy.sh ubuntu@<vm-address>` from your machine. It shows a dry run of migrations and waits for `yes`, then deploys the edge functions and the web app.
 - Details: `docs/hosting.md`. Rollback and incidents: `docs/reference/runbook.md`. Backups: `docs/reference/backup.md`.
 - Never push, merge or deploy without the user's yes.
 

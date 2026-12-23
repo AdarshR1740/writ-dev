@@ -46,17 +46,22 @@ Push to GitHub from your machine, check out `main` and pull, then:
 ./deploy/deploy.sh <user>@<vm-ip>
 ```
 
-The script does three things:
+The script does four things:
 
 1. **Migrations (on your machine).** It runs `supabase db push --dry-run`. If a migration is pending, it shows it and asks you to type `yes`.
    Then it saves a schema and a data copy of the hosted database in `backups/pre-migrate-<time>/` (git-ignored, real data, keep it
-   private) and applies the migration. It needs the project linked (`supabase link`) and Docker for the dump. It refuses to run if your
-   checkout is not at `origin/main`. `WRIT_SKIP_MIGRATE=1` skips this step. This copy is a safety net for one release. The daily backup is a separate item (checklist 7.5).
-2. **Build (on the VM).** It fetches `origin/main`, builds the web app and the MCP server in a new folder, runs their tests, and switches
+   private) and applies the migration. It needs the project linked (`supabase link`) and Docker for the dump. Steps 1 and 2 refuse to run if your
+   checkout is not at `origin/main`, or has uncommitted migrations or functions. `WRIT_SKIP_MIGRATE=1` skips this step. This copy is a safety net for one release. The daily backup is a separate item (checklist 7.5).
+2. **AI functions (on your machine).** It deploys every function in `supabase/functions` to the linked project, after the migrations and
+   before the web app. If this fails, the deploy stops and the web app is unchanged. `WRIT_SKIP_FUNCTIONS=1` skips this step.
+3. **Build (on the VM).** It fetches `origin/main`, builds the web app and the MCP server in a new folder, runs their tests, and switches
    over only if they pass. A failed build leaves the old version serving.
-3. **Health check.** It asks `https://writ-v1.duckdns.org/healthz` for the commit it just built and asks the MCP server's `/healthz`.
+4. **Health check.** It asks `https://writ-v1.duckdns.org/healthz` for the commit it just built and asks the MCP server's `/healthz`.
    For about 30 seconds it retries. If either fails, it switches back to the last release, restarts the MCP server and exits with an error.
    It cannot undo a migration.
+
+The AI functions go live before the build. If the build or the health check then fails, or you roll back, the new functions stay. So a
+function change must also work with the previous web app, as a migration must. To put old functions back, deploy them from the old commit.
 
 The last 3 releases are kept. To go back by hand: `./deploy/rollback.sh <user>@<vm-ip> [commit]` (no commit means the newest other release).
 More in `docs/reference/runbook.md`.

@@ -68,7 +68,7 @@ function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updat
       const names = q.calls.map((c) => c.name);
       if (names.includes("update")) return opts.updateError ? { error: { message: opts.updateError } } : { data: [{ id: "s1" }] };
       if (names.includes("single")) return { data: { content: opts.serverText ? opts.serverText(q) : rows[0].content } };
-      return { data: rows };
+      return { data: [...rows] }; // a copy, so a later change here reaches the page only when it loads again
     }
     if (q.table === "pieces") return { data: [{ id: "p1" }] };
     if (q.table === "piece_contracts") return { data: scope };
@@ -386,6 +386,16 @@ describe("WritingStep", () => {
       render(<WritingStep piece={post()} onChanged={() => {}} />);
       expect(await screen.findByTestId("start-choice")).toBeTruthy();
       expect(screen.queryByTestId("prepare")).toBeNull();
+    });
+
+    it("opens with the AI's text once it is written, not with an empty box", async () => {
+      const rows = [row()];
+      setup(rows);
+      render(<WritingStep piece={post()} onChanged={() => {}} />);
+      fireEvent.click(await screen.findByRole("button", { name: "use AI" }));
+      rows[0] = row({ content: "The AI's post", ai_draft: "The AI's post" }); // the server has it; the page has not loaded it yet
+      fireEvent.click(screen.getByRole("button", { name: "finish AI run" }));
+      expect(((await screen.findByLabelText("Section text")) as HTMLTextAreaElement).value).toBe("The AI's post");
     });
 
     it("shows the beats beside the text, and no section list", async () => {

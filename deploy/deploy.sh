@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run from your machine: ./deploy/deploy.sh user@host. It (1) checks for database migrations and, with your yes, backs up and applies
-# them, then (2) updates /srv/writ on the VM to origin/main, builds the web app and the MCP server, and switches over only if the
+# them, and deploys the AI (edge) functions, then (2) updates /srv/writ on the VM to origin/main, builds the web app and the MCP server, and switches over only if the
 # build and its tests pass, then (3) checks the new release is live and rolls back to the last one if not.
 # On the VM it runs steps 2 and 3 only. Nothing runs by itself: this costs nothing until you start it.
 set -euo pipefail
@@ -9,20 +9,24 @@ SB="npx -y supabase@2.122.1"   # keep in step with scripts/ and .github/workflow
 BRANCH="${WRIT_BRANCH:-main}"
 [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "WRIT_BRANCH has characters a branch name should not have."; exit 1; }
 
-# Step 1, on your machine: migrations first, deploy second (a migration must work with the old app too; see docs/hosting.md).
-migrate_step() {
-  [ "${WRIT_SKIP_MIGRATE:-}" = 1 ] && { echo "Skipping the migration check (WRIT_SKIP_MIGRATE=1)."; return 0; }
+# The database and the edge functions are updated from this checkout, so it must be exactly what the VM will serve.
+check_checkout() {
   cd "$(dirname "$0")/.."
   git fetch --quiet origin "$BRANCH"
   if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
-    echo "This checkout is not at origin/$BRANCH, so its migration files may differ from what the VM will serve."
+    echo "This checkout is not at origin/$BRANCH, so its migrations and functions may differ from what the VM will serve."
     echo "Check out and pull $BRANCH first."
     exit 1
   fi
-  if [ -n "$(git status --porcelain supabase/migrations)" ]; then
-    echo "supabase/migrations has uncommitted or untracked files. Commit and merge them first: the VM serves only what is on origin/$BRANCH."
+  if [ -n "$(git status --porcelain --untracked-files=all supabase/migrations supabase/functions)" ]; then
+    echo "supabase/migrations or supabase/functions has uncommitted or untracked files. Commit and merge them first: the VM serves only what is on origin/$BRANCH."
     exit 1
   fi
+}
+
+# Step 1, on your machine: migrations first, deploy second (a migration must work with the old app too; see docs/hosting.md).
+migrate_step() {
+  [ "${WRIT_SKIP_MIGRATE:-}" = 1 ] && { echo "Skipping the migration check (WRIT_SKIP_MIGRATE=1)."; return 0; }
   echo "Checking for database migrations..."
   local out
   if ! out=$($SB db push --linked --dry-run 2>&1); then
@@ -50,9 +54,24 @@ migrate_step() {
   $SB db push --linked
 }
 
+# After the migrations and before the web app, so the new pages never ask for an AI step that is not there yet.
+functions_step() {
+  [ "${WRIT_SKIP_FUNCTIONS:-}" = 1 ] && { echo "Skipping the AI functions (WRIT_SKIP_FUNCTIONS=1)."; return 0; }
+  local names
+  names=$(git ls-files 'supabase/functions/*/index.ts' | cut -d/ -f3 | grep -v '^_' | sort | tr '\n' ' ')   # only what git has
+  echo "Deploying the AI functions: $names"
+  # shellcheck disable=SC2086
+  if ! $SB functions deploy $names --use-api; then
+    echo "The AI functions were not deployed, so the deploy stopped. The web app is unchanged. Run this again."
+    exit 1
+  fi
+}
+
 # From your machine: step 1, then update the VM's clone (so this script and the Caddyfile are current) and run steps 2 and 3 there.
 if [ "${1:-}" ]; then
+  if [ "${WRIT_SKIP_MIGRATE:-}" != 1 ] || [ "${WRIT_SKIP_FUNCTIONS:-}" != 1 ]; then check_checkout; fi
   migrate_step
+  functions_step
   exec ssh -- "$1" "git -C /srv/writ/repo pull --quiet --ff-only && WRIT_BRANCH=$BRANCH bash /srv/writ/repo/deploy/deploy.sh"
 fi
 

@@ -256,7 +256,7 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
               placeholder={isTitle ? "Title" : "Section heading"} aria-label={isTitle ? "Title (H1)" : `Section heading (${rule.title})`} />
           </div>
           <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} label="Section text" status={saveStatus} headings={rule.inside} handleRef={editorRef}
-            placeholder="Write this section in your own words, from the talking points and sources." />
+            placeholder={recipe.outline.mode === "beats" ? "Write the post in your own words, from the beats and sources." : "Write this section in your own words, from the talking points and sources."} />
           <div className="writer-bar">
             <span className="small faint">{words} words · {saveStatus}</span>
             <span className="spacer" />

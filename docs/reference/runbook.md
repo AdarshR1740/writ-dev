@@ -33,6 +33,7 @@ It switches `/srv/writ/current`, restarts the MCP server and checks the site ans
 
 **A rollback does not undo a migration.** The old app then runs on the new database. That works only if the migration was safe for the old
 app (the rule in `docs/hosting.md`). If it was not, write a new migration that fixes the database (never edit an applied one), then deploy.
+The AI functions are not rolled back either: the new ones stay live (see `docs/hosting.md`).
 To restore data, use the safety copy in `backups/pre-migrate-<time>/` on the machine that deployed, or the daily backup (`docs/reference/backup.md`).
 Restoring replaces data written since the copy. Decide that with care and write it in the incident log.
 

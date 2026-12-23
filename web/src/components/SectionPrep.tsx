@@ -207,28 +207,28 @@ export function PreparePanel({ pieceId, sections, manual, onRunningChange, onPro
 }
 
 /** Shown once every section is prepared: write it yourself with the points beside you, or let the AI write from them. */
-export function StartChoice({ canUseAi, onStart, onAi, onAll }: { canUseAi: boolean; onStart: () => void; onAi: () => void; onAll: () => void }) {
+export function StartChoice({ canUseAi, post = false, onStart, onAi, onAll }: { canUseAi: boolean; /** Planned in beats: one text, with no sections or talking points. */ post?: boolean; onStart: () => void; onAi: () => void; onAll: () => void }) {
   return (
     <section className="card stack" aria-label="Start writing" style={{ gap: 18 }}>
       <div className="stack" style={{ gap: 4 }}>
-        <h2>Your sections are ready</h2>
-        <p className="muted">Every section has its talking points and sources. How do you want to write it?</p>
+        <h2>{post ? "Your beats are ready" : "Your sections are ready"}</h2>
+        <p className="muted">{post ? "How do you want to write the post?" : "Every section has its talking points and sources. How do you want to write it?"}</p>
       </div>
       <div className="start-choices">
         <div className="start-choice">
           <button type="button" className="btn btn-primary" onClick={onStart}>Start Writing</button>
-          <p className="small muted">Write each section yourself, in order, with its talking points and sources beside you. Grammar, fact, Reads well and scope checks are there as you go.</p>
+          <p className="small muted">{post ? "Write the post yourself, with its beats and sources beside you." : "Write each section yourself, in order, with its talking points and sources beside you."} Grammar, fact, Reads well and scope checks are there as you go.</p>
         </div>
         <div className="start-choice">
           <button type="button" className="btn" disabled={!canUseAi} onClick={onAi}>Write using AI</button>
           <p className="small muted">
             {canUseAi
-              ? "The AI writes every section from the prepared points, one after another, with no further research. You then read the complete draft and edit it."
+              ? post ? "The AI writes the post from the beats, in order, with no further research. You then read it and edit it." : "The AI writes every section from the prepared points, one after another, with no further research. You then read the complete draft and edit it."
               : "This format doesn't use AI drafting."}
           </p>
         </div>
       </div>
-      <div><button type="button" className="btn btn-quiet btn-small" onClick={onAll}>See all the prepared material first</button></div>
+      {!post && <div><button type="button" className="btn btn-quiet btn-small" onClick={onAll}>See all the prepared material first</button></div>}
     </section>
   );
 }
@@ -237,12 +237,14 @@ export function StartChoice({ canUseAi, onStart, onAi, onAll }: { canUseAi: bool
  * Has the AI write each section from its prepared talking points, one after another. No new research. A section that
  * already has text is left alone. It starts as soon as it appears.
  */
-export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished, onBack }: {
+export function AiWritePanel({ sections, post = false, onRunningChange, onProgress, onFinished, onBack }: {
   sections: Section[];
+  /** Planned in beats: one text, so nothing is said about sections. */
+  post?: boolean;
   onRunningChange: (running: boolean) => void;
   onProgress: () => void;
-  /** Every section has its text. */
-  onFinished: () => void;
+  /** Every section has its text. The panel stays as it is until this is done. */
+  onFinished: () => void | Promise<void>;
   /** Leave without writing (or after a stop). */
   onBack: () => void;
 }) {
@@ -287,7 +289,7 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
       // Nothing is left to write here, so a stop pressed during the last section changes nothing. Sections that couldn't
       // be written (not prepared yet) mean it isn't finished.
       if (latest.current.some(isUnprepared)) { setSkipped(true); return; }
-      onFinished();
+      await onFinished();
     } catch (e) {
       setFailed({ id: at, message: errorMessage(e) });
     } finally {
@@ -311,10 +313,10 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
       <section className="card stack" aria-label="Writing the sections" style={{ gap: 18 }}>
         <div className="applying" role="status" aria-live="polite">
           <div className="applying-ring" aria-hidden="true"><span /></div>
-          <strong>Writing section {position(current)} of {total}: {sections.find((s) => s.id === current)?.heading}</strong>
-          <span className="small muted">From the prepared points. No new research.</span>
+          <strong>{post ? "Writing the post" : `Writing section ${position(current)} of ${total}: ${sections.find((s) => s.id === current)?.heading}`}</strong>
+          <span className="small muted">{post ? "From the beats. No new research." : "From the prepared points. No new research."}</span>
         </div>
-        <ol className="prepare-steps">
+        {!post && <ol className="prepare-steps">
           {sections.map((s) => {
             const state = s.id === current ? "doing" : needs(s) ? "waiting" : "done";
             return (
@@ -324,18 +326,18 @@ export function AiWritePanel({ sections, onRunningChange, onProgress, onFinished
               </li>
             );
           })}
-        </ol>
-        <div className="row">
+        </ol>}
+        {!post && <div className="row">
           <button type="button" className="btn btn-small" onClick={() => { stop.current = true; }}>Stop after this section</button>
           <span className="small muted">Sections already written are kept.</span>
-        </div>
+        </div>}
       </section>
     );
   }
   return (
     <section className="card stack" aria-label="Writing the sections" style={{ gap: 14 }}>
       <h2>{stopped ? "Writing paused" : failed ? "Writing stopped" : skipped ? "Some sections weren't written" : "Getting ready…"}</h2>
-      {failed && <p className="notice" role="alert">Stopped at section {position(failed.id)}: {failed.message} Sections already written are kept.</p>}
+      {failed && <p className="notice" role="alert">{post ? `The post was not written: ${failed.message}` : `Stopped at section ${position(failed.id)}: ${failed.message} Sections already written are kept.`}</p>}
       {stopped && <p className="muted">{todo.length} {todo.length === 1 ? "section is" : "sections are"} still to write.</p>}
       {skipped && <p className="muted">{notPrepared.length} {notPrepared.length === 1 ? "section couldn't" : "sections couldn't"} be written, because {notPrepared.length === 1 ? "it isn't" : "they aren't"} prepared yet. Prepare {notPrepared.length === 1 ? "it" : "them"} first.</p>}
       <div className="row">
