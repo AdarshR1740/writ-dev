@@ -92,7 +92,7 @@ These test files are new: `RecipeEditor.test.tsx`, `BeatsStep.test.tsx`, `beats.
 22. Beat names and lines are in no export (Markdown, HTML, Word) and not in the sign-off text. The export has the piece title once and no section heading. This stays true after the title is changed in the editor, because the title box changes the piece title and the section heading together, as in an `off` piece.
     Check: `web/src/lib/exportDoc.test.ts`, and a rename test in `web/src/components/WritingStep.test.tsx`
 23. Grammar, facts, "Reads well" and scope checks use the piece's approved research and all scope points.
-    Check: `supabase/functions/ai/writing/checks.test.ts`
+    Check: `prompts.golden.test.ts` (`fact_check_beats`)
 
 ### Going back
 24. "Reopen outline" opens the beats again. The post text stays. Confirming goes back to Writing with the text still there.

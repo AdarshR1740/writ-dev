@@ -90,6 +90,13 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); unmarkDeleting("p1"); });
 
+/** The heading box, once the page has settled: on mount it is set to the saved heading, which would undo typing done before that. */
+async function settled(label: string) {
+  const box = (await screen.findByLabelText(label)) as HTMLInputElement;
+  await act(async () => {});
+  return box;
+}
+
 describe("WritingStep", () => {
   it("says so when the piece has no sections", async () => {
     setup([]);
@@ -344,7 +351,7 @@ describe("WritingStep", () => {
   it("saves a changed heading when the writer leaves the box, and restores an empty one", async () => {
     const db = setup([section({ content: "Text" })]);
     render(<WritingStep piece={piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } })} onChanged={() => {}} />);
-    const h = (await screen.findByLabelText("Section heading (H2)")) as HTMLInputElement;
+    const h = await settled("Section heading (H2)");
     fireEvent.change(h, { target: { value: "  A better heading " } });
     fireEvent.blur(h);
     await waitFor(() => expect(updates(db)).toEqual([{ heading: "A better heading" }]));
@@ -360,7 +367,7 @@ describe("WritingStep", () => {
   it("edits the piece's title in a one-section format, and keeps the section's heading the same", async () => {
     const db = setup([section({ heading: "Weekly planning" })]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
-    const h = (await screen.findByLabelText("Title (H1)")) as HTMLInputElement;
+    const h = await settled("Title (H1)");
     expect(h.value).toBe("Weekly planning");
     expect(screen.queryByText(/two titles/)).toBeNull();
     fireEvent.blur(h);
@@ -395,7 +402,7 @@ describe("WritingStep", () => {
     it("changes the piece title and the section heading together, so the export has one title", async () => {
       const db = setup([row({ content: "Text" })]);
       render(<WritingStep piece={post()} onChanged={() => {}} />);
-      const h = await screen.findByLabelText("Title (H1)");
+      const h = await settled("Title (H1)");
       fireEvent.change(h, { target: { value: "Plan by the week" } });
       fireEvent.blur(h);
       await waitFor(() => expect(updates(db)).toEqual([{ heading: "Plan by the week" }]));

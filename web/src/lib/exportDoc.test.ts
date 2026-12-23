@@ -14,6 +14,17 @@ describe("export", () => {
     expect(toBlocks(piece).map((b) => b.kind)).toEqual(["h2", "p", "ul", "h3", "p", "h2", "p"]);
   });
 
+  it("a post planned in beats has its title once, and neither its beats nor a section heading", async () => {
+    const section = { heading: "Weekly planning", content: "We cut the audit.", structure: [{ type: "beat", name: "Hook", note: "The three weeks" }] };
+    const post: ExportPiece = { title: "Weekly planning", sections: [section] };
+    expect(markdown(post)).toBe("# Weekly planning\n\nWe cut the audit.\n");
+    expect(bodyHtml(post)).not.toMatch(/<h\d|Hook|three weeks/);
+    expect(documentHtml(post).match(/<h1>/g)).toHaveLength(1);
+    expect(documentHtml(post)).not.toMatch(/<h2|Hook|three weeks/);
+    // Word is built from the same blocks.
+    expect(toBlocks(post).map((b) => b.kind)).toEqual(["p"]);
+  });
+
   it("reads numbered lists, #### subheads and tables", () => {
     const rich: ExportPiece = {
       title: "T",
