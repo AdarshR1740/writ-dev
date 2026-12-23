@@ -302,6 +302,21 @@ This section's sub-headings (listed in <section>) are prepared separately, each 
 export const DRAFT_SUBHEADING_NOTE = `SUB-HEADING SECTION
 This section is itself a sub-heading (H3) under a main heading. Its own heading is added separately: never write it, and never use "#", "##" or "###". Use #### (H4) only for a smaller part inside it that needs its own label; a planned block of the kind subheading is written as ####. A short opening comes first, with no heading. Word a heading as a short noun phrase, a plain statement or a direct question, as the company's voice, voice memory or format profile asks, and never "Introduction", "Overview" or "Conclusion".`;
 
+/**
+ * Replaces the headings note when the piece is one section (its format has no outline): the only heading above the text is the
+ * piece's title, so its main parts are H2. The editor follows the same rule (web/src/lib/headingRule.ts).
+ */
+export const DRAFT_ONE_SECTION_NOTE = `HEADINGS
+This piece is one section, and its only heading so far is its title (H1). The title is added separately: never write it, and never use "#".
+A post, caption, script or email has no headings at all, however long it is. Use headings only when the format is an article or another long read, or when the format profile or the planned structure asks for them. Then organise the text with:
+- ## (H2) for each main part that stands on its own. A planned block of the kind subheading is written as ##, not ###.
+- ### (H3) for a smaller part inside an H2, only when that part needs its own label.
+A short opening comes before the first heading and has none. Headings are short noun phrases, plain statements or direct questions, never "Introduction", "Overview" or "Conclusion". Where the company's voice, voice memory or format profile says how to word headings, follow it: it wins over this rule. Otherwise use one style through the whole piece. Inside an faq block, the questions stay in bold and are not headings.`;
+
+/** Added to the revise prompt when the piece is one section: its text may hold H2s, which the revise prompt otherwise rules out. */
+export const REVISE_ONE_SECTION_NOTE = `HEADING LEVELS
+This piece is one section, so its main parts are ## headings. Keep the levels the text has. Where you add a heading, use ## for a main part and ### inside one, never #. This replaces the rule above about heading levels.`;
+
 /** Added to every draft prompt: sources are linked in the text, so the writer can open each one and decide whether to keep it. */
 export const DRAFT_LINKS_NOTE = `INLINE SOURCES
 When the text uses a fact, figure or finding from a research item, link it in line as a markdown link, [text](URL), on the source's name or on the phrase that carries the fact. Take the URL from that item's "url" line in <section_research>. Use only URLs given there and never invent one. Link a source once per paragraph at most. An item with no url is not linked.`;
@@ -342,7 +357,7 @@ export async function prepareDraft(userId: string, body: AiBody): Promise<Prepar
   const points = hasPoints ? [true] : null;
   const parent = await hasSubHeadings(piece, section);
   const user = `${context}\n\n${guide}`;
-  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
+  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${single ? DRAFT_ONE_SECTION_NOTE : section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
   return task<{ text: string }>("section_draft", "write", piece, userId, draftSystem, user, obj({ text: str }), parent ? 1500 : points ? 3500 : 2500,
     async (data, cost, model) => {
       const patch: Record<string, unknown> = { ai_draft: data.text };
@@ -466,7 +481,7 @@ export async function prepareRevise(userId: string, body: AiBody): Promise<Prepa
     ? `section: the whole section may change.`
     : `${scope}: change only this passage.\n<passage>\n${excerpt.trim()}\n</passage>`;
   const user = `${context}\n\n${guide}\n\n<feedback>\n${feedback}\n</feedback>\n\n<scope>\n${scopeText}\n</scope>\n\n<text>\n${text}\n</text>`;
-  const system = `${(await promptSet(piece.company_id))("revise", REVISE_SYSTEM)}\n\n${DRAFT_LINKS_NOTE}\n\n${COMPANY_RULES_NOTE}`;
+  const system = `${(await promptSet(piece.company_id))("revise", REVISE_SYSTEM)}${single ? `\n\n${REVISE_ONE_SECTION_NOTE}` : ""}\n\n${DRAFT_LINKS_NOTE}\n\n${COMPANY_RULES_NOTE}`;
   return task<{ reply: string; edits: { original: string; replacement: string; reason: string }[] }>(
     "section_revise", "write", piece, userId, system, user, reviseSchema, 3000,
     async (data, cost, model) => {

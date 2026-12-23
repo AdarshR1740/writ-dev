@@ -976,7 +976,7 @@
                   "type": "string"
                 },
                 "heading": {
-                  "description": "A specific heading, never Introduction, Overview or Conclusion",
+                  "description": "A specific heading, by default not Introduction, Overview or Conclusion",
                   "type": "string"
                 },
                 "id": {
