@@ -588,7 +588,7 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_save_outline",
-          "summary": "Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.",
+          "summary": "Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.",
           "when": "When you have agreed the outline.",
           "effect": "saves",
           "needsApproval": false,
@@ -602,8 +602,14 @@ export const MCP_REFERENCE: McpReference = {
             {
               "name": "sections",
               "type": "list of { heading: string, purpose?: string, covers?: list of whole number, id?: string, level?: whole number, depth?: one of \"short\", \"standard\", \"deep\" }",
-              "required": true,
-              "description": "1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included)"
+              "required": false,
+              "description": "1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats"
+            },
+            {
+              "name": "beats",
+              "type": "list of { name: string, line?: string }",
+              "required": false,
+              "description": "Only when workflow.outline is \"beats\": 1 to 8 beats in order, usually 3 to 6"
             }
           ]
         },

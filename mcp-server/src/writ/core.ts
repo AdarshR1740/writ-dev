@@ -44,7 +44,7 @@ export interface SectionRow {
   brief: { text: string; refs: string[] }[] | null;
   content: string;
   ai_draft: string | null;
-  structure: { type?: string; kind?: string; text?: string }[] | null;
+  structure: { type?: string; name?: string; note?: string }[] | null;
   points: { points?: { point: string; direction: string; evidence: string; refs: string[]; sub_section: string }[] } | null;
   expectation_ids: string[];
 }

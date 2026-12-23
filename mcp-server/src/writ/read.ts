@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { UUID, WritError, must, type PieceRow, type SectionRow } from "./core.js";
 import { workflowOf } from "./setup.js";
+import { isOneSection, type OutlineMode } from "../step-views.js";
 import type { SavedImagePrompts } from "./images.js";
 
 export async function listPieces(db: SupabaseClient, opts: { stage?: string; limit?: number }) {
@@ -35,13 +36,17 @@ function parentOf<T extends { level?: number; heading: string }>(rows: T[], inde
   return "";
 }
 
+/** A post's beats as the tools give them: a name, and a line that says what goes there. */
+const beatsOf = (structure: SectionRow["structure"] | undefined) =>
+  (structure ?? []).filter((b) => b.type === "beat").map((b) => ({ name: b.name ?? "", line: b.note ?? "" }));
+
 export async function getPiece(db: SupabaseClient, ref: string) {
   const piece = await findPiece(db, ref);
   const [contract, sections] = await Promise.all([
     db.from("piece_contracts").select("core_question, expectations, confirmed_at").eq("piece_id", piece.id).maybeSingle(),
-    sectionRows(db, piece.id, "id, position, heading, purpose, status, expectation_ids, content, ai_draft, points"),
+    sectionRows(db, piece.id, "id, position, heading, purpose, status, expectation_ids, content, ai_draft, points, structure"),
   ]);
-  const rows = must(sections as { data: unknown; error: { message: string } | null }, "Could not read the outline") as unknown as Pick<SectionRow, "id" | "position" | "level" | "depth" | "heading" | "purpose" | "status" | "expectation_ids" | "content" | "ai_draft" | "points">[];
+  const rows = must(sections as { data: unknown; error: { message: string } | null }, "Could not read the outline") as unknown as Pick<SectionRow, "id" | "position" | "level" | "depth" | "heading" | "purpose" | "status" | "expectation_ids" | "content" | "ai_draft" | "points" | "structure">[];
   const ip = await db.from("pieces").select("image_prompts").eq("id", piece.id).maybeSingle();
   const savedPrompts = (ip.error ? null : (ip.data as { image_prompts?: SavedImagePrompts | null } | null)?.image_prompts) ?? null;
   return {
@@ -57,6 +62,7 @@ export async function getPiece(db: SupabaseClient, ref: string) {
     image_prompts: { enabled: piece.recipe?.image_prompts?.enabled === true, written: Boolean(savedPrompts?.variants?.length) },
     workflow: workflowOf(piece.recipe),
     reader_contract: contract.data ?? null,
+    ...(piece.recipe?.outline?.mode === "beats" ? { beats: beatsOf(rows[0]?.structure) } : {}),
     sections: rows.map((s, i) => ({
       id: s.id,
       position: s.position,
@@ -116,15 +122,18 @@ export async function getSection(db: SupabaseClient, sectionId: string) {
   ]);
   const cite = (id: string) => research.find((r) => r.id === id)?.n;
   const points = s.points?.points ?? [];
+  const beats = pieceRow.recipe?.outline?.mode === "beats";
   const outlineRows = must(outline as { data: unknown; error: { message: string } | null }, "Could not read the outline") as unknown as { id: string; position: number; level?: number; heading: string; purpose: string }[];
   const at = outlineRows.findIndex((r) => r.id === s.id);
   return {
     piece: { code: pieceRow.code, title: pieceRow.title, topic: pieceRow.topic, primary_keyword: pieceRow.primary_keyword, goal: pieceRow.goal, audience_notes: pieceRow.audience_notes },
     reader_question: contract.data?.core_question ?? "",
     outline: outlineRows.map((r) => ({ position: r.position, level: r.level === 3 ? 3 : 2, heading: r.heading, purpose: r.purpose })),
-    section: { id: s.id, position: s.position, level: s.level === 3 ? 3 : 2, depth: s.depth ?? "standard", parent: (at >= 0 ? parentOf(outlineRows, at) : "") || undefined, heading: s.heading, purpose: s.purpose, status: s.status, planned_structure: s.structure ?? [] },
-    // The format has no outline: the piece is this one section under its title, so its own headings start at ##.
-    one_section: pieceRow.recipe?.outline?.mode === "off",
+    section: { id: s.id, position: s.position, level: s.level === 3 ? 3 : 2, depth: s.depth ?? "standard", parent: (at >= 0 ? parentOf(outlineRows, at) : "") || undefined, heading: s.heading, purpose: s.purpose, status: s.status, planned_structure: beats ? [] : s.structure ?? [] },
+    // A post is planned as beats, in order. Their names are labels: they never appear in the text.
+    ...(beats ? { beats: beatsOf(s.structure) } : {}),
+    // The piece is this one section under its title, so its own headings start at ##. A post with beats has no headings at all.
+    one_section: isOneSection((pieceRow.recipe?.outline?.mode ?? "free") as OutlineMode),
     talking_points: points.length
       ? points.map((p, i) => ({
         n: i + 1, point: p.point, direction: p.direction || undefined, for: p.sub_section || undefined,
@@ -148,7 +157,6 @@ export async function saveSectionDraft(db: SupabaseClient, sectionId: string, te
   const body = text.trim();
   if (!body) throw new WritError("The draft is empty.");
   if (body.length > 60000) throw new WritError("The draft is too long for one section.");
-  if (/^#\s/m.test(body)) throw new WritError("Remove any # heading: the title is added separately.");
   const s = must(await db.from("piece_sections").select("*").eq("id", sectionId.trim()).maybeSingle(), "Section") as
     Pick<SectionRow, "id" | "piece_id" | "level" | "status" | "content" | "heading" | "ai_draft">;
   // A sub-heading's own heading is added when the piece is put together, and anything inside it is #### at most.
@@ -157,7 +165,9 @@ export async function saveSectionDraft(db: SupabaseClient, sectionId: string, te
   if (s.status === "research") throw new WritError("This section isn't prepared yet. Prepare it in Writ (research, then talking points or a brief) first.");
   const piece = must(await db.from("pieces").select("recipe").eq("id", s.piece_id).maybeSingle(), "Piece") as Pick<PieceRow, "recipe">;
   if (piece.recipe?.writing?.ai_draft !== true) throw new WritError("AI drafts are switched off for this piece's recipe in Writ.");
-  if (piece.recipe?.outline?.mode !== "off" && /^##\s/m.test(body)) throw new WritError("Remove any ## headings: the section's own heading is added separately. Use ### and ####.");
+  if (piece.recipe?.outline?.mode === "beats" && /^#{1,6}\s/m.test(body)) throw new WritError("A post has no headings. Remove the # lines.");
+  if (/^#\s/m.test(body)) throw new WritError("Remove any # heading: the title is added separately.");
+  if (!isOneSection((piece.recipe?.outline?.mode ?? "free") as OutlineMode) && /^##\s/m.test(body)) throw new WritError("Remove any ## headings: the section's own heading is added separately. Use ### and ####.");
   // The section text is replaced when it is empty, or when it is still exactly the last AI draft (the writer has not touched
   // it), so a revision made in chat lands in the editor. Anything the writer has changed is never overwritten.
   const untouched = Boolean(s.ai_draft?.trim()) && s.content.trim() === s.ai_draft!.trim();

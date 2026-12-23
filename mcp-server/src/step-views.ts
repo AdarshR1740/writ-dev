@@ -14,6 +14,13 @@
 
 export type StageName = "contract" | "research" | "outline" | "writing" | "done";
 
+/** "off": one section and no Outline step. "beats": one section, planned as beats on the Outline step. The others plan sections. */
+export type OutlineMode = "off" | "fixed" | "free" | "beats";
+/** The format has an Outline step to confirm before writing. */
+export const hasOutlineStep = (mode: OutlineMode) => mode !== "off";
+/** The piece is one text under its title: no section headings, and no list of sections to plan. */
+export const isOneSection = (mode: OutlineMode) => mode === "off" || mode === "beats";
+
 /** Which of the benchmark and the outline editor the Outline step shows. */
 export function outlineView(s: { analysisEnabled: boolean; confirmed: boolean; benchmarkDone: boolean; hasOutline: boolean; benchmarkOpen: boolean }) {
   const showBenchmark = s.analysisEnabled && !s.confirmed && !s.benchmarkDone && (!s.hasOutline || s.benchmarkOpen);
@@ -55,7 +62,7 @@ export interface PieceFacts {
   stage: StageName;
   outlineConfirmed: boolean;
   signedOff: boolean;
-  recipe: { analysisEnabled: boolean; outlineMode: "off" | "fixed" | "free"; contractMode: "off" | "lite" | "full"; researchEnabled: boolean; aiDrafts: boolean };
+  recipe: { analysisEnabled: boolean; outlineMode: OutlineMode; contractMode: "off" | "lite" | "full"; researchEnabled: boolean; aiDrafts: boolean };
   /** Whether the gap analysis has ever been run and whether the benchmark was marked finished. */
   analysis: { exists: boolean; benchmarkDone: boolean };
   contract: { confirmed: boolean; points: number } | null;
@@ -89,7 +96,7 @@ export function describePiece(f: PieceFacts): PieceDescription {
   const subs = f.sections.filter((s) => s.level === 3).length;
   const mains = f.sections.length - subs;
   const outline = outlineView({ analysisEnabled: f.recipe.analysisEnabled, confirmed: f.outlineConfirmed, benchmarkDone: f.analysis.benchmarkDone, hasOutline, benchmarkOpen: false });
-  const writing = writingState(f.sections, f.recipe.outlineMode !== "off");
+  const writing = writingState(f.sections, hasOutlineStep(f.recipe.outlineMode));
   const afterScope = f.stage !== "contract";
   const afterOutline = f.stage === "writing" || f.stage === "done";
 
@@ -101,12 +108,14 @@ export function describePiece(f: PieceFacts): PieceDescription {
       : `The research, open: ${f.research.approved} approved, ${f.research.unreviewed} waiting for review.`,
     outline: f.recipe.outlineMode === "off"
       ? "No outline for this format: the piece is one section."
+      : f.recipe.outlineMode === "beats"
+        ? f.outlineConfirmed ? "The beats, confirmed." : "The beats, open for editing."
       : outline.showOutline
         ? `The outline editor with ${plural(mains, "section")}${subs ? ` and ${plural(subs, "sub-heading")}` : ""}${f.outlineConfirmed ? ", confirmed" : ", open for editing"}.`
         : "The benchmark of the scope and research, with no outline yet.",
     writing: writing.empty
       ? "Nothing: the piece has no sections."
-      : writing.unprepared > 0 && f.recipe.outlineMode !== "off"
+      : writing.unprepared > 0 && !isOneSection(f.recipe.outlineMode)
         ? `The prepare screen: ${plural(writing.unprepared, "section")} still to prepare.`
         : writing.startable
           ? "The choice of writing by hand or with AI."
@@ -118,13 +127,13 @@ export function describePiece(f: PieceFacts): PieceDescription {
   if (afterScope && f.contract && !f.contract.confirmed && f.recipe.contractMode !== "off") {
     add({ id: "scope-unconfirmed", severity: "problem", step: "scope", message: `The piece is at the ${f.stage} stage but its scope is not confirmed.`, suggestion: "Confirm the scope with writ_confirm_scope, or reopen the piece to the scope step." });
   }
-  if (f.recipe.outlineMode !== "off" && (f.stage === "outline" || afterOutline) && !hasOutline) {
+  if (hasOutlineStep(f.recipe.outlineMode) && (f.stage === "outline" || afterOutline) && !hasOutline) {
     add({ id: "no-sections", severity: "problem", step: "outline", message: "The piece has reached the outline step or beyond, but has no sections.", suggestion: "Save an outline with writ_save_outline." });
   }
   if (f.stage === "outline" && f.outlineConfirmed) {
     add({ id: "outline-confirmed-in-outline-stage", severity: "problem", step: "outline", message: "The outline is marked confirmed but the piece is still at the outline stage.", suggestion: "Reopen the outline in Writ and confirm it again." });
   }
-  if (f.stage === "writing" && !f.outlineConfirmed && f.recipe.outlineMode !== "off") {
+  if (f.stage === "writing" && !f.outlineConfirmed && hasOutlineStep(f.recipe.outlineMode)) {
     add({ id: "writing-without-confirmed-outline", severity: "problem", step: "writing", message: "The piece is at the writing stage but its outline is not confirmed.", suggestion: "Confirm the outline with writ_confirm_outline." });
   }
   if (f.sections[0]?.level === 3) {
@@ -133,11 +142,11 @@ export function describePiece(f: PieceFacts): PieceDescription {
   if (subs > 0 && f.recipe.outlineMode !== "free") {
     add({ id: "subheadings-not-free", severity: "problem", step: "outline", message: "The outline has sub-headings but this format's outline is not free.", suggestion: "Remove the sub-headings, or change the format's workflow in Writ." });
   }
-  if (afterOutline && writing.unprepared > 0 && f.recipe.outlineMode !== "off") {
+  if (afterOutline && writing.unprepared > 0 && !isOneSection(f.recipe.outlineMode)) {
     add({ id: "unprepared-sections", severity: "note", step: "writing", message: `${plural(writing.unprepared, "section")} not prepared yet: the Writing step will show the prepare screen.`, suggestion: "Prepare each with its research and talking points (writ_use_research, writ_save_section_points)." });
   }
   for (const s of f.sections) {
-    if (s.status === "writing" && !s.hasPoints && !s.hasBrief && f.recipe.outlineMode !== "off") {
+    if (s.status === "writing" && !s.hasPoints && !s.hasBrief && !isOneSection(f.recipe.outlineMode)) {
       add({ id: `no-guide-${s.position}`, severity: "note", step: "writing", message: `"${s.heading}" is ready to write but has no talking points and no brief.`, suggestion: "Save its talking points with writ_save_section_points." });
     }
     if (s.status === "written" && s.words === 0) {
