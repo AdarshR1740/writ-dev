@@ -8,7 +8,7 @@ import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { assemble } from "../../_shared/assemble.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
-import { str, obj, list, pieceFor, sectionFor, task } from "./common.ts";
+import { COMPANY_RULES_NOTE, str, obj, list, pieceFor, sectionFor, task } from "./common.ts";
 import { sectionGuide } from "./section.ts";
 
 // Checks on the writer's text
@@ -128,7 +128,8 @@ WHAT TO FLAG
 
 DO NOT FLAG
 - Headings, table cells, code, quotes, and the words of a bold label.
-- Short lines that are clear and deliberate, or that the company's voice or format profile asks for.
+- Short lines that are clear and deliberate.
+- Anything the company's voice, voice memory or format profile asks for.
 - Grammar, facts, tone, length, or a sentence you would only word differently.
 
 STEPS
@@ -182,7 +183,7 @@ export async function prepareProse(userId: string, body: AiBody): Promise<Prepar
   const { guide } = await sectionGuide(piece, section);
   const user = `${context}\n\n${guide}\n\n<written_section>\n${section.content}\n</written_section>`;
   return task<{ flags: ProseFlag[] }>("prose_check", "reason", piece, userId,
-    (await promptSet(piece.company_id))("prose", PROSE_SYSTEM), user, proseSchema, 1500, async (data, cost, model) => {
+    (await promptSet(piece.company_id))("prose", PROSE_SYSTEM) + `\n\n${COMPANY_RULES_NOTE}`, user, proseSchema, 1500, async (data, cost, model) => {
       const result = { checked_at: new Date().toISOString(), rev: section.content_rev, flags: usableProseFlags(data.flags, section.content) };
       const { error } = await admin.from("piece_sections").update({ prose_check: result }).eq("id", section.id);
       if (error) throw error;

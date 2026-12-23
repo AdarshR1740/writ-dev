@@ -69,6 +69,8 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],
 ];
 
+const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_build", "outline_structure", "section_draft", "section_revise", "prose_check", "image_prompts"]);
+
 for (const [name, extra, opts] of CASES) {
   const task = name.replace(/_(section|outline|final)$/, "");
   Deno.test(`ai prompt: ${name} sends the same text to the model`, async () => {
@@ -84,6 +86,8 @@ for (const [name, extra, opts] of CASES) {
     const sent = net.calls.filter((c) => /api\.openai\.com/.test(c.url)).map((c) => JSON.parse(String(c.init?.body ?? "{}")));
     assert.ok(sent.length > 0, `${name}: no model call was made`);
     const text = JSON.stringify(sent, null, 1);
+    // Every task that is given the company's own rules is also told that they win.
+    assert.equal(text.includes("THE COMPANY'S RULES COME FIRST"), COMPANY_RULES_WIN.has(name), `${name}: the company's rules`);
     const file = new URL(`${name}.json`, GOLDEN);
     if (update) {
       await Deno.mkdir(GOLDEN, { recursive: true });
@@ -91,5 +95,22 @@ for (const [name, extra, opts] of CASES) {
       return;
     }
     assert.equal(text + "\n", await Deno.readTextFile(file), `${name}: the prompt changed`);
+  });
+}
+
+// The outline tasks plan headings, so they are given the company's voice rules as well as its format profile.
+for (const task of ["outline_suggest", "outline_build", "outline_structure"]) {
+  Deno.test(`ai prompt: ${task} receives the company's voice rules`, async () => {
+    signIn(USER);
+    const w = await world({ provider: "openai", ...IN_OUTLINE, section: WRITTEN.section, tables: { ...TABLES, voice_memory: () => ({ data: [{ rule: "Frame sub-headings as direct questions." }] }) } });
+    useFakeDb(w.answer, w.rpc);
+    const net = stubPublicNet(() => jsonResponse({}, 500));
+    try {
+      await call(handler, post({ task, piece_id: PIECE }));
+    } finally {
+      net.restore();
+    }
+    const sent = net.calls.filter((c) => /api\.openai\.com/.test(c.url)).map((c) => String(c.init?.body ?? "")).join("");
+    assert.match(sent, /<voice_memory>.*Frame sub-headings as direct questions/);
   });
 }

@@ -18,6 +18,16 @@ export const obj = (properties: Record<string, unknown>): JsonSchema => ({
 });
 export const list = (items: unknown) => ({ type: "array", items });
 
+/**
+ * Added last to every prompt that receives the company's own rules, also when the company has its own version of the prompt:
+ * what the company set wins over what is written into Writ. Mirrored in mcp-server/src/prompts.ts (COMPANY_RULES).
+ */
+export const COMPANY_RULES_NOTE = `THE COMPANY'S RULES COME FIRST
+Where <core_voice>, <voice_memory>, <format_profile> or <visual_style> asks for something different from these instructions on wording, tone, structure, headings or format, follow the company, even where these instructions say "never" or "always". What the writer asks for or has planned for this piece comes before both.
+Some things stay fixed, whatever the company's rules say:
+- Facts, figures, names, quotes, dates and links come only from the research, the notes, the piece's own text and what the writer gives you, never from the company's voice, style or format documents or their examples. If a company rule asks for numbers, proof or examples that the material does not have, write without them.
+- The task and its limits, including length limits, the heading levels and where headings are allowed, the output fields, and anything that must be copied exactly.`;
+
 export async function pieceFor(userId: string, body: AiBody): Promise<Piece> {
   const piece = await loadPiece((body.piece_id ?? ""));
   await requireRole(userId, piece.company_id, "member");
