@@ -37,7 +37,7 @@ The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, 
 ## ai tasks
 
 Tasks that call a model: `consolidate`, `extract_cards`, `contract_suggest`, `analysis`, `analysis_fix`, `analysis_verify`,
-`seo_geo_verify`, `seo_geo_check`, `seo_fix`, `outline_suggest`, `outline_build`, `outline_structure`, `section_brief`,
+`seo_geo_verify`, `seo_geo_check`, `seo_fix`, `outline_suggest`, `outline_build`, `outline_structure`, `beats_suggest`, `section_brief`,
 `section_points`, `section_draft`, `section_revise`, `section_voice`, `image_prompts`, `grammar_check`, `fact_check`, `prose_check`, `contract_check`,
 `learn_voice`, `repurpose_plan`, `ask`, `memory_check`.
 
@@ -80,7 +80,8 @@ entry (`piece_events`). Every `ai` answer from a model run also carries `cost_us
 | `seo_geo_verify` | `piece_id`; stage outline; flagged outline checks | | `closed`, `open` | `pieces.seo_geo_outline` |
 | `outline_suggest` | `piece_id`; free outline mode with the AI thread on; stage outline | `message`, `retry`, `web` | `message` | `threads`, `thread_messages` |
 | `outline_build` | `piece_id`; outline mode not off; stage outline, not confirmed | | `sections` (up to 12) | nothing |
-| `outline_structure` | `piece_id`; outline mode not off; stage outline; saved sections | `only_missing` | `sections` (`position`, `blocks`) | nothing |
+| `outline_structure` | `piece_id`; outline mode free or fixed; stage outline; saved sections | `only_missing` | `sections` (`position`, `blocks`) | nothing |
+| `beats_suggest` | `piece_id`; outline mode beats; stage outline | none | `beats` (`type`, `name`, `note`) | nothing |
 | `section_brief` | `section_id`; brief step on; research done for the section | | `bullets` | nothing |
 | `section_points` | `section_id`; outline mode not off; section not written | | `points` | `piece_sections` (points, brief, status), `research_items` (section copies) |
 | `section_draft` | `section_id`; AI draft on; points or brief exist | | `text`, `replaced` | `piece_sections.ai_draft` (and `content` only if it was empty) |

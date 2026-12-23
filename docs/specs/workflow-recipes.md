@@ -25,5 +25,7 @@ Each format has a recipe that switches steps, and the parts inside them, on or o
 8. Only editors change recipes.
    Test: none.
 
+The outline setting `beats` came later: see [post-beats](post-beats.md).
+
 ## Out of scope
 - New templates are added by a new preset and a new migration.
