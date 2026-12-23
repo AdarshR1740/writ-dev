@@ -9,7 +9,8 @@ import { headingLine } from "../../lib/assemble";
 import { SourceLinks } from "../Links";
 import { RichEditor, type RichEditorHandle } from "../RichEditor";
 import { RevisePanel } from "../Revise";
-import { useEditLock } from "../../lib/locks";
+import { useEditLock, withShortLock } from "../../lib/locks";
+import { headingRule } from "../../lib/headingRule";
 import { LockBanner } from "../LockBanner";
 import { isDeleting } from "../../lib/deleting";
 import { ContractResults } from "./ContractResults";
@@ -48,9 +49,15 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
   // Revising from feedback: the panel, and the editor's handle (to read the selection or the part the cursor is in).
   const [reviseOpen, setReviseOpen] = useState(false);
   const editorRef = useRef<RichEditorHandle>(null);
-  // The section's own heading (its H2), edited above the text. It is saved when you leave the box.
-  const [heading, setHeading] = useState(section.heading);
-  useEffect(() => setHeading(section.heading), [section.heading]);
+  // The heading above the text, saved when you leave the box: the section's own (its H2, or H3 for a sub-heading), or the
+  // piece's title (the H1) when the format is one section.
+  const rule = headingRule(recipe.outline.mode, section.level);
+  const isTitle = rule.title === "H1";
+  const savedHeading = isTitle ? piece.title : section.heading;
+  const [heading, setHeading] = useState(savedHeading);
+  useEffect(() => setHeading(savedHeading), [savedHeading]);
+  // A one-section piece whose section was headed differently from its title: the export would print both.
+  const twoTitles = isTitle && section.heading.trim().toLowerCase() !== piece.title.trim().toLowerCase();
   // How many times the text has been saved since this copy of the section was loaded. A check is tied to
   // the revision it ran on, so any save after that means the check no longer describes the text.
   const [saves, setSaves] = useState({ rev: section.content_rev, n: 0 });
@@ -123,16 +130,20 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
   const words = countWords(text);
   const unsaved = text !== savedText;
 
-  async function saveHeading() {
-    const h = heading.trim();
-    if (!h) { setHeading(section.heading); return; }
-    if (h === section.heading) return;
+  async function saveHeading(value: string) {
+    const h = value.trim();
+    if (!h) { setHeading(savedHeading); return; }
     try {
-      must(await supabase.from("piece_sections").update({ heading: h }).eq("id", section.id).select("id"));
+      // The title belongs to the outline step's lock. The section keeps the same words, so the export knows not to repeat it.
+      if (isTitle && h !== piece.title) {
+        await withShortLock(piece.id, "outline", async () => must(await supabase.from("pieces").update({ title: h }).eq("id", piece.id).select("id")));
+      }
+      if (h !== section.heading) must(await supabase.from("piece_sections").update({ heading: h }).eq("id", section.id).select("id"));
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
-      setHeading(section.heading);
+      setHeading(savedHeading);
+      onChanged(); // the title may have been saved before the section's heading failed: show what is saved now
     }
   }
 
@@ -144,7 +155,7 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
     + (section.contract_check?.results.filter((r) => r.status !== "met").length ?? 0);
 
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
-  const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${headingLine(s)}\n\n${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
+  const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${isTitle && !twoTitles ? "" : `${headingLine(s)}\n\n`}${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
 
   const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (items ?? []).length > 0;
 
@@ -222,14 +233,27 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
               <LockBanner holder={lock.other} what="this section" unsaved={text !== savedText} problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
             </div>
           )}
-          {/* The section's own heading: its H2 in the finished piece. It starts as the outline's heading and can be changed. */}
+          {twoTitles && !lockedOut && (
+            <div style={{ padding: "14px 20px 0" }}>
+              <div className="notice row" style={{ alignItems: "center", flexWrap: "wrap" }}>
+                <span className="small"><strong>This piece has two titles.</strong> The export shows both: “{piece.title}” and “{section.heading}”. {written ? "Reopen the section to choose one." : "Which one do you want to keep?"}</span>
+                {!written && <>
+                  <span className="spacer" />
+                  <button type="button" className="btn btn-small" onClick={() => void saveHeading(piece.title)}>Keep the first</button>
+                  <button type="button" className="btn btn-small" onClick={() => void saveHeading(section.heading.slice(0, 200))}>Keep the second</button>
+                </>}
+              </div>
+            </div>
+          )}
+          {/* It starts as the outline's heading (or the piece's title) and can be changed. A title holds 200 characters at most. */}
           <div className="section-h2">
-            <span className="section-h2-tag" aria-hidden="true">H2</span>
-            <input type="text" value={heading} readOnly={written || lockedOut} maxLength={300} onChange={(e) => setHeading(e.target.value)} onBlur={() => void saveHeading()}
+            <span className="section-h2-tag" aria-hidden="true">{rule.title}</span>
+            <input type="text" value={heading} readOnly={written || lockedOut} maxLength={isTitle ? 200 : 300} onChange={(e) => setHeading(e.target.value)}
+              onBlur={() => { if (heading.trim() !== savedHeading) void saveHeading(heading); }}
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-              placeholder="Section heading" aria-label="Section heading (H2)" />
+              placeholder={isTitle ? "Title" : "Section heading"} aria-label={isTitle ? "Title (H1)" : `Section heading (${rule.title})`} />
           </div>
-          <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} label="Section text" handleRef={editorRef}
+          <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} label="Section text" headings={rule.inside} handleRef={editorRef}
             placeholder="Write this section in your own words, from the talking points and sources." />
           <div className="writer-bar">
             <span className="small faint">{words} words · {saving ? "saving…" : unsaved ? "unsaved" : "saved"}</span>

@@ -17,6 +17,7 @@ import { useSession } from "../lib/session";
 import { SeoGeoPanel } from "./SeoGeoPanel";
 import { WriteLike } from "./WriteLike";
 import { normalise, type Recipe } from "../lib/recipes";
+import { headingRule, type HeadingLevel } from "../lib/headingRule";
 import { useEditLock } from "../lib/locks";
 import { LockBanner } from "./LockBanner";
 
@@ -157,10 +158,10 @@ export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () 
             <h1>{piece.title}</h1>
             {shown.map((sec, i) => (
               <section key={sec.id}>
-                {sec.heading && <h2>{sec.heading}</h2>}
+                {sec.heading && (sec.level === 3 ? <h3>{sec.heading}</h3> : <h2>{sec.heading}</h2>)}
                 {done
                   ? <Prose text={sec.content} />
-                  : <SectionEditor pieceId={piece.id} section={data.sections[i]} onText={setEdit} onSaved={() => { setEditedFor(piece.final_check?.checked_at ?? null); void reload(); }} register={register} />}
+                  : <SectionEditor pieceId={piece.id} section={data.sections[i]} headings={headingRule(recipe.outline.mode, sec.level).inside} onText={setEdit} onSaved={() => { setEditedFor(piece.final_check?.checked_at ?? null); void reload(); }} register={register} />}
               </section>
             ))}
           </article>
@@ -282,9 +283,10 @@ export function SignOffStep({ piece, onChanged }: { piece: Piece; onChanged: () 
  * One section's text on the sign-off page, edited in place with the same editor, autosave, section lock and "someone else saved
  * a different version" check as the Writing page. `register` hands the parent a way to save a pending edit before sign-off.
  */
-function SectionEditor({ pieceId, section, onText, onSaved, register }: {
+function SectionEditor({ pieceId, section, headings, onText, onSaved, register }: {
   pieceId: string;
   section: Section;
+  headings: HeadingLevel[];
   onText: (id: string, text: string) => void;
   onSaved: () => void;
   register: (id: string, flush: (() => Promise<void>) | null) => void;
@@ -357,7 +359,7 @@ function SectionEditor({ pieceId, section, onText, onSaved, register }: {
       {lock.other && (
         <LockBanner holder={lock.other} what="this section" unsaved={text !== savedText} problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
       )}
-      <RichEditor value={text} onChange={setText} readOnly={lock.other !== null} label={`Text of ${section.heading || "the piece"}`}
+      <RichEditor value={text} onChange={setText} readOnly={lock.other !== null} headings={headings} label={`Text of ${section.heading || "the piece"}`}
         placeholder="This section has no text yet." />
       <span className="small faint">{countWords(text)} words · {saving ? "saving…" : text !== savedText ? "unsaved" : "saved"}</span>
       <ErrorText>{error}</ErrorText>
@@ -431,7 +433,7 @@ function CustomerApproval({ piece, onRecorded, ensure, lockedOut, busyMessage }:
   );
 }
 
-/** A section's Markdown shown as formatted text: headings, lists, tables, bold, italic and links. No HTML is injected. */
+/** A section's Markdown shown as formatted text. No HTML is injected. */
 function Prose({ text }: { text: string }) {
   if (!text) return <p className="faint">Not written yet.</p>;
   return <MarkdownView text={text} />;
