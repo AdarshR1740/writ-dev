@@ -48,7 +48,9 @@ describe("export", () => {
     expect(inlineHtml("Use snake\\_case and 2\\*3 and 4\\*5.")).toBe("Use snake_case and 2*3 and 4*5.");
     expect(inlineHtml("See [the page](https://en.wikipedia.org/wiki/Foo_(bar)) now.")).toBe('See <a href="https://en.wikipedia.org/wiki/Foo_(bar)">the page</a> now.');
     const piece2: ExportPiece = { title: "T", sections: [{ heading: "H", content: "| A | b \\| c |\n| --- | --- |\n| 1 | 2 |" }] };
-    expect(toBlocks(piece2)[1]).toEqual({ kind: "table", rows: [["A", "b | c"], ["1", "2"]] });
+    expect(toBlocks(piece2)[1]).toEqual({ kind: "table", rows: [["A", "b \\| c"], ["1", "2"]] });
+    expect(bodyHtml(piece2)).toContain("<th>b | c</th>");
+    expect(markdown(piece2)).toContain("| A | b \\| c |");
   });
 
   it("builds body HTML with sources and the disclosure line", () => {

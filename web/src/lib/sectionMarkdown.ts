@@ -71,8 +71,8 @@ export function parseInline(text: string): Inline[] {
 // Checked without patterns that backtrack: a long line of spaces must not freeze the page.
 const isTableRow = (l: string) => { const t = l.trim(); return t.length > 1 && t.startsWith("|") && t.endsWith("|"); };
 const isTableRule = (l: string) => isTableRow(l) && cells(l).every((c) => /^:?-{2,}:?$/.test(c));
-// A cell can hold an escaped pipe (\|), which is not a cell boundary.
-const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+// A cell can hold an escaped pipe (\|), which is not a cell boundary. It stays escaped, like the rest of the cell's Markdown.
+const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim());
 
 const HEADING = /^ {0,3}(#{2,5}) (.*)$/;
 /** Lists and quotes deeper than this are kept as text, so hostile text can't overflow the stack. */
@@ -179,7 +179,7 @@ function blockToMarkdown(b: Block): string {
     case "p": return b.text.replace(/\n/g, " ");
     case "quote": return blocksToMarkdown(b.blocks).split("\n").map((l) => (l ? `> ${l}` : ">")).join("\n");
     case "table": {
-      const row = (cs: string[]) => `| ${cs.map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`;
+      const row = (cs: string[]) => `| ${cs.join(" | ")} |`;
       return [row(b.rows[0]), row(b.rows[0].map(() => "---")), ...b.rows.slice(1).map(row)].join("\n");
     }
     default: return b.items.map((item, n) => {
