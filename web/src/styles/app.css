@@ -294,9 +294,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pencil); ou
 .sidebar-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rule); display: grid; gap: 6px; font-size: 13px; }
 
 .main { padding: 28px 36px 80px; min-width: 0; }
-/* Pages start beside the sidebar; they are not centred. */
+/* Pages start beside the sidebar. Only a piece is centred, so a wide screen has even space on both sides of it. */
 .page { max-width: 1080px; display: grid; gap: 28px; }
-.piece-page { gap: 16px; }
+.piece-page { gap: 16px; margin: 0 auto; }
 .page-narrow { max-width: 720px; }
 
 .page-head { display: grid; gap: 6px; }
