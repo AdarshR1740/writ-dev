@@ -48,8 +48,9 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
 
   // The open card, by id, because the list re-sorts as items are decided. Null opens the first one.
   const [focusId, setFocusId] = useState<string | null>(null);
-  // Set when the writer moves between cards, so the keyboard focus follows to the newly opened card.
-  const moved = useRef(false);
+  // The card the writer moved to, until the keyboard focus has followed. By id: React can still run the effect of an earlier
+  // render after the click, and that one must not use it up for the card that was open before.
+  const moveTo = useRef<string | null>(null);
   const [allInsights, setAllInsights] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const showCosts = useShowCosts();
@@ -72,7 +73,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
   const focus = Math.max(0, ordered.findIndex((i) => i.id === focusId));
   const openCard = useCallback((id: string | undefined) => {
     if (!id) return;
-    moved.current = true;
+    moveTo.current = id;
     setFocusId(id);
   }, []);
   /** After new items arrive: leave an unreviewed card open, otherwise open the first item to review. */
@@ -121,8 +122,9 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     card?.scrollIntoView({ block: "nearest" });
     // Never take the cursor from a text box, in this card or anywhere else, or from a button in this card.
     const typing = document.activeElement?.closest("input, textarea, select, [contenteditable]");
-    if (moved.current && !typing && !card?.contains(document.activeElement)) card?.focus({ preventScroll: true });
-    moved.current = false;
+    if (moveTo.current !== ordered[focus]?.id) return;
+    moveTo.current = null;
+    if (!typing && !card?.contains(document.activeElement)) card?.focus({ preventScroll: true });
   }, [focus, ordered]);
 
   if (error) return <ErrorText>{error}</ErrorText>;
