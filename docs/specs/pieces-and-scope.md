@@ -22,8 +22,8 @@ A writer starts a piece from a brief and fixes its scope (a core question and th
    Test: same file.
 7. The scope conversation is kept. A retry drops the last AI reply and answers the writer. It is refused when the workflow switches the conversation off.
    Test: `supabase/functions/ai/index.test.ts` (contract_suggest)
-8. A confirmed scope is locked. The writer presses "Reopen scope" to edit it, and that also unconfirms the outline. (A direct edit in the database reopens the scope too.)
-   Test: none.
+8. A confirmed scope is locked. The writer presses "Edit" and accepts the warning to reopen it, and that also unconfirms the outline. (A direct edit in the database reopens the scope too.) See `scope-and-single-section.md`.
+   Test: `web/src/components/ScopeStep.test.tsx`
 9. Only an editor sees "Delete piece…". An editor can delete a piece at any stage, including a signed-off one. Deleting needs a ticked box with the words "I understand this piece will be deleted for good." A delete that removed no row is reported as a failure. A live edit lock held by someone else blocks the delete.
    Tests: `web/src/lib/deletePiece.test.ts`, `supabase/tests/database/04_editor_only_removal.test.sql`. The dialog itself: no test.
 10. A piece being deleted does not autosave.

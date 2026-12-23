@@ -1,22 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { errorMessage, supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
 import { formatDate } from "../lib/format";
-import { STAGES, type Contract, type Expectation, type Piece, type Stage, type ThreadMessage } from "../lib/types";
-import { ClearButton, ErrorText, Loading, CleanTextarea } from "../components/ui";
-import { ChatPanel } from "../components/ChatPanel";
+import { STAGES, type Piece, type Stage } from "../lib/types";
+import { ErrorText, Loading } from "../components/ui";
+import { ScopeStep } from "../components/ScopeStep";
 import { ResearchStep } from "../components/ResearchStep";
-import { normalise, stagesFor, type Recipe } from "../lib/recipes";
+import { normalise, stagesFor } from "../lib/recipes";
 import { LineagePanel, ReviewDue, ReviseDialog } from "../components/PieceHistory";
 import { OutlineStep } from "../components/OutlineStep";
 import { WritingStep } from "../components/WritingStep";
 import { ImagePromptsStep } from "../components/ImagePromptsStep";
 import { SignOffStep } from "../components/SignOffStep";
-import { LockBanner } from "../components/LockBanner";
 import { PieceMenu } from "../components/PieceMenu";
-import { useEditLock, withShortLock } from "../lib/locks";
-import { useDialogs } from "../components/Dialogs";
 
 export function PiecePage() {
   const { pieceId } = useParams();
@@ -112,7 +109,16 @@ export function PiecePage() {
         })}
       </ol>
 
-      {shown === "contract" && <ContractStep piece={piece} recipe={recipe} onAdvanced={() => { setView(null); reload(); }} />}
+      {shown === "contract" && (
+        <ScopeStep
+          piece={piece}
+          recipe={recipe}
+          onAdvanced={() => { setView(null); reload(); }}
+          // Stay on this step while the piece reloads: it moves back here only once the reload is in.
+          onReopened={() => { setView("contract"); reload(); }}
+          next={current >= 0 && stages[current].key !== "contract" ? { label: stages[current].label, onOpen: () => setView(null) } : null}
+        />
+      )}
       {shown === "research" && <ResearchStep piece={piece} onAdvanced={() => { setView(null); reload(); }} />}
       {shown === "outline" && <OutlineStep piece={piece} onChanged={reload} onAdvanced={() => { setView(null); reload(); }} />}
       {shown === "writing" && (
@@ -132,195 +138,6 @@ export function PiecePage() {
         />
       )}
       {shown === "done" && <SignOffStep piece={piece} onChanged={reload} />}
-    </div>
-  );
-}
-
-function newId() {
-  return Math.random().toString(36).slice(2, 9);
-}
-
-function ContractStep({ piece, recipe, onAdvanced }: { piece: Piece; recipe: Recipe; onAdvanced: () => void }) {
-  const { confirm } = useDialogs();
-  const lite = recipe.contract.mode === "lite";
-  const maxExpectations = lite ? 2 : 7;
-  const { data, error, reload } = useLoad(async () => {
-    const [contract, thread] = await Promise.all([
-      supabase.from("piece_contracts").select("*").eq("piece_id", piece.id).single().then(must<Contract>),
-      // The conversation comes with the thread, in one trip.
-      supabase.from("threads").select("id, thread_messages(*)").eq("piece_id", piece.id).eq("subject", "contract")
-        .order("created_at", { referencedTable: "thread_messages" }).single()
-        .then(must<{ id: string; thread_messages: ThreadMessage[] }>),
-    ]);
-    return { contract, messages: thread.thread_messages };
-  }, [piece.id]);
-
-  const [draft, setDraft] = useState<{ core_question: string; expectations: Expectation[] } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const threadEnd = useRef<HTMLDivElement>(null);
-  // The conversation can take over the screen; the scope then shows as a compact bar.
-  const [chatOpen, setChatOpen] = useState(false);
-
-  // One person (or one Claude) at a time edits the scope. The lock is taken on the first edit.
-  const lock = useEditLock(piece.id, "scope", null, true);
-  useEffect(() => {
-    if (data && !draft) setDraft({ core_question: data.contract.core_question, expectations: data.contract.expectations });
-  }, [data, draft]);
-  useEffect(() => {
-    if (data && draft && (draft.core_question !== data.contract.core_question
-      || JSON.stringify(draft.expectations) !== JSON.stringify(data.contract.expectations))) void lock.ensure();
-  }, [data, draft, lock.ensure]);
-  const lockedOut = lock.other !== null;
-  useEffect(() => threadEnd.current?.scrollIntoView({ block: "nearest" }), [data?.messages.length]);
-
-  if (error) return <ErrorText>{error}</ErrorText>;
-  if (!data || !draft) return <Loading />;
-  const { contract, messages } = data;
-  const dirty = draft.core_question !== contract.core_question ||
-    JSON.stringify(draft.expectations) !== JSON.stringify(contract.expectations);
-
-  async function save(next = draft!) {
-    const clean = { core_question: next.core_question.trim(), expectations: next.expectations.filter((e) => e.text.trim()) };
-    if (!(await lock.ensure())) throw new Error("Someone else is editing the scope. Take over from the banner to save your changes.");
-    must(await supabase.from("piece_contracts").update(clean).eq("piece_id", piece.id).select("piece_id"));
-    setDraft(clean);
-    await reload();
-  }
-
-  async function run(fn: () => Promise<void>) {
-    setBusy(true);
-    setActionError(null);
-    try {
-      await fn();
-    } catch (err) {
-      setActionError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const setExp = (id: string, text: string) =>
-    setDraft({ ...draft, expectations: draft.expectations.map((e) => (e.id === id ? { ...e, text } : e)) });
-  const move = (i: number, d: -1 | 1) => {
-    const list = [...draft.expectations];
-    [list[i], list[i + d]] = [list[i + d], list[i]];
-    setDraft({ ...draft, expectations: list });
-  };
-
-  return (
-    <div className={`workbench${chatOpen && recipe.contract.ai_thread ? " chat-open" : " no-rail"}`}>
-      {chatOpen ? (
-        <div className="scope-bar">
-          <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-            <span className="small muted">Scope · {contract.confirmed_at && !dirty ? "Confirmed" : dirty ? "Unsaved edits" : "Draft"}</span>
-            <strong className="clip">{draft.core_question || "No core question yet"}</strong>
-            <span className="small muted">{draft.expectations.filter((x) => x.text.trim()).length} points to include</span>
-          </div>
-          <button type="button" className="btn btn-small" onClick={() => setChatOpen(false)}>Edit scope</button>
-        </div>
-      ) : (
-      <section className="doc-surface" aria-label="Scope">
-        <header>
-          <strong>Scope</strong>
-          {contract.confirmed_at && !dirty ? <span className="tag ok">Confirmed</span> : <span className="tag">Draft</span>}
-          <span className="spacer" />
-          {dirty && <button type="button" className="btn btn-small" disabled={busy || lockedOut} onClick={() => run(() => save())}>Save</button>}
-          <ClearButton what="the scope" label="Clear scope"
-            consequence="The core question and every point to include are removed. The conversation with the AI stays."
-            disabledReason={contract.confirmed_at ? "Reopen the scope to clear it" : lockedOut ? "Someone else is editing the scope"
-              : !draft.core_question.trim() && !draft.expectations.some((e) => e.text.trim()) && !dirty ? "The scope is already empty" : null}
-            onConfirm={() => save({ core_question: "", expectations: [] })} />
-          {recipe.contract.ai_thread && <button type="button" className="btn btn-small btn-primary" onClick={() => setChatOpen(true)}>Ask AI</button>}
-        </header>
-        <div className="stack" style={{ padding: "18px 20px 22px", gap: 28 }}>
-          {lock.other && (
-            <LockBanner holder={lock.other} what="the scope" unsaved={dirty} problem={lock.problem} onTakeOver={() => void lock.takeOver()}
-              onDiscard={() => setDraft({ core_question: contract.core_question, expectations: contract.expectations })} />
-          )}
-          {lite && <p className="small muted">A short format: one point to land, plus up to two more to cover.</p>}
-          <label className="field">
-            <span>Core question this piece wants to answer</span>
-            <input type="text" value={draft.core_question} disabled={lockedOut} onChange={(e) => setDraft({ ...draft, core_question: e.target.value })}
-              placeholder="The one question a reader wants answered" />
-          </label>
-          <div className="field">
-            <span>What other points or ideas to include</span>
-            <ol className="expectations">
-              {draft.expectations.map((e, i) => (
-                <li key={e.id}>
-                  <CleanTextarea rows={2} value={e.text} disabled={lockedOut} onChange={(ev) => setExp(e.id, ev.target.value)} placeholder="e.g. A checklist to test whether your messaging is ready" aria-label={`Point ${i + 1}`} />
-                  <div className="row" style={{ gap: 2 }}>
-                    <button type="button" className="btn btn-quiet btn-small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
-                    <button type="button" className="btn btn-quiet btn-small" disabled={i === draft.expectations.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-                    <button type="button" className="btn btn-quiet btn-small btn-danger" onClick={() => setDraft({ ...draft, expectations: draft.expectations.filter((x) => x.id !== e.id) })}>Remove</button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div>
-              <button type="button" className="btn btn-small" disabled={lockedOut || draft.expectations.length >= maxExpectations} onClick={() => setDraft({ ...draft, expectations: [...draft.expectations, { id: newId(), text: "" }] })}>
-                Add a point
-              </button>
-            </div>
-          </div>
-          <ErrorText>{actionError}</ErrorText>
-          <div className="row">
-            <button type="button" className="btn btn-primary" disabled={busy || lockedOut || (Boolean(contract.confirmed_at) && !dirty)} onClick={() => run(async () => {
-              if (!(await lock.ensure())) throw new Error("Someone else is editing the scope. Take over from the banner to continue.");
-              if (dirty) await save();
-              const { error: err } = await supabase.rpc("confirm_contract", { target_piece: piece.id });
-              if (err) throw err;
-              onAdvanced();
-            })}>
-              {contract.confirmed_at && !dirty ? "Confirmed" : "Confirm scope"}
-            </button>
-            {contract.confirmed_at && !dirty && (
-              <button type="button" className="btn" disabled={busy || lockedOut} onClick={() => {
-                void run(async () => {
-                  if (!(await lock.ensure())) throw new Error("Someone else is editing the scope. Take over from the banner to continue.");
-                  // Reopening the scope also unconfirms the outline, which is outline work.
-                  const { error: err } = await withShortLock(piece.id, "outline", async () => await supabase.rpc("reopen_contract", { target_piece: piece.id }));
-                  if (err) throw err;
-                  onAdvanced();
-                });
-              }}>Reopen scope</button>
-            )}
-          </div>
-        </div>
-      </section>
-      )}
-
-      {recipe.contract.ai_thread && chatOpen && (
-        <ChatPanel
-          messages={messages}
-          kind="scope"
-          pieceId={piece.id}
-          placeholder={messages.length ? "Ask anything, or tell the AI what to change" : "Ask for a first scope, or chat about anything"}
-          beforeSend={dirty ? () => save() : undefined}
-          onSent={() => reload()}
-          onMinimize={() => setChatOpen(false)}
-          copyText={(m) => [m.content, ...(m.payload?.expectations ? ["", m.payload.core_question ?? "", ...m.payload.expectations.map((x, i) => `${i + 1}. ${x}`)] : [])].join("\n")}
-          renderExtra={(m) => m.payload?.expectations ? (
-            <details>
-              <summary className="small">Suggested scope ({m.payload.expectations.length} points)</summary>
-              <p className="small"><strong>{m.payload.core_question}</strong></p>
-              <ol className="small">{m.payload.expectations.map((x, i) => <li key={i}>{x}</li>)}</ol>
-              <button type="button" className="btn btn-small btn-primary" onClick={async () => {
-                // Ask first when this would replace edits that aren't saved yet.
-                if (dirty && !(await confirm({ title: "Replace your unsaved edits?", message: "The scope will take this suggestion instead.", confirmLabel: "Replace", danger: true }))) return;
-                setDraft({
-                  core_question: m.payload!.core_question ?? draft.core_question,
-                  expectations: m.payload!.expectations!.map((text) => ({ id: newId(), text })),
-                });
-                setChatOpen(false);
-              }}>
-                Use this suggestion
-              </button>
-            </details>
-          ) : null}
-        />
-      )}
     </div>
   );
 }
