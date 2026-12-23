@@ -294,3 +294,7 @@ export const contractSchema: JsonSchema = {
 // Short formats (e.g. a LinkedIn post): one point, at most two expectations.
 export const CONTRACT_LITE = `SHORT FORMAT (this overrides the steps above)
 This is a short format. The core question is the ONE point the post must land. Write at most 2 points, because a short post can't carry more.`;
+
+// Posts planned in beats: the full scope, but few points.
+export const CONTRACT_POST = `POST (this overrides the steps above)
+This is a short post. The core question is the ONE point the post must land. Propose 1 to 3 points, because a short post can't carry more. If the writer asks for more, or has added more, keep theirs, up to 7.`;

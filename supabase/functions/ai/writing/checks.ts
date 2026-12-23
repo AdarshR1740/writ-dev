@@ -7,6 +7,7 @@ import { approvedItems, sectionTexts, contextFor, on, requireStep, setting, logE
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { assemble } from "../../_shared/assemble.ts";
+import { isOneSection } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { COMPANY_RULES_NOTE, str, obj, list, pieceFor, sectionFor, task } from "./common.ts";
 import { sectionGuide } from "./section.ts";
@@ -94,7 +95,7 @@ export async function prepareFacts(userId: string, body: AiBody): Promise<Prepar
   requireStep(piece, on(piece, "checks.fact"), "The fact check");
   if (!section.content.trim()) throw new UserError("Write the section first.");
   // Single-section formats check against piece research; others against the section's.
-  const single = setting<string>(piece, "outline.mode") === "off" || !on(piece, "sections.research");
+  const single = isOneSection(setting<string>(piece, "outline.mode")) || !on(piece, "sections.research");
   const items = await approvedItems(piece.id, single ? undefined : section.id);
   const context = await contextFor(piece, [single ? "piece_items" : "section_items"], section);
   const user = `${context}\n\n<written_section>\n${section.content}\n</written_section>`;
@@ -178,7 +179,7 @@ export async function prepareProse(userId: string, body: AiBody): Promise<Prepar
   requireStep(piece, setting<boolean | undefined>(piece, "checks.prose") !== false, "The Reads well check");
   if (!section.content.trim()) throw new UserError("Write the section first.");
   // The notes cite research by the numbers the draft used, so the same items are sent (as in prepareDraft).
-  const single = setting<string>(piece, "outline.mode") === "off";
+  const single = isOneSection(setting<string>(piece, "outline.mode"));
   const context = await contextFor(piece, [single ? "piece_items" : "section_items", "core_voice", "format_profile", "voice_memory"], section);
   const { guide } = await sectionGuide(piece, section);
   const user = `${context}\n\n${guide}\n\n<written_section>\n${section.content}\n</written_section>`;

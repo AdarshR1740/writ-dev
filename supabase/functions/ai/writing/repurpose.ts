@@ -8,6 +8,7 @@ import { approvedItems, sectionTexts, loadPiece } from "../../_shared/context.ts
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { assemble } from "../../_shared/assemble.ts";
+import { isOneSection } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { str, obj, list } from "./common.ts";
 
@@ -96,7 +97,7 @@ function targetBlock(format: { name?: string; description?: string; recipe?: unk
   const recipe = (format?.recipe ?? {}) as { outline?: { mode?: string; template?: string[] }; contract?: { mode?: string } };
   return `<target_format name="${format?.name}">
 ${format?.description ?? ""}
-Outline: ${recipe.outline?.mode === "off" ? "none (single section)" : recipe.outline?.mode === "fixed" ? `fixed: ${(recipe.outline.template ?? []).join(" / ")}` : "free"}
+Outline: ${isOneSection(recipe.outline?.mode) ? "none (single section)" : recipe.outline?.mode === "fixed" ? `fixed: ${(recipe.outline.template ?? []).join(" / ")}` : "free"}
 Reader contract: ${recipe.contract?.mode ?? "full"}
 ${profile?.content?.trim() ? `Style profile:\n${profile.content.trim()}` : ""}
 </target_format>`;
@@ -112,6 +113,7 @@ export async function prepareRepurpose(userId: string, body: AiBody): Promise<Pr
 
   const { parts, items } = await sourceBlocks(plan);
   const target = targetBlock(format, profile);
+  const oneSection = isOneSection((format?.recipe as { outline?: { mode?: string } } | null)?.outline?.mode);
   const user = `${parts.join("\n\n")}\n\n${target}\n\n<specific_requirements>\n${plan.instructions || "(none)"}\n</specific_requirements>`;
   const prompts = await promptSet(plan.company_id);
   const system = `${prompts("repurpose.base", REPURPOSE_BASE)}\n\n${prompts(`repurpose.${plan.shape}`, REPURPOSE_SHAPES[plan.shape])}`;
@@ -131,7 +133,8 @@ export async function prepareRepurpose(userId: string, body: AiBody): Promise<Pr
         angle: e.angle,
         notes: e.notes,
         item_ids: e.items.map((n) => items.find((i) => i.n === n)?.id).filter((x): x is string => Boolean(x)),
-        sections: e.sections,
+        // A piece that is one section has none to plan, whatever the model returned.
+        sections: oneSection ? [] : e.sections,
       }));
       const proposal = { entries, not_translated: r.data.not_translated, gaps: r.data.gaps };
       const { error } = await admin.from("repurpose_plans").update({ proposal }).eq("id", plan.id);

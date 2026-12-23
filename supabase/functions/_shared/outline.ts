@@ -10,6 +10,27 @@ export function cleanBlocks(blocks: { type: string; note: string }[]): { type: s
     .map((b) => ({ type: b.type, note: b.note.trim() })).slice(0, 8);
 }
 
+/** "off": one section and no Outline step. "beats": one section, planned as beats on the Outline step. Same rule as isOneSection in the app's stepViews.ts. */
+export const isOneSection = (mode: string | undefined) => mode === "off" || mode === "beats";
+
+export interface Beat { type: "beat"; name: string; note: string }
+export const MAX_BEATS = 8;
+export const BEAT_NAME_MAX = 60;
+export const BEAT_LINE_MAX = 300;
+
+/** Shortens at a word, so a beat that is a little too long is still usable. */
+const cut = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, "")}…`);
+
+/** The beats a model suggested, within the limits the database keeps. One without a name or a line is dropped. */
+export function cleanBeats(beats: { name?: string; line?: string }[]): Beat[] {
+  return beats.map((b) => ({ type: "beat" as const, name: cut((b.name ?? "").trim(), BEAT_NAME_MAX), note: cut((b.line ?? "").trim(), BEAT_LINE_MAX) }))
+    .filter((b) => b.name && b.note).slice(0, MAX_BEATS);
+}
+
+/** The planned structure of a section as prompt lines: a beat by its name, any other block by its type. */
+export const structureLines = (blocks: { type: string; name?: string; note: string }[]) =>
+  blocks.map((b) => `- ${b.type === "beat" ? b.name : b.type}: ${b.note}`).join("\n");
+
 export const LEVEL_DEPTHS = ["short", "standard", "deep"];
 
 /**

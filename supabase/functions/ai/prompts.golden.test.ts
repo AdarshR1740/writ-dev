@@ -44,6 +44,15 @@ const WRITTEN: WorldOptions = {
 /** A format with no outline (a LinkedIn article): the piece is one section, so its headings start at H2. */
 const ONE_SECTION: WorldOptions = { ...WRITTEN, piece: { ...WRITTEN.piece, recipe: { ...RECIPE, outline: { mode: "off" } } } };
 
+/** A post planned in beats: one section, no headings, its beats sent by name. */
+const BEATS = [{ type: "beat", name: "Hook", note: "The audit that took 3 weeks" }, { type: "beat", name: "Close", note: "Ask how others plan" }];
+const beatsRecipe = { ...RECIPE, outline: { mode: "beats", template: ["Hook", "Close"] }, sections: { research: false, brief: false }, analysis: { enabled: false } };
+const beatsRows = (q: Parameters<typeof writeOf>[0]) => (writeOf(q) || q.single ? undefined : { data: [{ ...ROWS[0], structure: BEATS }] });
+const POST_PIECE = (stage: string): WorldOptions => ({
+  piece: { ...PIECE_STATE, recipe: beatsRecipe, stage }, tables: { piece_sections: beatsRows },
+  section: { status: "writing", content: "Weekly planning cut stock-outs by 18%. Teams reorder faster.", structure: BEATS, points: null, brief: null },
+});
+
 const base = { piece_id: PIECE, section_id: SECTION };
 const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["analysis", { piece_id: PIECE }, WRITTEN],
@@ -62,6 +71,11 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["section_draft", { ...base }, WRITTEN],
   ["section_draft_single", { ...base }, ONE_SECTION],
   ["section_revise_single", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, ONE_SECTION],
+  ["beats_suggest", { piece_id: PIECE }, POST_PIECE("outline")],
+  ["contract_suggest_post", { piece_id: PIECE }, { ...POST_PIECE("contract"), tables: { piece_sections: beatsRows, threads: () => ({ data: { id: "thread-1" } }), thread_messages: () => ({ data: [] }) } }],
+  ["section_draft_beats", { ...base }, POST_PIECE("writing")],
+  ["section_revise_beats", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, POST_PIECE("writing")],
+  ["fact_check_beats", { ...base }, POST_PIECE("writing")],
   ["section_revise", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, WRITTEN],
   ["section_voice", { ...base, text: "Weekly planning cut stock-outs by 18%.", voice_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, leader_voices: () => ({ data: { name: "Priya", role: "COO", profile: "Short, direct, numbers first." } }) } }],
   ["image_prompts", { piece_id: PIECE }, WRITTEN],
@@ -73,10 +87,10 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],
 ];
 
-const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_build", "outline_structure", "section_draft", "section_draft_single", "section_revise", "section_revise_single", "prose_check", "image_prompts"]);
+const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_build", "outline_structure", "section_draft", "section_draft_single", "section_revise", "section_revise_single", "beats_suggest", "section_draft_beats", "section_revise_beats", "prose_check", "image_prompts"]);
 
 for (const [name, extra, opts] of CASES) {
-  const task = name.replace(/_(section|outline|final|single)$/, "");
+  const task = name.replace(/_(section|outline|final|single|beats|post)$/, "");
   Deno.test(`ai prompt: ${name} sends the same text to the model`, async () => {
     signIn(USER);
     const w = await world({ provider: "openai", ...opts });
@@ -118,3 +132,16 @@ for (const task of ["outline_suggest", "outline_build", "outline_structure"]) {
     assert.match(sent, /<voice_memory>.*Frame sub-headings as direct questions/);
   });
 }
+
+Deno.test("ai prompt: a post is planned and written from its beats, with no headings and 1 to 3 scope points", async () => {
+  const golden = (n: string) => Deno.readTextFile(new URL(`${n}.json`, GOLDEN));
+  assert.match(await golden("contract_suggest_post"), /Propose 1 to 3 points/);
+  for (const n of ["section_draft_beats", "section_revise_beats", "fact_check_beats"]) {
+    const sent = await golden(n);
+    assert.match(sent, /Beats, in order:\\n- Hook: The audit that took 3 weeks/, n);
+    assert.match(sent, /<approved_research>/, n);
+    assert.doesNotMatch(sent, /<section_research>\\n/, n);
+  }
+  for (const n of ["section_draft_beats", "section_revise_beats"]) assert.match(await golden(n), /Write no headings at all/, n);
+  assert.match(await golden("beats_suggest"), /<beats>\\n1\. Hook: The audit that took 3 weeks/);
+});

@@ -7,7 +7,7 @@ import { type OutlineRowDb, type Piece, sectionTexts, contextFor, on, requireSte
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { outlinePrefix } from "../../_shared/assemble.ts";
-import { BLOCK_TYPES, cleanBlocks, LEVEL_DEPTHS, normaliseLevels } from "../../_shared/outline.ts";
+import { BLOCK_TYPES, cleanBlocks, isOneSection, LEVEL_DEPTHS, normaliseLevels } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { type ThreadRow, describeThread, wantsWeb, webBlock, webLookup } from "../chat.ts";
 import { COMPANY_RULES_NOTE, str, obj, list, pieceFor, task } from "./common.ts";
@@ -180,7 +180,7 @@ const outlineBuildSchema = obj({
 
 export async function prepareOutlineBuild(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
-  requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Outline");
+  requireStep(piece, !isOneSection(setting<string>(piece, "outline.mode")), "Outline");
   const { data: row } = await admin.from("pieces").select("stage, outline_confirmed_at").eq("id", piece.id).single();
   if (row?.stage !== "outline" || row.outline_confirmed_at) throw new UserError("The outline can be built while it is open.");
   // Wiring: brief, contract, analysis, approved research, core voice, format profile, voice memory (for headings and structure).
@@ -271,7 +271,7 @@ function outlineText(secs: { position: number; heading: string; purpose: string;
 
 export async function prepareStructure(userId: string, body: AiBody): Promise<Prepared> {
   const piece = await pieceFor(userId, body);
-  requireStep(piece, setting<string>(piece, "outline.mode") !== "off", "Section structure");
+  requireStep(piece, !isOneSection(setting<string>(piece, "outline.mode")), "Section structure");
   if (piece.stage !== "outline") throw new UserError("Structure is planned while the outline is open.");
   const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "position, heading, purpose, structure");
   if (!secs?.length) throw new UserError("Save an outline first.");
