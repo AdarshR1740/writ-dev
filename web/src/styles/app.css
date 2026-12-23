@@ -302,8 +302,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pencil); ou
 .page-head { display: grid; gap: 6px; }
 .page-head h1 { font-size: 24px; }
 .eyebrow { font: 500 13px var(--font-ui); color: var(--faint); }
-.eyebrow a { color: var(--muted); text-decoration: none; }
-.eyebrow a:hover { text-decoration: underline; }
+/* The underline stays: colour alone does not mark a link inside text (axe checks this). */
+.eyebrow a { color: var(--muted); }
 .eyebrow .id, .count-chip { font: 500 12px var(--font-mono); color: var(--ink); background: var(--sunken); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
 .lede { display: grid; gap: 4px; }
 details.how summary { cursor: pointer; font-size: 13px; color: var(--muted); width: fit-content; }
@@ -748,11 +748,13 @@ ol.expectations li textarea { min-height: 56px; font: 15px/1.5 var(--font-doc); 
   cursor: default;
 }
 .research.expanded { background: var(--surface); padding: 16px 18px; gap: 11px; }
-.research.rejected:not(.expanded) { opacity: 0.6; }
+/* Grey text, not a faded card: fading drops the text below the readable contrast. */
+.research.rejected:not(.expanded) { background: var(--paper); }
 .research.focused { border-color: var(--pencil); border-left-width: 3px; padding-left: 16px; box-shadow: 0 0 0 3px var(--pencil-soft); }
 .research:focus { outline: none; }
 .research:focus-visible { outline: 2px solid var(--pencil); outline-offset: 3px; border-radius: 8px; }
 .research .claim { font: 500 15px/1.45 var(--font-doc); }
+.research.rejected:not(.expanded) .claim { color: var(--muted); }
 .research.expanded .claim { font: 600 16px/1.45 var(--font-doc); }
 .research .claim-open { border: 0; padding: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .research .claim-open:hover { color: var(--pencil); }
