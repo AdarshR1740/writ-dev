@@ -44,6 +44,8 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   if (!data) return <Loading />;
   const { sections, contract } = data;
   if (sections.length === 0) return <p className="notice">This piece has no sections. Reopen the outline and add some.</p>;
+  // One section: no list to choose from, so the text has the whole page.
+  const single = sections.length === 1;
   const showAll = selected === "all";
   const showDraft = selected === "draft";
   const current = sections.find((s) => s.id === selected) ?? sections.find((s) => s.status !== "written") ?? sections[0];
@@ -84,7 +86,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
         <span className="small">
           {allWritten
             ? <><strong>Writing is complete.</strong> You can still reopen a section to edit it.</>
-            : <>{writtenCount} of {sections.length} sections written</>}
+            : single ? "Not marked as written yet" : <>{writtenCount} of {sections.length} sections written</>}
         </span>
         <span className="spacer" />
         <button type="button" className="btn btn-primary btn-small" disabled={busyRun}
@@ -94,13 +96,11 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
         </button>
       </div>
     )}
-    <div className={`writing${sections.length === 1 && recipe.outline.mode === "off" ? " single" : ""}`}>
-      <nav className="section-nav" aria-label="Sections">
-        {sections.length > 1 && (
-          <p className="small faint section-progress" aria-live="polite">
-            {sections.filter((s) => s.status === "written").length} of {sections.length} written
-          </p>
-        )}
+    <div className={`writing${single ? " single" : ""}`}>
+      {!single && <nav className="section-nav" aria-label="Sections">
+        <p className="small faint section-progress" aria-live="polite">
+          {writtenCount} of {sections.length} written
+        </p>
         {sections.some((s) => s.points) && (
           <button type="button" className={`section-link${showAll ? " active" : ""}`} disabled={busyRun} onClick={() => setSelected("all")}>
             <span className="dot" />
@@ -128,14 +128,14 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
             </span>
           </button>
         ))}
-      </nav>
+      </nav>}
       <div className="stack-lg" style={{ minWidth: 0 }}>
         {aiWriting ? (
           <AiWritePanel
             sections={sections}
             onRunningChange={setAiRunning}
             onProgress={refresh}
-            onFinished={() => { refresh(); setAiWriting(false); setSelected("draft"); }}
+            onFinished={() => { refresh(); setAiWriting(false); setSelected(single ? sections[0].id : "draft"); }}
             onBack={() => { setAiWriting(false); setSelected("start"); }}
           />
         ) : showDraft && !preparing ? (

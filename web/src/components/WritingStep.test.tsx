@@ -19,12 +19,12 @@ vi.mock("./SectionPrep", async (orig) => {
   const real = await orig<typeof import("./SectionPrep")>();
   return {
     ...real,
-    AiWritePanel: () => null,
+    AiWritePanel: ({ onFinished }: { onFinished: () => void }) => <button type="button" onClick={onFinished}>finish AI run</button>,
     DraftOverview: () => <div data-testid="overview" />,
     FullDraft: () => <div data-testid="full-draft" />,
     PointsList: () => null,
     PreparePanel: () => <div data-testid="prepare" />,
-    StartChoice: () => <div data-testid="start-choice" />,
+    StartChoice: ({ onAi }: { onAi: () => void }) => <div data-testid="start-choice"><button type="button" onClick={onAi}>use AI</button></div>,
   };
 });
 vi.mock("./LockBanner", () => ({
@@ -62,7 +62,7 @@ const piece = (over: Partial<Piece> = {}): Piece => ({
 });
 
 /** `serverText` is what a read of one section's content returns; `rows` are the sections of the piece. */
-function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updateError?: string; rpc?: (n: string) => Answer | undefined } = {}) {
+function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updateError?: string; rpc?: (n: string) => Answer | undefined } = {}, scope: Contract = contract) {
   const db = fakeDb((q) => {
     if (q.table === "piece_sections") {
       const names = q.calls.map((c) => c.name);
@@ -71,7 +71,7 @@ function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updat
       return { data: rows };
     }
     if (q.table === "pieces") return { data: [{ id: "p1" }] };
-    if (q.table === "piece_contracts") return { data: contract };
+    if (q.table === "piece_contracts") return { data: scope };
     return { data: [] };
   }, (n) => opts.rpc?.(n));
   return db;
@@ -112,6 +112,63 @@ describe("WritingStep", () => {
     expect(await screen.findByText("1 of 2 sections written")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Send to/ }));
     expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a piece with one section and an outline step", () => {
+    const withOutline = () => piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } });
+    const two = [section({ content: "x" }), section({ id: "b", position: 2, heading: "Second" })];
+
+    it("has no section list and no card above the editor", async () => {
+      setup([section({ content: "Text", purpose: "Shows the cause" })]);
+      render(<WritingStep piece={withOutline()} onChanged={() => {}} onContinue={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+      expect(screen.queryByText("Section 1 of 1")).toBeNull();
+      expect(screen.getByText("Not marked as written yet")).toBeTruthy();
+    });
+
+    it("keeps the list, the card and the old button words for two sections", async () => {
+      setup(two);
+      render(<WritingStep piece={withOutline()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(screen.getByRole("navigation", { name: "Sections" })).toBeTruthy();
+      expect(screen.getByText("Section 1 of 2")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Mark section written" })).toBeTruthy();
+    });
+
+    it("shows the purpose and what it owes the reader in the points panel", async () => {
+      setup([section({ content: "Text", purpose: "Shows the cause", expectation_ids: ["e1"] })], {}, { ...contract, expectations: [{ id: "e1", text: "Explain the cause" }] });
+      render(<WritingStep piece={withOutline()} onChanged={() => {}} />);
+      const panel = await screen.findByRole("complementary", { name: /Talking points/ });
+      expect(panel.textContent).toContain("Shows the cause");
+      expect(panel.textContent).toContain("Explain the cause");
+      fireEvent.click(screen.getByRole("button", { name: "Hide points and sources" }));
+      expect(screen.queryByText("Shows the cause")).toBeNull();
+    });
+
+    it("keeps the card while the section is still being researched", async () => {
+      setup([section({ status: "research" })]);
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      expect(await screen.findByRole("heading", { name: "Why plans fail" })).toBeTruthy();
+    });
+
+    const points = { titles: [], points: [], extra_sub_sections: [], thin: [] } as unknown as Section["points"];
+    it("opens the editor after an AI run", async () => {
+      setup([section({ points })]);
+      render(<WritingStep piece={withOutline()} onChanged={() => {}} />);
+      fireEvent.click(await screen.findByRole("button", { name: "use AI" }));
+      fireEvent.click(await screen.findByRole("button", { name: "finish AI run" }));
+      expect(await screen.findByLabelText("Section text")).toBeTruthy();
+      expect(screen.queryByTestId("full-draft")).toBeNull();
+    });
+
+    it("still opens the complete draft after an AI run on two sections", async () => {
+      setup([section({ points }), section({ id: "b", position: 2, points })]);
+      render(<WritingStep piece={withOutline()} onChanged={() => {}} />);
+      fireEvent.click(await screen.findByRole("button", { name: "use AI" }));
+      fireEvent.click(await screen.findByRole("button", { name: "finish AI run" }));
+      expect(await screen.findByTestId("full-draft")).toBeTruthy();
+    });
   });
 
   it("says writing is complete when every section is written", async () => {
@@ -242,7 +299,7 @@ describe("WritingStep", () => {
     render(<WritingStep piece={piece()} onChanged={onChanged} />);
     await screen.findByLabelText("Section text");
     type("Final words");
-    fireEvent.click(screen.getByRole("button", { name: "Mark section written" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as written" }));
     await waitFor(() => expect(db.rpcs).toEqual([{ name: "complete_section", args: { target_section: "s1" } }]));
     expect(updates(db)).toEqual([{ content: "Final words" }]);
     expect(onChanged).toHaveBeenCalled();
@@ -252,7 +309,7 @@ describe("WritingStep", () => {
     setup([section()]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
     await screen.findByLabelText("Section text");
-    expect((screen.getByRole("button", { name: "Mark section written" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Mark as written" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("does not mark written, and says why, when the lock is lost", async () => {
@@ -261,7 +318,7 @@ describe("WritingStep", () => {
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
     await screen.findByLabelText("Section text");
     type("Words");
-    fireEvent.click(screen.getByRole("button", { name: "Mark section written" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as written" }));
     expect(await screen.findByText(/Someone else is editing this section/)).toBeTruthy();
     expect(db.rpcs).toHaveLength(0);
   });
@@ -270,7 +327,7 @@ describe("WritingStep", () => {
     setup([section({ content: "Text" })], { rpc: () => ({ error: { message: "section_not_ready" } }) });
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
     await screen.findByLabelText("Section text");
-    fireEvent.click(screen.getByRole("button", { name: "Mark section written" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as written" }));
     expect(await screen.findByText(/section_not_ready/)).toBeTruthy();
   });
 
@@ -350,6 +407,6 @@ describe("WritingStep", () => {
     setup([section()]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
     await screen.findByLabelText("Section text");
-    expect((screen.getByRole("button", { name: "Delete section" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Delete section" })).toBeNull();
   });
 });

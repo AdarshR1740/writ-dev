@@ -854,7 +854,8 @@ ul.memory li { display: flex; gap: 8px; align-items: center; padding: 12px 14px;
 .number-label input { width: 72px; padding: 4px 8px; }
 .recipe-control.has-issue { border-left: 2px solid var(--danger); padding-left: 8px; }
 .writing.single { grid-template-columns: 1fr; }
-.writing.single .section-nav { display: none; }
+/* The text keeps a readable line length on the full-width page. Padding, not a width, so a click beside the text still lands in it. */
+.writing.single .rich-body .ProseMirror { padding-right: max(20px, calc(100% - 820px)); }
 .check-label { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
 .check-label input[type="checkbox"] { margin-top: 3px; }
 
