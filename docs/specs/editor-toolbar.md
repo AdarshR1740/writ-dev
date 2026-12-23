@@ -10,7 +10,7 @@ The section editor has the text tools a writer expects from Google Docs, and wha
 2. Lists inside lists, quotes, underline, strikethrough and H5 in the Complete draft view, the signed-off view, and the HTML, Markdown and Word exports.
 3. Heading levels that depend on the format: a one-section format has the piece's title (H1) above the text.
 
-Not in scope: text alignment and indented paragraphs (Markdown cannot hold them), text colour and fonts, find and replace.
+Not in scope: text alignment and indented paragraphs (Markdown cannot hold them), text colour and fonts. Find and replace came later: `find-replace.md`.
 
 ## Acceptance criteria
 1. The style menu offers normal text and only the headings the section may use: H2 to H5 in a one-section format, H3 to H5 in a section, H4 and H5 in a sub-heading. The format's outline setting decides, not the number of sections.
