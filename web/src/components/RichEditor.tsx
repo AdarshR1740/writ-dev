@@ -205,7 +205,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   value: string;
   onChange: (markdown: string) => void;
   readOnly?: boolean;
-  /** The headings the style menu offers (see lib/headingRule.ts). */
+  /** The headings the style menu offers (see lib/headingRule.ts). None: no style menu, unless the text already has a heading to turn back into text. */
   headings?: HeadingLevel[];
   placeholder?: string;
   label: string;
@@ -339,9 +339,9 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
       {!readOnly && (
         <div className="rich-top">
           <div className="rich-toolbar" role="toolbar" aria-label="Formatting">
-            <StyleMenu current={state?.heading ?? 0} headings={headings} disabled={inTable}
+            {(headings.length > 0 || Boolean(state?.heading)) && <><StyleMenu current={state?.heading ?? 0} headings={headings} disabled={inTable}
               onPick={(level) => (level ? chain().setHeading({ level }).run() : chain().command(headingsToText).run())} />
-            <span className="rich-sep" aria-hidden="true" />
+            <span className="rich-sep" aria-hidden="true" /></>}
             {tool(state?.bold ?? false, "Bold (Ctrl+B)", () => chain().toggleBold().run(), <strong>B</strong>)}
             {tool(state?.italic ?? false, "Italic (Ctrl+I)", () => chain().toggleItalic().run(), <em>I</em>)}
             {tool(state?.underline ?? false, "Underline (Ctrl+U)", () => chain().toggleUnderline().run(), <u>U</u>)}

@@ -370,6 +370,39 @@ describe("WritingStep", () => {
     expect(pieceUpdates(db)).toEqual([{ title: "Plan by the week" }]);
   });
 
+  describe("a post planned in beats", () => {
+    const post = () => piece({ recipe: { base: "short_form", outline: { mode: "beats", template: ["Hook"] }, sections: { research: false, brief: false } } });
+    const row = (over: Partial<Section> = {}) => section({ heading: "Weekly planning", structure: [{ type: "beat", name: "Hook", note: "The audit" }] as unknown as Section["structure"], ...over });
+
+    it("starts with the choice of how to write, with nothing to prepare", async () => {
+      setup([row()]);
+      render(<WritingStep piece={post()} onChanged={() => {}} />);
+      expect(await screen.findByTestId("start-choice")).toBeTruthy();
+      expect(screen.queryByTestId("prepare")).toBeNull();
+    });
+
+    it("shows the beats beside the text, and no section list", async () => {
+      setup([row({ content: "Text" })]);
+      render(<WritingStep piece={post()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+      if (!screen.queryByText("Beats")) fireEvent.click(screen.getByRole("button", { name: "Show points and sources" }));
+      expect(screen.getByRole("heading", { name: "Beats" })).toBeTruthy();
+      expect(screen.getByText("Hook").parentElement!.textContent).toBe("Hook: The audit");
+      expect(screen.queryByText("Planned structure")).toBeNull();
+    });
+
+    it("changes the piece title and the section heading together, so the export has one title", async () => {
+      const db = setup([row({ content: "Text" })]);
+      render(<WritingStep piece={post()} onChanged={() => {}} />);
+      const h = await screen.findByLabelText("Title (H1)");
+      fireEvent.change(h, { target: { value: "Plan by the week" } });
+      fireEvent.blur(h);
+      await waitFor(() => expect(updates(db)).toEqual([{ heading: "Plan by the week" }]));
+      expect(pieceUpdates(db)).toEqual([{ title: "Plan by the week" }]);
+    });
+  });
+
   it("asks which title to keep when an older one-section piece has two", async () => {
     const db = setup([section({ heading: "Why plans fail" })]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);

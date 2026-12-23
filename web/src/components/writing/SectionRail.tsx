@@ -1,4 +1,5 @@
 import { BLOCK_LABELS, type Expectation, type ResearchItem, type Section } from "../../lib/types";
+import { beatsOf } from "../../lib/beats";
 import { PointsList } from "../SectionPrep";
 import { ItemList } from "./ItemList";
 
@@ -7,6 +8,7 @@ export type AboutSection = { purpose: string; owed: Expectation[] };
 
 /** The prepared points, brief, planned structure and approved research beside the text, so the section can be written without leaving the screen. */
 export function SectionRail({ section, items, number, about }: { about?: AboutSection; section: Section; items: ResearchItem[] | null; number: (id: string | null) => number }) {
+  const beats = beatsOf(section.structure);
   return (
   <aside className="rail brief-rail" aria-label="Talking points, brief and research">
     {about?.purpose && <><h3>What this piece is for</h3><p className="small">{about.purpose}</p></>}
@@ -25,7 +27,13 @@ export function SectionRail({ section, items, number, about }: { about?: AboutSe
         ))}
       </ul>
     )}
-    {(section.structure ?? []).length > 0 && (
+    {beats.length > 0 && (
+      <>
+        <h3>Beats</h3>
+        <ol className="brief-view">{beats.map((b) => <li key={b.id}><span><strong>{b.name}</strong>: {b.note}</span></li>)}</ol>
+      </>
+    )}
+    {beats.length === 0 && (section.structure ?? []).length > 0 && (
       <>
         <h3>Planned structure</h3>
         <ol className="brief-view">

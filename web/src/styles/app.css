@@ -1387,4 +1387,7 @@ p.scope-question { margin: 8px 0 0; }
 .scope-edit textarea { flex: 1; min-width: 0; font: 15px/1.5 var(--font-doc); }
 .scope-part textarea { min-height: 0; padding: 8px 12px; resize: none; }
 .scope-grip { flex: none; padding: 6px 4px; letter-spacing: -2px; color: var(--muted); cursor: grab; user-select: none; }
+.beats-edit > li { align-items: flex-start; }
+.beat-name { flex: none; width: 160px; display: grid; gap: 4px; }
+.beats-edit .scope-grip { padding-top: 10px; }
 .scope-remove { flex: none; font-size: 18px; line-height: 1; }

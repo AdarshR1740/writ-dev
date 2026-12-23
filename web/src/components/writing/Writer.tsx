@@ -158,7 +158,7 @@ export function Writer({ piece, section, recipe, onChanged, onNext, nextDisabled
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
   const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${isTitle && !twoTitles ? "" : `${headingLine(s)}\n\n`}${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
 
-  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (items ?? []).length > 0
+  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (section.structure ?? []).length > 0 || (items ?? []).length > 0
     || Boolean(about?.purpose) || (about?.owed.length ?? 0) > 0;
 
   return (
