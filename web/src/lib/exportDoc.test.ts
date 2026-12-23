@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyHtml, documentHtml, fileName, inlineHtml, markdown, toBlocks, type ExportPiece } from "./exportDoc";
+import { bodyHtml, documentHtml, docxBlob, fileName, inlineHtml, markdown, toBlocks, type ExportPiece } from "./exportDoc";
 
 const piece: ExportPiece = {
   title: "Why twins stall",
@@ -61,6 +61,11 @@ describe("export", () => {
     expect(html).not.toContain("<h1>");
   });
 
+  it("links a source only to a web address", () => {
+    const html = bodyHtml({ ...piece, sources: [{ title: "Bad", url: "javascript:alert(1)", published: null }] });
+    expect(html).toContain("<li>Bad</li>");
+  });
+
   it("puts the meta title and description in the document head", () => {
     const doc = documentHtml({ ...piece, metaTitle: "Twins <stall>", metaDescription: 'Say "why"' });
     expect(doc).toContain("<title>Twins &lt;stall&gt;</title>");
@@ -90,5 +95,35 @@ describe("sub-headings (level 3 sections)", () => {
   });
   it("treats a section without a level as a main heading, as before", () => {
     expect(toBlocks(piece).filter((b) => b.kind === "h2").length).toBe(2);
+  });
+});
+
+describe("quotes, nested lists, underline and strikethrough", () => {
+  const rich: ExportPiece = {
+    title: "T",
+    sections: [{ heading: "T", content: "## Part\n\n1. one\n   1. a\n      1. i\n2. two\n\n> A <u>quote</u>\n\n##### Five\n\n~~old~~ R&amp;D\n\n1. again" }],
+  };
+  it("goes to HTML with the editor's numbering", () => {
+    expect(bodyHtml(rich).replace(/\n\s*/g, "")).toBe(
+      '<h2>Part</h2><ol><li>one<ol type="a"><li>a<ol type="i"><li>i</li></ol></li></ol></li><li>two</li></ol>'
+      + "<blockquote><p>A <u>quote</u></p></blockquote><h5>Five</h5><p><s>old</s> R&amp;D</p><ol><li>again</li></ol>");
+  });
+  it("goes to Markdown unchanged", () => {
+    expect(markdown(rich)).toBe(`# T\n\n${rich.sections[0].content}\n`);
+  });
+  it("goes to Word as real lists that restart, with levels, a quote and the marks", async () => {
+    const { default: JSZip } = await import("jszip");
+    const zip = await JSZip.loadAsync(await (await docxBlob(rich)).arrayBuffer());
+    const xml = await zip.file("word/document.xml")!.async("string");
+    const levels = [...xml.matchAll(/<w:ilvl w:val="(\d)"\/><w:numId w:val="(\d+)"\/>/g)].map((m) => [Number(m[1]), m[2]]);
+    expect(levels.map((l) => l[0])).toEqual([0, 1, 2, 0, 0]);
+    expect(levels[0][1]).toBe(levels[3][1]);
+    expect(levels[4][1]).not.toBe(levels[0][1]);
+    expect(xml).toContain("<w:u ");
+    expect(xml).toContain("<w:strike/>");
+    expect(xml).toContain("Heading4");
+    expect(xml).toMatch(/<w:pBdr><w:left /);
+    expect(xml).toContain("R&amp;D");
+    expect(await zip.file("word/numbering.xml")!.async("string")).toContain("lowerLetter");
   });
 });

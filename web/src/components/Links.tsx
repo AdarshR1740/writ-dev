@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { ResearchItem } from "../lib/types";
+import { parseBlocks, parseInline, URL_PART, type Block, type Inline } from "../lib/sectionMarkdown";
 
 /** A markdown link in the text, [label](https://…), with where it sits so one occurrence can be changed. */
 export interface TextLink {
@@ -9,8 +10,6 @@ export interface TextLink {
   end: number;
 }
 
-// A link address may hold one level of brackets, as in https://en.wikipedia.org/wiki/Foo_(bar).
-const URL_PART = String.raw`https?:\/\/(?:[^()\s]|\([^()\s]*\))+`;
 const LINK = new RegExp(String.raw`\[([^\]\n]+)\]\((${URL_PART})\)`, "g");
 
 /** Every markdown link in the text, in order. */
@@ -33,58 +32,43 @@ const host = (url: string) => {
 
 const same = (a: string, b: string) => a.replace(/\/$/, "") === b.replace(/\/$/, "");
 
-// Group 1 is a backslash-escaped character (the editor writes snake\_case and 2\*3), then a link, bold and italic.
-const INLINE = new RegExp(String.raw`\\([\\*_\[\]()#|~>+!.-])|\[([^\]\n]+)\]\((${URL_PART})\)|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*`, "g");
+/** Inline Markdown as React nodes. Only http(s) links become links; nothing is injected as HTML. */
+function renderInline(nodes: Inline[]): ReactNode[] {
+  return nodes.map((n, i) => {
+    if (n.kind === "text") return n.text;
+    if (n.kind === "link") return <a key={i} href={n.url} target="_blank" rel="noreferrer" title={n.url}>{renderInline(n.children)}</a>;
+    const Tag = n.kind;
+    return <Tag key={i}>{renderInline(n.children)}</Tag>;
+  });
+}
+const inline = (text: string) => renderInline(parseInline(text));
 
-/** Inline Markdown (links, bold, italic) as React nodes. Only http(s) links become links; nothing is injected as HTML. */
-function renderInline(text: string): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(INLINE)) {
-    const at = m.index ?? 0;
-    if (at > last) nodes.push(text.slice(last, at));
-    if (m[1]) nodes.push(m[1]);
-    else if (m[2]) nodes.push(<a key={at} href={m[3]} target="_blank" rel="noreferrer" title={m[3]}>{renderInline(m[2])}</a>);
-    else if (m[4]) nodes.push(<strong key={at}>{renderInline(m[4])}</strong>);
-    else nodes.push(<em key={at}>{renderInline(m[5])}</em>);
-    last = at + m[0].length;
+function renderBlock(b: Block, key: number): ReactNode {
+  if (b.kind === "ul" || b.kind === "ol") {
+    // The item's own text stays bare, as in a tight list; a second paragraph or a list under it is its own block.
+    const items = b.items.map((item, i) => <li key={i}>{item.map((x, j) => (j === 0 && x.kind === "p" ? <Fragment key={j}>{inline(x.text)}</Fragment> : renderBlock(x, j)))}</li>);
+    return b.kind === "ol" ? <ol key={key} start={b.start}>{items}</ol> : <ul key={key}>{items}</ul>;
   }
-  if (last < text.length) nodes.push(text.slice(last));
-  return nodes;
+  if (b.kind === "quote") return <blockquote key={key}>{b.blocks.map(renderBlock)}</blockquote>;
+  if (b.kind === "table") {
+    const [header, ...rows] = b.rows;
+    return (
+      <table key={key}>
+        <thead><tr>{header.map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead>
+        <tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{inline(c)}</td>)}</tr>)}</tbody>
+      </table>
+    );
+  }
+  const Tag = b.kind;
+  return <Tag key={key}>{inline(b.text)}</Tag>;
 }
 
-const isTableRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
-const isTableRule = (l: string) => /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-*:?\s*\|?\s*$/.test(l);
-// A cell can hold an escaped pipe (\|), which is not a cell boundary.
-const cells = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
-
 /**
- * A section's Markdown, shown as a document: headings, lists, tables, bold, italic and links (which open in a new tab).
- * Used where text is only read: the complete draft and the sign-off view.
+ * A section's Markdown, shown as a document: headings, lists, quotes, tables, text formatting and links (which open in a new
+ * tab). Used where text is only read: the complete draft and the sign-off view.
  */
 export function MarkdownView({ text }: { text: string }) {
-  const blocks = text.trim().split(/\n{2,}/).filter((b) => b.trim());
-  return (
-    <div className="linked-text">
-      {blocks.map((block, i) => {
-        const lines = block.split("\n");
-        const head = block.match(/^(#{2,4}) (.*)$/);
-        if (head && lines.length === 1) return head[1] === "####" ? <h4 key={i}>{renderInline(head[2])}</h4> : <h3 key={i}>{renderInline(head[2])}</h3>;
-        if (lines.every((l) => /^\s*[-*] /.test(l))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{renderInline(l.replace(/^\s*[-*] /, ""))}</li>)}</ul>;
-        if (lines.every((l) => /^\s*\d+[.)] /.test(l))) return <ol key={i}>{lines.map((l, j) => <li key={j}>{renderInline(l.replace(/^\s*\d+[.)] /, ""))}</li>)}</ol>;
-        if (lines.length >= 2 && lines.every(isTableRow) && isTableRule(lines[1])) {
-          const [header, , ...rows] = lines;
-          return (
-            <table key={i}>
-              <thead><tr>{cells(header).map((c, j) => <th key={j}>{renderInline(c)}</th>)}</tr></thead>
-              <tbody>{rows.map((r, j) => <tr key={j}>{cells(r).map((c, k) => <td key={k}>{renderInline(c)}</td>)}</tr>)}</tbody>
-            </table>
-          );
-        }
-        return <p key={i}>{renderInline(lines.join("\n"))}</p>;
-      })}
-    </div>
-  );
+  return <div className="linked-text">{parseBlocks(text).map(renderBlock)}</div>;
 }
 
 /** The text with its links as real, clickable links (opening in a new tab), paragraph by paragraph. */

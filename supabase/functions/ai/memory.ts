@@ -29,6 +29,8 @@ const numbered = (passages: Passage[]) =>
 export const plain = (s: string) => s
   .replace(/\[([^\]]+)\]\((?:https?:\/\/)[^)]+\)/g, "$1")
   .replace(/(\*\*|__)(.+?)\1/g, "$2")
+  .replace(/^[ \t]*(?:>[ \t]?)+/gm, "")
+  .replace(/<\/?u>|~~/g, "")
   .replace(/^#{1,6}\s+/gm, "")
   .replace(/^\s*[-*]\s+/gm, "• ")
   .replace(/\s+/g, " ")
