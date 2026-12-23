@@ -31,6 +31,8 @@ Not in scope: text alignment and indented paragraphs (Markdown cannot hold them)
    Test: `web/src/components/RichEditor.test.tsx`
 9. The end of the toolbar says "unsaved", "saving…" or "saved", and stays in view while the text scrolls. The same words stay under the text, by the word count. A read-only section has no toolbar, so there only the words under the text show.
    Test: `web/src/components/RichEditor.test.tsx`
+10. The table button opens a grid to pick the size, from 1 × 1 to 10 × 10 (columns × rows), by mouse or arrow keys and Enter. The first row is the header, because a Markdown table always has one. Escape and a click elsewhere close it.
+   Test: `web/src/components/RichEditor.test.tsx`
 
 ## Data
 No migration. Section text stays Markdown. Underline is stored as `<u>`, because Markdown has no mark for it.

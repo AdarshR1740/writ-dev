@@ -96,6 +96,66 @@ describe("RichEditor toolbar", () => {
   });
 });
 
+describe("Insert a table", () => {
+  const grid = () => screen.getByRole("button", { name: /^Insert this table/ });
+  const cell = (col: number, row: number) => grid().querySelector(`[data-col="${col}"][data-row="${row}"]`)!;
+  const size = (e: ReturnType<typeof open>) => [e.dom.querySelectorAll("tr").length, e.dom.querySelectorAll("tr:first-child > th").length, e.dom.querySelectorAll("td").length];
+
+  it("makes the table the pointer picks, with a header row, and grows the grid at its edge", () => {
+    const e = open("Alpha");
+    e.press(/^Insert a table/);
+    expect(cell(6, 1)).toBeNull();
+    fireEvent.mouseMove(cell(5, 2));
+    expect(screen.getByRole("status").textContent).toBe("5 × 2");
+    expect(cell(6, 1)).toBeTruthy();
+    fireEvent.mouseMove(cell(2, 4));
+    expect(cell(6, 1)).toBeNull();
+    fireEvent.click(cell(2, 4));
+    expect(size(e)).toEqual([4, 2, 6]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("works with the arrow keys and Enter, within its limits", () => {
+    const e = open("Alpha");
+    e.press(/^Insert a table/);
+    expect(document.activeElement).toBe(grid());
+    fireEvent.keyDown(grid(), { key: "ArrowLeft" });
+    for (let i = 0; i < 12; i += 1) fireEvent.keyDown(grid(), { key: "ArrowDown" });
+    expect(screen.getByRole("status").textContent).toBe("1 × 10");
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    // Enter on a button is a click on the button itself.
+    fireEvent.click(grid());
+    expect(size(e)).toEqual([10, 2, 18]);
+  });
+  it("closes on Escape without a table", () => {
+    const e = open("Alpha");
+    e.press(/^Insert a table/);
+    fireEvent.keyDown(grid(), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(e.now()).toBe("Alpha");
+  });
+  it("closes from its own button, which keeps the focus, and on a press anywhere else", () => {
+    const e = open("Alpha");
+    e.press(/^Insert a table/);
+    e.press(/^Insert a table/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Insert a table" }));
+    e.press(/^Insert a table/);
+    fireEvent.pointerDown(cell(2, 2));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.pointerDown(screen.getByRole("button", { name: /^Bold/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("keeps a table of only a header row", () => {
+    const e = open("Alpha");
+    e.press(/^Insert a table/);
+    fireEvent.click(cell(1, 1));
+    const text = e.now();
+    cleanup();
+    const again = open(text);
+    expect(again.dom.querySelectorAll("table")).toHaveLength(1);
+  });
+});
+
 describe("Find and replace", () => {
   const find = () => screen.getByLabelText("Find") as HTMLInputElement;
   const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
