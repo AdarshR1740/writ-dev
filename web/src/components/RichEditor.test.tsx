@@ -23,6 +23,14 @@ const pick = (name: string) => {
 };
 
 describe("RichEditor toolbar", () => {
+  it("says whether the text is saved", () => {
+    const view = (status: string) => <RichEditor value="Alpha" onChange={() => {}} label="Text" status={status} />;
+    const { rerender } = render(view("unsaved"));
+    const toolbar = screen.getByRole("toolbar", { name: "Formatting" });
+    expect(toolbar.textContent).toContain("unsaved");
+    rerender(view("saving…"));
+    expect(toolbar.textContent).toContain("saving…");
+  });
   it("offers only the headings it is given, and turns text into a heading and back", () => {
     const e = open("Alpha", [4, 5]);
     e.put("Alpha");

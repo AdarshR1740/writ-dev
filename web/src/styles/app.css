@@ -1118,6 +1118,8 @@ ol.points-list p { margin: 0; }
 .rich-find-count { min-width: 72px; color: var(--muted); }
 .find-match { background: var(--flag-soft); box-shadow: 0 1px 0 var(--flag); }
 .find-match.current { outline: 2px solid var(--flag); border-radius: 2px; }
+/* As wide as its longest word, so the toolbar does not shift as it changes. */
+.rich-status { margin-left: auto; min-width: 56px; text-align: right; color: var(--muted); }
 /* The editor has no outline of its own, so the frame shows where the cursor is. */
 .rich-body:focus-within { outline: 2px solid var(--pencil); outline-offset: 2px; }
 .rich-body .ProseMirror { min-height: 460px; padding: 18px 20px 32px; outline: none; font: 16px/1.65 var(--font-doc); color: var(--ink); }

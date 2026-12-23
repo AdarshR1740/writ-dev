@@ -133,7 +133,7 @@ const headingsToText: Command = ({ state, tr, dispatch }) => {
   return true;
 };
 
-export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4, 5], placeholder, label, handleRef }: {
+export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4, 5], placeholder, label, status, handleRef }: {
   /** The section's text, as Markdown. */
   value: string;
   onChange: (markdown: string) => void;
@@ -142,6 +142,8 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   headings?: HeadingLevel[];
   placeholder?: string;
   label: string;
+  /** Whether the text is saved, shown at the end of the toolbar, which stays in view while the text scrolls. */
+  status?: string;
   /** Lets the screen ask what is selected, or which part the cursor is in (for revising just that). */
   handleRef?: Ref<RichEditorHandle>;
 }) {
@@ -304,6 +306,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
                 <button type="button" className="rich-tool wide danger" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteTable().run()}>Delete table</button>
               </>
             )}
+            {status && <span className="rich-status small">{status}</span>}
           </div>
           {state?.find && <FindBox editor={editor} find={state.find} />}
         </div>
