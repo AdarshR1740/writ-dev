@@ -184,6 +184,14 @@ describe("ScopeStep, open", () => {
     expect(db.rpcs).toHaveLength(0);
   });
 
+  it("puts the cursor in a point that was just added", async () => {
+    setup({ confirmed_at: null });
+    await open();
+    const before = screen.getAllByLabelText(/^Point \d+$/).length;
+    click("+ Add point");
+    expect(document.activeElement).toBe(screen.getByLabelText(`Point ${before + 1}`));
+  });
+
   it("saves and then confirms", async () => {
     const { db, saved } = setup({ confirmed_at: null });
     const s = await open();

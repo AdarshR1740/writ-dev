@@ -48,6 +48,8 @@ export function ScopeStep({ piece, recipe, onAdvanced, onReopened, next }: {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The point just added: its box takes the cursor when it appears.
+  const [added, setAdded] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   // The point being dragged by its handle.
   // The conversation can take over the screen; the scope then shows as a compact bar.
@@ -215,7 +217,7 @@ export function ScopeStep({ piece, recipe, onAdvanced, onReopened, next }: {
                   <li key={e.id} {...drag.row(e.id)}>
                     <DragGrip {...drag.grip(e.id)} disabled={lockedOut} />
                     <span className="scope-n" aria-hidden="true">{i + 1}</span>
-                    <GrowTextarea value={e.text} disabled={lockedOut} onChange={(ev) => setExp(e.id, ev.target.value)} placeholder="e.g. A checklist to test whether your messaging is ready" aria-label={`Point ${i + 1}`} />
+                    <GrowTextarea value={e.text} autoFocus={e.id === added} onFocus={() => { if (e.id === added) setAdded(null); }} disabled={lockedOut} onChange={(ev) => setExp(e.id, ev.target.value)} placeholder="e.g. A checklist to test whether your messaging is ready" aria-label={`Point ${i + 1}`} />
                     <button type="button" className="btn btn-quiet btn-small scope-remove" disabled={lockedOut} aria-label={`Remove point ${i + 1}`} title="Remove"
                       onClick={() => setDraft({ ...draft, expectations: draft.expectations.filter((x) => x.id !== e.id) })}>×</button>
                   </li>
@@ -224,7 +226,7 @@ export function ScopeStep({ piece, recipe, onAdvanced, onReopened, next }: {
               <div>
                 <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut || draft.expectations.length >= maxExpectations}
                   title={draft.expectations.length >= maxExpectations ? `This format takes up to ${maxExpectations} points` : undefined}
-                  onClick={() => setDraft({ ...draft, expectations: [...draft.expectations, { id: newId(), text: "" }] })}>+ Add point</button>
+                  onClick={() => { const id = newId(); setAdded(id); setDraft({ ...draft, expectations: [...draft.expectations, { id, text: "" }] }); }}>+ Add point</button>
               </div>
             </div>
             <ErrorText>{actionError}</ErrorText>
