@@ -205,7 +205,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
           <button type="button" className="ask-button" onClick={() => { setAsking(true); setNavOpen(false); }} aria-expanded={asking}>
             <span aria-hidden="true">?</span> Ask Writ
-            <span className="small faint">your own material</span>
+            <span className="faint">your material</span>
           </button>
 
           <div className="nav-group">

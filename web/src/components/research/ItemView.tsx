@@ -18,17 +18,23 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
   const src = item.sources;
   // Items from cards added earlier may still carry a quote that repeats the statement.
   const shownQuote = item.card_id ? cardDetail(item.statement, item.quote) : item.quote;
-  const link =src?.url && item.quote
+  // A card's detail is our own note, not someone's words, so it gets no quote marks.
+  const quoteText = shownQuote && !item.card_id && !/^["“]/.test(shownQuote.trim()) ? `“${shownQuote.trim()}”` : shownQuote;
+  const quoteChecked = item.quote_status === "verified"
+    && <span className="tag ok" title="The model quoted it and we found it word for word in the source">✓ Quote checked</span>;
+  const link = src?.url && item.quote
     ? `${src.url}#:~:text=${encodeURIComponent(item.quote.split(" … ")[0].slice(0, 120))}`
     : src?.url ?? null;
   return (
-    <article id={`item-${item.id}`} className={`research ${item.status}${focused ? " focused" : ""}`} onClick={onFocus}>
+    <article id={`item-${item.id}`} className={`research ${item.status}${focused ? " focused" : ""}${expanded ? " expanded" : ""}`}
+      tabIndex={-1} aria-current={focused || undefined} onClick={onFocus}>
       <div className="row" style={{ gap: 6 }}>
         <span className="tag">{publisherOf(item)}</span>
         {item.status !== "unreviewed" && <span className={`tag ${item.status === "approved" ? "ok" : ""}`}>{item.status}</span>}
         {item.edited && <span className="tag">edited</span>}
+        {!expanded && quoteChecked}
         <span className="spacer" />
-        {!locked && editing === null && (
+        {!locked && expanded && editing === null && (
           <>
             <button type="button" className="btn btn-small" onClick={() => setEditing(item.statement)}>Edit</button>
             {item.status !== "rejected" && <button type="button" className="btn btn-small" onClick={() => onReview("rejected")}>Reject</button>}
@@ -38,7 +44,10 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
         )}
       </div>
       {editing === null ? (
-        <p className={`claim${expanded ? "" : " clamp"}`}>{item.statement}</p>
+        expanded || locked
+          ? <p className={`claim${expanded ? "" : " clamp"}`}>{item.statement}</p>
+          // The click reaches the card, which opens it.
+          : <button type="button" className="claim claim-open"><span className="claim clamp">{item.statement}</span></button>
       ) : (
         <div className="stack" style={{ gap: 8 }}>
           <CleanTextarea rows={3} value={editing} onChange={(e) => setEditing(e.target.value)} aria-label="Statement" autoFocus />
@@ -48,7 +57,7 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
           </div>
         </div>
       )}
-      {expanded && shownQuote && <blockquote className="quote">{shownQuote}</blockquote>}
+      {expanded && quoteText && <blockquote className="quote">{quoteText}</blockquote>}
       {item.quote_status === "unverified" && (
         <p className="small flag-text">This quote wasn't found word for word in the source. Open the source and check before approving.</p>
       )}
@@ -56,11 +65,11 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
         {item.card_id ? <span>From your insight cards</span> : link ? <a href={link} target="_blank" rel="noreferrer">{src?.title || src?.url}</a> : <span>{src?.title}</span>}
         {src?.published && <span>· {src.published}</span>}
         {item.secondary && <span className="tag flag">secondary: trace it to the original</span>}
-        {item.quote_status === "verified" && <span className="tag ok" title="The model quoted it and we found it word for word in the source">quote checked</span>}
+        {quoteChecked}
         {item.quote_status === "cited" && item.source_id && <span className="tag" title="The provider's citation API returned this passage">cited passage</span>}
         {src && !locked && (
-          <button type="button" className="btn btn-quiet btn-small" onClick={(e) => { e.stopPropagation(); onLibrary(!src.in_library); }}>
-            {src.in_library ? "In library ✓" : "Add source to library"}
+          <button type="button" className="btn btn-small" style={{ marginLeft: "auto" }} onClick={(e) => { e.stopPropagation(); onLibrary(!src.in_library); }}>
+            {src.in_library ? "In library ✓" : "+ Add to library"}
           </button>
         )}
       </div>}
