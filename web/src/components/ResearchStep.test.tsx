@@ -136,6 +136,7 @@ describe("ResearchStep", () => {
     fireEvent.keyDown(document.body, { key: "a" });
     await waitFor(() => expect(reviewCalls(db).length).toBe(1), { timeout: 5000 });
     // The next item opened by itself, so there is no need to move to it.
+    await waitFor(() => expect(document.activeElement?.id).toBe("item-b"), { timeout: 5000 });
     fireEvent.keyDown(document.body, { key: "r" });
     await waitFor(() => expect(reviewCalls(db).length).toBe(2), { timeout: 5000 });
     expect(reviewCalls(db)[0]).toMatchObject({ item: "a", decision: "approved" });
