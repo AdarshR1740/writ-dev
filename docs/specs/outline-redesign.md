@@ -208,7 +208,7 @@ State checks: it saves, it reopens, it clears, and the counts match the rows.
 In transit: HTTPS. At rest: as for the rest of the piece. The result is a judgement on the company's own outline, with the same sensitivity.
 
 ## Data changes
-One new migration, `20261223000000_outline_alignment.sql`:
+One new migration, `20261225000000_outline_alignment.sql`:
 - Adds `pieces.outline_alignment`.
 - Adds a function, `outline_basis(target_piece)`, that returns two fingerprints: one of the outline, one of the scope and brief. The app, the AI function and the connector all use it, so they always agree on "out of date". It answers only a member of the piece's company, or the server's own role, which it checks for by name. Execute is revoked from `public` and `anon`. The database test calls it as a member, as a member of another company, and signed out.
 - Recreates `guard_piece_locks` with the new column, so the outline lock protects it. `track_piece_versions` does not change: a check is not an edit, and counting it as one would make Claude's next save of the outline be refused.
