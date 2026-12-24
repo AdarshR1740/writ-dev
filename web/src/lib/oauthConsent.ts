@@ -10,7 +10,14 @@ const TRUSTED_CALLBACKS = [
   { host: "antigravity.google.com", path: "/oauth/callback" },
 ];
 
-export function isTrustedRedirect(uri: string): boolean {
+/**
+ * Claude Code signing in to an MCP server on this machine (mcp-server/README.md, "Run it locally"). Trusted only by the dev server:
+ * any program on a writer's computer can listen on a localhost port, so the built app must never accept it.
+ */
+const DEV_CALLBACK = "http://localhost:3118/callback";
+
+export function isTrustedRedirect(uri: string, dev: boolean = import.meta.env.DEV): boolean {
+  if (dev && uri === DEV_CALLBACK) return true;
   try {
     const u = new URL(uri);
     return u.protocol === "https:" && !u.username && !u.password && !u.port && TRUSTED_CALLBACKS.some((t) => u.hostname === t.host && u.pathname === t.path);

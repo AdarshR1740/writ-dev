@@ -58,6 +58,30 @@ The local stdio server (`node dist/index.js`) has no sign-in and its tools answe
 
 Then run the `onboarding` prompt for a guided tour, or ask Claude, for example: *"Use the write_section prompt for section … of SI-0012"*, or *"Show my Writ pieces."*
 
+## Run it locally
+
+To try changes to the server in Claude Code before they are deployed. It sits beside the hosted connector under its own name, `writ-local`, and signs in the same way. It works on the **real cloud data**, so make changes only on test pieces.
+
+Once:
+
+1. In the Supabase dashboard (Authentication, OAuth Apps), create an app named "Claude local": type **Public**, redirect URI `http://localhost:3118/callback`.
+2. Create `mcp-server/.env` (never in git) from `.env.example`, with `HOST=127.0.0.1`, `WRIT_PUBLIC_URL=http://localhost:3100`, the project's URL and anon key, and the new app's client ID in `WRIT_OAUTH_CLIENT_IDS`.
+3. Add it to Claude Code, from the repo folder:
+
+   ```bash
+   claude mcp add --transport http --client-id <client-id> --callback-port 3118 writ-local http://localhost:3100/mcp
+   ```
+
+4. Start the server (below) and the web app (`cd web && npm run dev`). In a new Claude Code session type `/mcp`, choose `writ-local` and sign in. Supabase opens the consent page at the project's Site URL, which is the live site, and the live site refuses a localhost address. Don't press Refuse: change the start of the address to `http://127.0.0.1:5173`, keep the rest, sign in to Writ if it asks, and press Allow there. Use the number, not `localhost`: Supabase answers "unauthorized request origin" to `localhost`. Only the dev server accepts the connector's return address.
+
+Each time:
+
+```bash
+npm run dev
+```
+
+It rebuilds and restarts the server after each edit in `src/`. A restart ends open sessions, so reconnect `writ-local` from `/mcp`.
+
 ## Formats and the workflow
 
 Every format gets the full blog workflow, with every step switched on: scope, research (with web search and the SERP landscape), the gap analysis, the outline (with its SEO and GEO check), section research and talking points, writing, the grammar, fact and contract checks, and a review of the whole draft. The writer decides which steps to follow in each piece, and Claude fast-forwards when told to. Claude runs the gap analysis and the checks itself, and saves the results in the same fields the web app uses, in the same shapes, so Writ shows them. They are advisory: none of them moves a stage. A section check is stamped with the section's text version, so the web app shows it as out of date once the text changes. The standard formats are switched on during onboarding. They come from `src/format-presets.ts`, which is **generated** from the Writ app's own presets (`node scripts/export-format-presets.mjs <path to the app repo>`). Each format keeps only what makes it that format: its brief fields (a case study's customer, a promotion's offer), a fixed outline's sections (carousels, threads, scripts, case study, webinar), the customer-approval check and its sign-off settings. The one step a fixed-outline format loses is the outline's AI thread, because the app's own rules say that needs a free outline. The script checks every recipe with the app's own validation. Run it again when the app's presets change.

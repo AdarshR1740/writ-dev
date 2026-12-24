@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
+    "dev": "node scripts/dev.mjs",
     "pretest": "npm run build",
     "test": "vitest run",
     "contract:update": "npm run build && node scripts/dump-contract.mjs > contract/mcp-contract.json",
