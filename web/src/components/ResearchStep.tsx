@@ -46,7 +46,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     return { items, pieceItems, library, cards };
   }, [piece.id, section?.id]);
 
-  // The open card, by id, because the list re-sorts as items are decided. Null opens the first one.
+  // The open card, by id, because the list re-sorts as items are decided. Null opens the first one, or none once locked.
   const [focusId, setFocusId] = useState<string | null>(null);
   // The card the writer moved to, until the keyboard focus has followed.
   const moveTo = useRef<string | null>(null);
@@ -69,7 +69,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
     const rank = { unreviewed: 0, approved: 1, rejected: 2 } as const;
     return [...(data?.items ?? [])].sort((a, b) => rank[a.status] - rank[b.status]);
   }, [data?.items]);
-  const focus = Math.max(0, ordered.findIndex((i) => i.id === focusId));
+  const focus = Math.max(locked ? -1 : 0, ordered.findIndex((i) => i.id === focusId));
   const openCard = useCallback((id: string | undefined) => {
     if (!id) return;
     moveTo.current = id;
@@ -189,7 +189,7 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
   });
 
   return (
-    <div className="workbench research-bench">
+    <div className={`workbench research-bench${locked ? " no-rail" : ""}`}>
       <div className="stack-lg">
         {lock.other && (
           <LockBanner holder={lock.other} what="the research" problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
@@ -271,9 +271,9 @@ export function ResearchStep({ piece, section, blocked, onAdvanced }: {
             <ItemView
               key={item.id}
               item={item}
-              focused={!locked && i === focus}
+              focused={i === focus}
               locked={locked}
-              onFocus={() => { if (!locked && i !== focus) openCard(item.id); }}
+              onFocus={() => { if (i !== focus) openCard(item.id); }}
               onReview={(d, s) => review(item, d, s)}
               onLibrary={(inLibrary) => item.source_id && act(async () => {
                 const r = await callFunction<{ in_library: boolean; saved_text?: boolean }>("research", {

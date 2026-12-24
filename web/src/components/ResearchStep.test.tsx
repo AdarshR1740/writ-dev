@@ -99,6 +99,26 @@ describe("ResearchStep", () => {
     expect(await screen.findByText(/wasn't found word for word in the source/)).toBeTruthy();
   });
 
+  it("does not tell the writer to check before approving once the item is approved", async () => {
+    setup([item({ quote_status: "unverified", status: "approved" })]);
+    show(piece({ stage: "outline" }));
+    expect((await screen.findByText(/wasn't found word for word/)).textContent).toMatch(/Check the source before you use it\.$/);
+  });
+
+  it("keeps finished research closed until a card is clicked, then shows it without review buttons", async () => {
+    setup([item({ id: "a", status: "approved" }), item({ id: "b", status: "approved", statement: "A second approved finding." })]);
+    show(piece({ stage: "outline" }));
+    await screen.findByText("Locked");
+    expect(openCardText()).toBeUndefined();
+    expect(screen.queryByText(/Stock-outs fell 18%/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "A second approved finding." }));
+    expect(openCardText()).toBe("A second approved finding.");
+    expect(screen.getByText(/Stock-outs fell 18%/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Acme case" })).toBeTruthy();
+    for (const name of ["Edit", "Reject", "Approve", "Undo", "+ Add to library"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(document.querySelector(".research-bench")?.classList.contains("no-rail")).toBe(true);
+  });
+
   it("approves an item with the review function, and shows it at once", async () => {
     const db = setup([item({ id: "a" })]);
     show(piece());
