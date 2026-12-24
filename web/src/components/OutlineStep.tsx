@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { errorMessage, supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
 import { type Contract, type Piece, type Section, type ThreadMessage } from "../lib/types";
@@ -19,7 +19,11 @@ import { createOutlineFlow, mergeSuggested, type SuggestedSection } from "../lib
 import { useStoppable } from "../lib/useStoppable";
 import { useDialogs } from "./Dialogs";
 
-type Props = { piece: Piece; onAdvanced: () => void; onChanged: () => void };
+type Props = {
+  piece: Piece; onAdvanced: () => void; onChanged: () => void;
+  /** The title or keyword that is being saved from the page header, or null. It cannot be changed any more once the outline is confirmed. */
+  headerSaving?: RefObject<Promise<void> | null>;
+};
 
 /** The Outline step: beats for a post, sections for everything else. */
 export function OutlineStep(props: Props) {
@@ -31,7 +35,7 @@ const blankRow = (level: 2 | 3): Draft => ({ key: key(), level, depth: "standard
 const named = (s: Draft) => s.heading.trim() !== "";
 
 /** The outline of a piece with sections: where it goes, section by section. What each section contains is decided when it is written. */
-function SectionsOutline({ piece, onAdvanced, onChanged }: Props) {
+function SectionsOutline({ piece, onAdvanced, onChanged, headerSaving }: Props) {
   const { confirm } = useDialogs();
   const { data, error, reload } = useLoad(async () => {
     const [contract, sections, thread, research] = await Promise.all([
@@ -226,6 +230,7 @@ function SectionsOutline({ piece, onAdvanced, onChanged }: Props) {
   const confirmOutline = () => act(async () => {
     // Leaving it out without a word would lose what was typed under it.
     if (now.current.some((s) => !named(s))) throw new Error("One section has no heading. Give it one, or remove it.");
+    await headerSaving?.current;
     if (isDirty()) await save(now.current);
     const { error: err } = await supabase.rpc("confirm_outline", { target_piece: piece.id });
     if (err) throw err;

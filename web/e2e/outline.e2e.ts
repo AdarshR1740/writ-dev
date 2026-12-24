@@ -96,3 +96,28 @@ test("a scope point as long as a sentence does not make the page wider than the 
   expect((await point.boundingBox())!.height).toBeGreaterThan(32);
   expect(await wide()).toBeLessThanOrEqual(0);
 });
+
+test("the title and keyword are edited in the page header, until the outline is confirmed", async ({ page }) => {
+  const id = await pieceAtOutline("Header test", ["Explain the cause"], [{ heading: "First", purpose: "Leads in", points: [1] }]);
+  await signIn(page);
+  await page.goto(`/pieces/${id}`);
+  await page.getByRole("button", { name: "Edit title" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
+  await expectNoSeriousA11yIssues(page);
+  await page.keyboard.type("A better title");
+  // A click elsewhere saves, and still does what it was for.
+  await page.getByText("Leads in").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("A better title");
+  await expect(page.getByLabel("Section 1 direction")).toBeFocused();
+  await page.getByRole("button", { name: /Edit the keyword/ }).click();
+  await page.keyboard.type("planning every week");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /planning every week/ })).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("A better title");
+  await page.getByRole("button", { name: "Confirm outline" }).click();
+  await expect(page.getByRole("button", { name: /Outline/ })).toBeVisible();
+  await page.getByRole("button", { name: /3\s*Outline/ }).click();
+  await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit title" })).toHaveCount(0);
+});

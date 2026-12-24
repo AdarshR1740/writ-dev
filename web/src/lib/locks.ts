@@ -55,6 +55,9 @@ const LOCK_WORDS: Record<LockScope, string> = {
   scope: "the scope", research: "the research", outline: "the outline", section: "this section", final: "the final checks and sign-off",
 };
 
+/** Someone else holds the lock, so nothing was written. */
+export class LockedError extends Error {}
+
 /**
  * For a one-off write outside the step that owns the lock (a scope point edited from the outline's check, a research item
  * approved there): takes the lock, runs the write, lets go. Someone else holding it means nothing is written and the writer is
@@ -84,7 +87,7 @@ async function takeAndRun<T>(pieceId: string, scope: LockScope, fn: () => Promis
     return fn(); // the lock can't be reached (the network): the database still refuses a write someone else's lock should stop
   }
   if (got !== "unavailable" && !got.ok) {
-    throw new Error(`${got.holder_label} is editing ${LOCK_WORDS[scope]}. Wait until they finish, or take over from that step.`);
+    throw new LockedError(`${got.holder_label} is editing ${LOCK_WORDS[scope]}. Wait until they finish, or take over from that step.`);
   }
   try {
     return await fn();

@@ -81,8 +81,8 @@ const rpcs = (db: ReturnType<typeof fakeDb>, name: string) => db.rpcs.filter((r)
 type Saved = { id: string; heading: string; purpose: string; level: number; expectation_ids: string[]; structure: unknown[] };
 const saves = (db: ReturnType<typeof fakeDb>) => rpcs(db, "save_outline").map((r) => (r.args as { sections: Saved[] }).sections);
 
-const show = (over: Partial<Piece> = {}, props: { onAdvanced?: () => void; onChanged?: () => void } = {}) =>
-  render(<OutlineStep piece={piece(over)} onAdvanced={props.onAdvanced ?? (() => {})} onChanged={props.onChanged ?? (() => {})} />);
+const show = (over: Partial<Piece> = {}, props: { onAdvanced?: () => void; onChanged?: () => void; headerSaving?: { current: Promise<void> | null } } = {}) =>
+  render(<OutlineStep piece={piece(over)} onAdvanced={props.onAdvanced ?? (() => {})} onChanged={props.onChanged ?? (() => {})} headerSaving={props.headerSaving} />);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(button(name));
 const menu = (row: string, item: string) => { click(`Actions for ${row}`); fireEvent.click(screen.getByRole("menuitem", { name: item })); };
@@ -222,7 +222,7 @@ describe("Create outline", () => {
     fireEvent.click(within(box).getByRole("button", { name: "Replace the outline" }));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(await screen.findByText("Reverted to your previous outline.")).toBeTruthy();
-    expect(screen.getByText("Why plans fail")).toBeTruthy();
+    expect(await screen.findByText("Why plans fail")).toBeTruthy();
     expect(saves(db)[1]).toMatchObject([{ heading: "Why plans fail", purpose: "Shows the cause", structure: [{ type: "answer", note: "plan" }] }]);
   });
 
@@ -490,6 +490,22 @@ describe("coverage and confirm", () => {
     click("+ Add a point");
     fireEvent.click(screen.getByRole("menuitem", { name: "Name the fix" }));
     expect(button(/0 of 2 points covered/)).toBeTruthy();
+  });
+
+  it("waits for a title that is being saved, and stays when that fails", async () => {
+    const db = setup(two());
+    const onAdvanced = vi.fn();
+    let fail!: (e: Error) => void;
+    const headerSaving = { current: new Promise<void>((_, no) => { fail = no; }) as Promise<void> | null };
+    show({}, { onAdvanced, headerSaving });
+    await screen.findByText("Why plans fail");
+    click("Confirm outline");
+    await act(async () => { fail(new Error("The title was not saved.")); });
+    expect((await screen.findByRole("alert")).textContent).toBe("The title was not saved.");
+    expect(rpcs(db, "confirm_outline")).toHaveLength(0);
+    headerSaving.current = Promise.resolve();
+    click("Confirm outline");
+    await waitFor(() => expect(onAdvanced).toHaveBeenCalled());
   });
 
   it("confirms with points still missing, and moves on", async () => {

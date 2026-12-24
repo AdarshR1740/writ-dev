@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
@@ -8,12 +8,14 @@ import { ErrorText, Loading } from "../components/ui";
 import { ScopeStep } from "../components/ScopeStep";
 import { ResearchStep } from "../components/ResearchStep";
 import { normalise, stagesFor } from "../lib/recipes";
+import { isOneSection } from "../lib/stepViews";
 import { LineagePanel, ReviewDue, ReviseDialog } from "../components/PieceHistory";
 import { OutlineStep } from "../components/OutlineStep";
 import { WritingStep } from "../components/WritingStep";
 import { ImagePromptsStep } from "../components/ImagePromptsStep";
 import { SignOffStep } from "../components/SignOffStep";
 import { PieceMenu } from "../components/PieceMenu";
+import { PieceTitle } from "../components/PieceTitle";
 
 export function PiecePage() {
   const { pieceId } = useParams();
@@ -22,6 +24,8 @@ export function PiecePage() {
     [pieceId],
   );
   const [view, setView] = useState<Stage | "image" | null>(null);
+  // The title or keyword that is being saved from the header, or null.
+  const titleSaving = useRef<Promise<void> | null>(null);
   const [revising, setRevising] = useState(false);
   // The Writing step is running something long (preparing the sections, or the AI writing them): stay on this step.
   const [runBusy, setRunBusy] = useState(false);
@@ -46,26 +50,25 @@ export function PiecePage() {
   }
   const current = stages.findIndex((s) => s.key === piece.stage);
   const shown = view ?? piece.stage;
+  // The title and keyword are part of planning the sections: they are fixed once the outline is confirmed. Beats have no such step.
+  const titleEditable = shown === "outline" && piece.stage === "outline" && !piece.outline_confirmed_at && !isOneSection(recipe.outline.mode);
   const writingDone = piece.stage === "writing" && (sectionStates?.length ?? 0) > 0 && sectionStates!.every((s) => s.status === "written");
 
   return (
     <div className="page piece-page">
       <div className="page-head">
         <span className="eyebrow"><Link to="/pieces">Write</Link> · <span className="id">{piece.code} v{piece.version}</span></span>
-        <div className="row" style={{ alignItems: "flex-start" }}>
-          <h1 style={{ flex: 1 }}>{piece.title}</h1>
-          <div className="row" style={{ gap: 6 }}>
-            {piece.stage === "done" && (
-              <>
-                <button type="button" className="btn" onClick={() => setRevising(true)}>Revise</button>
-                <Link to={`/repurpose/new?from=${piece.id}`} className="btn">Repurpose</Link>
-              </>
-            )}
-            <PieceMenu piece={piece} />
-          </div>
-        </div>
+        <PieceTitle piece={piece} editable={titleEditable} asksKeyword={recipe.brief.keyword} onSaved={reload} saving={titleSaving}>
+          {piece.stage === "done" && (
+            <>
+              <button type="button" className="btn" onClick={() => setRevising(true)}>Revise</button>
+              <Link to={`/repurpose/new?from=${piece.id}`} className="btn">Repurpose</Link>
+            </>
+          )}
+          <PieceMenu piece={piece} />
+        </PieceTitle>
         <p className="muted small">
-          {piece.primary_keyword && <><span>{piece.primary_keyword}</span> · </>}
+          {piece.primary_keyword && !titleEditable && <><span>{piece.primary_keyword}</span> · </>}
           {recipe.sections.research && <>{piece.section_timing === "up_front" ? "Section research up front" : "Section research one at a time"} · </>}started {formatDate(piece.created_at)}
           {piece.stage === "done" && !piece.revised_by && piece.review_due_at && new Date(piece.review_due_at) > new Date() && (
             <> · next review {formatDate(piece.review_due_at)}{piece.last_reviewed_at ? ` (last ${formatDate(piece.last_reviewed_at)})` : ""}</>
@@ -99,7 +102,11 @@ export function PiecePage() {
                 disabled={state === "later" || (runBusy && s.key !== shown)}
                 aria-current={shown === s.key ? "step" : undefined}
                 ref={shown === s.key ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
-                onClick={() => setView(s.key)}
+                onClick={() => {
+                  // A title that could not be saved stays on screen with the reason.
+                  if (titleSaving.current) titleSaving.current.then(() => setView(s.key), () => {});
+                  else setView(s.key);
+                }}
               >
                 <span className="stage-n">{i + 1}</span>
                 {s.label}
@@ -120,7 +127,7 @@ export function PiecePage() {
         />
       )}
       {shown === "research" && <ResearchStep piece={piece} onAdvanced={() => { setView(null); reload(); }} />}
-      {shown === "outline" && <OutlineStep piece={piece} onChanged={reload} onAdvanced={() => { setView(null); reload(); }} />}
+      {shown === "outline" && <OutlineStep piece={piece} headerSaving={titleSaving} onChanged={reload} onAdvanced={() => { setView(null); reload(); }} />}
       {shown === "writing" && (
         <WritingStep
           piece={piece}

@@ -1209,8 +1209,6 @@ ol.points-list p { margin: 0; }
 .prepare-steps li.doing .prepare-mark { color: var(--pencil); }
 /* A toolbar in a document header wraps under the title on a narrow screen instead of squeezing the buttons. */
 .doc-surface header { flex-wrap: wrap; row-gap: 8px; }
-.title-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
-@media (max-width: 720px) { .title-fields { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { ol.structure-list li { grid-template-columns: 1fr auto; } ol.structure-list li > .block-controls { grid-column: 2; } }
 
 /* Write: one search box, an In progress / Done switch, and the rest behind "Filters" */
@@ -1445,3 +1443,13 @@ textarea.outline-direction { min-height: 0; padding: 7px 10px; resize: none; }
 .outline-bar { position: sticky; bottom: 0; z-index: 5; }
 @media (max-width: 720px) { .outline-row.sub { margin-left: 24px; } }
 @media (pointer: coarse) { .outline-point button { width: 44px; height: 44px; margin: -10px -12px -10px 0; } }
+
+/* The title and keyword in the page header: text with a button, or a text box in the same place. */
+.edit-in-place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.edit-in-place > input[type="text"] { flex: 1 1 320px; min-width: 0; max-width: 640px; height: 28px; padding: 2px 8px; }
+.edit-in-place > .error { flex-basis: 100%; margin: 0; }
+.edit-title { flex: 1; min-height: 34px; }
+.edit-title h1 { min-width: 0; overflow-wrap: anywhere; }
+.edit-title > input[type="text"] { max-width: none; height: 34px; font: 600 20px/1.3 var(--font-ui); }
+.keyword-button { max-width: 100%; height: auto; min-height: 28px; white-space: normal; text-align: left; }
+.keyword-button strong { font-weight: 600; overflow-wrap: anywhere; }
