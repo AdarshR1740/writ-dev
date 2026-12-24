@@ -16,6 +16,7 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [analysis-and-outline](analysis-and-outline.md) | Replaced by outline-redesign. Keeps the few rules that still hold |
 | [outline-redesign](outline-redesign.md) | The new Outline step and its alignment check (written before the code; status in the file) |
 | [section-writing](section-writing.md) | Section research, brief, writing, checks |
+| [writing-redesign](writing-redesign.md) | The new Writing step: list, points beside the text, Run all, marked flags (written before the code; status in the file) |
 | [editor-toolbar](editor-toolbar.md) | The section editor's tools, heading levels by format |
 | [readable-drafts](readable-drafts.md) | Developed prose in AI drafts, reasons in talking points, the "Reads well" check |
 | [sign-off-and-provenance](sign-off-and-provenance.md) | Sign-off, provenance summary, locking a finished piece |
