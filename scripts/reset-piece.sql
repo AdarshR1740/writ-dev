@@ -27,6 +27,7 @@ begin
   update pieces
      set stage = 'contract',
          analysis = null,
+         outline_alignment = null,
          outline_confirmed_at = null,
          outline_seed = null,
          seo_geo_outline = null,

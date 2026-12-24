@@ -179,7 +179,7 @@ Test files that do not exist yet: `AlignmentCheck.test.tsx`, `alignment.test.ts`
 54. The Formats page no longer has the "Analysis" group, "SEO/GEO check on the outline", or "AI suggestions in a conversation" for the outline (every format with sections has it now). No setting replaces them. The scope's own conversation setting stays.
     Check: `web/src/components/RecipeEditor.test.tsx`
 55. Saved formats and pieces that still hold these settings open and save without an error. The app ignores the old values. No row in `formats` or `pieces` is changed by the migration.
-    Check: `web/src/lib/recipes.test.ts`, `18_outline_alignment.test.sql`
+    Check: `web/src/lib/recipes.test.ts`, and a read of the migration.
 56. The Prompts page no longer lists the prompts for the benchmark, its fixes, its re-check, "Improve section structure" and "Checks for an outline". It lists "Check the outline against the idea". A company's saved versions of removed prompts stay in the database, unused.
     Check: `supabase/functions/ai/index.test.ts`
 
@@ -212,9 +212,8 @@ One new migration, `20261223000000_outline_alignment.sql`:
 - Adds `pieces.outline_alignment`.
 - Adds a function, `outline_basis(target_piece)`, that returns two fingerprints: one of the outline, one of the scope and brief. The app, the AI function and the connector all use it, so they always agree on "out of date". It answers only a member of the piece's company, or the server's own role, which it checks for by name. Execute is revoked from `public` and `anon`. The database test calls it as a member, as a member of another company, and signed out.
 - Recreates `guard_piece_locks` with the new column, so the outline lock protects it. `track_piece_versions` does not change: a check is not an edit, and counting it as one would make Claude's next save of the outline be refused.
-- Recreates `default_recipe()` without the removed settings.
 
-Kept and unused, to be dropped in a later release: `pieces.analysis`, `pieces.seo_geo_outline`, `apply_alignment_fixes`, `undo_alignment_fixes`. `piece_sections.structure` and `depth` stay.
+Kept and unused, to be dropped in a later release: `pieces.analysis`, `pieces.seo_geo_outline`, `apply_alignment_fixes`, `undo_alignment_fixes`, and the removed settings in `default_recipe()`. That function gives new pieces with no format their workflow. The old server functions refuse a step whose setting is missing, so removing the settings now would break those pieces after a rollback (user decision, 24 Dec 2026). Until then, the test that compares `default_recipe()` with the app's default leaves these settings out. `piece_sections.structure` and `depth` stay.
 
 ## Risks
 - **Drafts become flat again** (decision 23). Criterion 47 must pass before release. To undo: restore the previous draft note; no data is involved.
