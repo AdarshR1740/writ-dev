@@ -38,3 +38,4 @@ Other decision files, written after the split, have no number.
 | | Production only for now | [production-only-for-now.md](production-only-for-now.md) |
 | | Licence: public repository, all rights reserved | [licence-and-public-repo.md](licence-and-public-repo.md) |
 | | UI redesign: Research step, sidebar, tabs and page position | [ui-redesign.md](ui-redesign.md) |
+| | Ship in rounds, and run the CI jobs locally first | [ship-in-rounds-and-local-checks.md](ship-in-rounds-and-local-checks.md) |

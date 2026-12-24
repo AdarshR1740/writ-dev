@@ -34,10 +34,11 @@
 - Local Docker stack (optional): `./scripts/dev.sh`. Reset its data with `./scripts/reset-dev-data.sh`.
 
 ## Test
+- All the CI jobs, in about a minute: `./scripts/check.sh` (needs Docker or Podman; CodeQL runs only on GitHub). Without the database and browser tests: `./scripts/check.sh --quick`.
 - Web: `cd web && npm run lint && npm run typecheck && npm test && npm run build`.
 - MCP server: `cd mcp-server && npm run lint && npm test`.
 - Edge functions: `deno check supabase/functions/*/index.ts && deno test --allow-env --allow-net=127.0.0.1,192.0.2.1 --allow-read=supabase/functions supabase/functions/`.
-- Database (needs Docker): `npx -y supabase@2.122.1 test db`. pgTAP files are in `supabase/tests/database/`.
+- Database (needs Docker or Podman): `npx -y supabase@2.122.1 test db`. pgTAP files are in `supabase/tests/database/`.
 - Browser tests: `cd web && npx playwright test` (local stack running).
 - Run the tests through the `test-runner` agent. Say plainly when a check could not run (for example no Docker).
 

@@ -58,7 +58,7 @@ You need Node 20 or newer and a free project at [supabase.com](https://supabase.
 
 ## Test
 
-CI runs these jobs on every pull request (`.github/workflows/ci.yml`). Run each by hand:
+CI runs these jobs on every pull request (`.github/workflows/ci.yml`). Run them all on your computer with `./scripts/check.sh` (needs Docker or Podman), or run each by hand:
 
 | Job | Covers | Command |
 |---|---|---|
