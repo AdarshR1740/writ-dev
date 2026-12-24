@@ -23,7 +23,7 @@ export function claimKeys(draft: Draft[], makeKey: () => string = key) {
 }
 
 export interface BuiltOutline {
-  sections: { heading: string; purpose: string; expectations: number[]; sub_headings?: { heading: string; purpose: string; depth: string }[] }[];
+  sections: { heading: string; purpose: string; expectations: number[]; sub_headings?: { heading: string; purpose: string }[] }[];
 }
 
 /** The AI's planned sections as editor rows. A section that is a set of items comes with a sub-heading for each, right after it. */
@@ -34,7 +34,7 @@ export function draftFromBuilt(built: BuiltOutline, expectations: Expectations, 
       expectation_ids: expectationIds(s.expectations, expectations), structure: [],
     },
     ...(canNest ? s.sub_headings ?? [] : []).map((h): Draft => ({
-      key: keyFor(h.heading), level: 3, depth: asDepth(h.depth), heading: h.heading, purpose: h.purpose, expectation_ids: [], structure: [],
+      key: keyFor(h.heading), level: 3, depth: "standard", heading: h.heading, purpose: h.purpose, expectation_ids: [], structure: [],
     })),
   ]);
 }
@@ -85,7 +85,7 @@ export const seoFailedNote = (fixed: number, e: unknown) =>
     ? `The outline is ready, and the AI made small changes for ${plural(fixed, "thing", "things")} the search and answer-engine checks found. The final check didn't finish (${errorMessage(e)}); use Run SEO & GEO Checks to see where it stands.`
     : `The outline is ready, but the search and answer-engine checks didn't finish (${errorMessage(e)}). Use Run SEO & GEO Checks to try again.`;
 
-export interface SuggestedSection { heading: string; purpose: string; expectations: number[]; level?: number; depth?: string }
+export interface SuggestedSection { heading: string; purpose: string; expectations: number[]; level?: number }
 
 /**
  * Merges an outline the chat suggested into the editor rows. Only what changed is updated: a section the AI left as it was
@@ -97,7 +97,7 @@ export function mergeSuggested(draft: Draft[], suggested: SuggestedSection[], ex
   const incoming = suggested.map((s, n) => {
     // The first section is always a main heading; sub-headings only in a free outline.
     const level: 2 | 3 = n > 0 && canNest && s.level === 3 ? 3 : 2;
-    return { level, depth: asDepth(s.depth), heading: s.heading, purpose: s.purpose, expectation_ids: level === 3 ? [] : expectationIds(s.expectations, expectations) };
+    return { level, heading: s.heading, purpose: s.purpose, expectation_ids: level === 3 ? [] : expectationIds(s.expectations, expectations) };
   });
   let changed = 0;
   // Each existing section is matched once, so two sections with the same heading stay two sections.
@@ -105,9 +105,9 @@ export function mergeSuggested(draft: Draft[], suggested: SuggestedSection[], ex
   const merged: Draft[] = incoming.map((inc) => {
     const old = draft.find((d) => !used.has(d.key) && norm(d.heading) === norm(inc.heading));
     if (old) used.add(old.key);
-    if (old && old.purpose.trim() === inc.purpose.trim() && sameSet(old.expectation_ids, inc.expectation_ids) && old.level === inc.level && old.depth === inc.depth) return old;
+    if (old && old.purpose.trim() === inc.purpose.trim() && sameSet(old.expectation_ids, inc.expectation_ids) && old.level === inc.level) return old;
     changed += 1;
-    return { ...inc, key: old?.key ?? makeKey(), structure: old?.structure ?? [] };
+    return { ...inc, depth: old?.depth ?? "standard", key: old?.key ?? makeKey(), structure: old?.structure ?? [] };
   });
   const dropped = draft.filter((d) => d.heading.trim() && !incoming.some((inc) => norm(inc.heading) === norm(d.heading))).length;
   const note = `Updated ${changed} of ${merged.length} sections${dropped ? ` and removed ${dropped}` : ""}. The others are untouched.`;

@@ -67,6 +67,18 @@ const ALIGNMENT: WorldOptions = {
     ],
   },
 };
+/** The Outline step with one approved finding and one search finding. The piece also has an old benchmark, which must not be sent. */
+const outlineWorld = (outline: Record<string, unknown>, sections: unknown = undefined): WorldOptions => ({
+  ...IN_OUTLINE, section: WRITTEN.section, piece: { ...IN_OUTLINE.piece, recipe: { ...RECIPE, outline } },
+  tables: {
+    piece_sections: (q) => (writeOf(q) || q.single ? undefined : { data: sections ?? ROWS }),
+    research_items: [
+      { id: "r1", statement: "Weekly planning cut stock-outs by 18%.", quote: "", source_type: "study", secondary: false, sources: { title: "Retail Ops 2026", url: "https://example.com/a" } },
+      { id: "r2", statement: "Ranking pages skip who owns the plan.", quote: "", source_type: "serp", secondary: false, sources: null },
+    ],
+  },
+});
+const CASE_STUDY = { mode: "fixed", template: ["The customer", "The problem", "The result"] };
 const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["alignment_check", { piece_id: PIECE }, ALIGNMENT],
   ["analysis", { piece_id: PIECE }, WRITTEN],
@@ -77,8 +89,10 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["seo_fix_outline", { ...base, scope: "outline" }, { ...IN_OUTLINE, section: WRITTEN.section }],
   ["seo_fix_final", { ...base, scope: "final", text: "Weekly planning cut stock-outs by 18%." }, WRITTEN],
   ["seo_geo_verify", { ...base, original: "Weekly planning cut stock-outs.", replacement: "Weekly planning cut stock-outs by 18%." }, { ...IN_OUTLINE, section: WRITTEN.section}],
-  ["outline_suggest", { piece_id: PIECE }, { ...IN_OUTLINE, section: WRITTEN.section}],
-  ["outline_build", { piece_id: PIECE }, { ...IN_OUTLINE, section: WRITTEN.section}],
+  ["outline_suggest", { piece_id: PIECE }, outlineWorld(RECIPE.outline)],
+  ["outline_suggest_template", { piece_id: PIECE }, outlineWorld(CASE_STUDY)],
+  ["outline_build", { piece_id: PIECE }, outlineWorld(RECIPE.outline)],
+  ["outline_build_template", { piece_id: PIECE }, outlineWorld(CASE_STUDY, [])],
   ["outline_structure", { ...base }, { ...IN_OUTLINE, section: WRITTEN.section}],
   ["section_brief", { ...base }, { ...WRITTEN, section: { ...WRITTEN.section, status: "brief" } }],
   ["section_points", { ...base }, WRITTEN],
@@ -101,10 +115,10 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],
 ];
 
-const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_build", "outline_structure", "section_draft", "section_draft_single", "section_revise", "section_revise_single", "beats_suggest", "section_draft_beats", "section_revise_beats", "prose_check", "image_prompts"]);
+const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_suggest_template", "outline_build", "outline_build_template", "outline_structure", "section_draft", "section_draft_single", "section_revise", "section_revise_single", "beats_suggest", "section_draft_beats", "section_revise_beats", "prose_check", "image_prompts"]);
 
 for (const [name, extra, opts] of CASES) {
-  const task = name.replace(/_(section|outline|final|single|beats|post)$/, "");
+  const task = name.replace(/_(section|outline|final|single|beats|post|template)$/, "");
   Deno.test(`ai prompt: ${name} sends the same text to the model`, async () => {
     signIn(USER);
     const w = await world({ provider: "openai", ...opts });
@@ -158,4 +172,18 @@ Deno.test("ai prompt: a post is planned and written from its beats, with no head
   }
   for (const n of ["section_draft_beats", "section_revise_beats"]) assert.match(await golden(n), /Write no headings at all/, n);
   assert.match(await golden("beats_suggest"), /<beats>\\n1\. Hook: The audit that took 3 weeks/);
+});
+
+Deno.test("ai prompt: the outline prompts ask for direction only, and get search findings as background (criteria 40 to 42)", async () => {
+  for (const n of ["outline_suggest", "outline_suggest_template", "outline_build", "outline_build_template"]) {
+    const sent = await Deno.readTextFile(new URL(`${n}.json`, GOLDEN));
+    assert.match(sent, /<search_background>\\n- Ranking pages skip who owns the plan\.\\n<\/search_background>/, n);
+    assert.doesNotMatch(sent, /\(serp\)/, n);
+    assert.match(sent, /never a list of sections to copy, and never a rule to follow/i, n);
+    assert.doesNotMatch(sent, /<analysis>|benchmark|depth/i, n);
+    assert.match(sent, /Never plan the form/, n);
+    assert.match(sent, /every contract expectation is served/, n);
+    assert.match(sent, /usually 4 to 8/, n);
+  }
+  assert.match(await Deno.readTextFile(new URL("outline_build_template.json", GOLDEN)), /<headings>\\n1\. The customer\\n2\. The problem\\n3\. The result/);
 });

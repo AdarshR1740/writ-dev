@@ -21,13 +21,13 @@ describe("claimKeys", () => {
 
 describe("draftFromBuilt", () => {
   const built = { sections: [
-    { heading: "A", purpose: "pa", expectations: [2, 9], sub_headings: [{ heading: "A1", purpose: "p1", depth: "deep" }] },
+    { heading: "A", purpose: "pa", expectations: [2, 9], sub_headings: [{ heading: "A1", purpose: "p1" }] },
     { heading: "B", purpose: "pb", expectations: [1] },
   ] };
   const keys = () => { let n = 0; return () => `k${++n}`; };
   it("puts sub-headings right after their section and maps expectation numbers to ids, dropping unknown ones", () => {
     const out = draftFromBuilt(built, expectations, true, keys());
-    expect(out.map((s) => [s.key, s.level, s.heading, s.depth])).toEqual([["k1", 2, "A", "standard"], ["k2", 3, "A1", "deep"], ["k3", 2, "B", "standard"]]);
+    expect(out.map((s) => [s.key, s.level, s.heading, s.depth])).toEqual([["k1", 2, "A", "standard"], ["k2", 3, "A1", "standard"], ["k3", 2, "B", "standard"]]);
     expect(out[0].expectation_ids).toEqual(["e2"]);
   });
   it("leaves out sub-headings when the outline cannot nest", () => {

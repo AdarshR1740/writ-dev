@@ -19,6 +19,8 @@ export type Block =
   | "analysis"
   | "outline"
   | "piece_items"
+  /** With "piece_items": the approved search findings go in a block of their own, as background, and not among the research. */
+  | "search_background"
   /** Approved research as numbered statements only: no source type or source name, for checks that must not weigh sources. */
   | "piece_items_plain"
   | "section_items"
@@ -218,8 +220,10 @@ Audience notes: ${piece.audience_notes || "(none)"}${
     }
   }
   if (blocks.includes("piece_items")) {
-    const items = await approvedItems(piece.id);
-    parts.push(`<approved_research>\n${itemsText(items) || "(none)"}\n</approved_research>`);
+    const all = await approvedItems(piece.id);
+    const found = blocks.includes("search_background") ? all.filter((i) => i.source_type === "serp") : [];
+    parts.push(`<approved_research>\n${itemsText(all.filter((i) => !found.includes(i))) || "(none)"}\n</approved_research>`);
+    if (found.length) parts.push(`<search_background>\n${found.map((i) => `- ${i.statement}`).join("\n")}\n</search_background>`);
   }
   if (blocks.includes("piece_items_plain")) {
     const items = await approvedItems(piece.id);
