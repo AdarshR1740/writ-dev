@@ -13,7 +13,7 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [insight-cards](insight-cards.md) | Insight and data cards, import and extraction |
 | [pieces-and-scope](pieces-and-scope.md) | Start a piece, scope step, delete a piece |
 | [piece-research](piece-research.md) | Web research, quotes, review, library |
-| [analysis-and-outline](analysis-and-outline.md) | Gap analysis, outline, sub-headings |
+| [analysis-and-outline](analysis-and-outline.md) | Replaced by outline-redesign. Keeps the few rules that still hold |
 | [outline-redesign](outline-redesign.md) | The new Outline step and its alignment check (written before the code; status in the file) |
 | [section-writing](section-writing.md) | Section research, brief, writing, checks |
 | [editor-toolbar](editor-toolbar.md) | The section editor's tools, heading levels by format |

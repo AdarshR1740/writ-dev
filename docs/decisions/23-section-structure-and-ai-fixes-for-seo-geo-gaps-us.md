@@ -1,5 +1,7 @@
 # §23. Section structure and AI fixes for SEO/GEO gaps (user requests)
 
+> **Changed on 24 Dec 2026** (see [ui-redesign.md](ui-redesign.md), "Outline step"). "Improve structure", the block editor and the AI fixes on the outline were removed. When a section has no saved plan, the draft prompt now chooses the form that suits the content, so that drafts do not become flat again. A saved plan is still used. The fixes on the finished piece stay.
+
 - **Problem:** with little human input, a piece came out as heading, short paragraph, heading, short paragraph.
   The outline only held a heading and a one-line purpose, the brief was fragments, and drafting was told to write
   plain prose, so nothing asked for lists, tables, steps or short standalone answers that search and answer engines

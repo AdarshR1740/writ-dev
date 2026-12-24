@@ -20,7 +20,7 @@ A writer can run the Writ workflow from Claude. Claude acts as the signed-in wri
    Test: `mcp-server/src/protocol.test.ts`
 6. Every tool and prompt has an entry in the reference, with plain words on what it does and when. Read-only tools are marked as reading. `mcp-server/docs/TOOLS.md` matches the live server.
    Test: `mcp-server/src/tool-docs.test.ts`
-7. The released tools and parameters keep working. Removing or narrowing one is caught.
+7. The released tools and parameters keep working. Removing or narrowing one is caught, unless it is in the list of deliberate breaks (`mcp-server/COMPATIBILITY.md`; version 0.3.0 removed the gap analysis and the outline's SEO and GEO check).
    Test: `mcp-server/src/contract.test.ts`
 8. Claude takes the edit lock for a write and refuses with the holder's name when someone else has it. It does not save over a step that changed after it read.
    Test: `mcp-server/src/levels.test.ts`
@@ -28,6 +28,9 @@ A writer can run the Writ workflow from Claude. Claude acts as the signed-in wri
    Test: same file (checkPiece).
 10. A redirect link is accepted only for Claude's own addresses.
     Test: `web/src/lib/oauthConsent.test.ts`
+
+11. Claude can check whether the outline still matches the idea, and save the result in the same shape as the app. The save is refused when the outline, scope or brief changed after Claude read it, and when the outline is confirmed.
+    Test: `mcp-server/src/writ.test.ts` (the alignment check of the outline)
 
 ## Out of scope
 - Deleting a piece through Claude. Not built.

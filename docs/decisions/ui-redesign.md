@@ -1,4 +1,4 @@
-# UI redesign: Research step, sidebar, tabs and page position
+# UI redesign: Research, Scope and Outline steps, sidebar, tabs and page position
 
 Decided 23 Dec 2026. The design is the Figna page "01 · Research Step", artboard "Fixed". Live since pull requests 67, 68 and 69.
 
@@ -13,6 +13,20 @@ Decided 23 Dec 2026. The design is the Figna page "01 · Research Step", artboar
 ## Scope step
 - The design is the Figna page "07 · Scope Step", except for the labels. "Core question" and "Key points to include" sit beside their text, not above it (24 Dec 2026). With the labels above, a short scope left more than half of the card empty on a wide screen.
 - The label moves above the text by itself when the card is too narrow for both. There is no screen size to set (user decision).
+
+## Outline step
+Decided 24 Dec 2026. The design is the Figna page "08 · Outline Step", artboard "Combined". Spec: [outline-redesign](../specs/outline-redesign.md).
+
+- The outline says where the piece goes. What each section contains is decided when it is written. So the content plan, the depth setting and "Plan section contents" are gone, and a section is one line of direction.
+- The benchmark and the outline's SEO & GEO check are gone (user decision). One check replaces them: does the outline still match the idea, and does it answer the core question? It only advises, and runs only when the writer asks.
+- One page for every format with sections. The only difference: a format with a fixed template has no sub-headings, and "Create outline" never changes its headings (user decision). "Ask AI" changes one only when the writer asks.
+- A section that already has a content plan keeps it, and the draft still follows it. "Create again" removes the plans, says so first, and Undo brings them back.
+- **No comparison of drafts before release** (user decision). The plan was to draft two sections with the old and the new prompt and compare them blind. So nobody has read a draft that a real model made from the new prompt. Read the first real drafts with that in mind: decision 23 was made because drafts were flat. To undo, put back the previous draft note. No data is involved.
+- Closed rows show each scope point on one line and cut it when it is long, because real points are full sentences. An open row shows them whole. This was Claude's choice, and the user has not commented on it.
+- The tools for the removed steps left the Claude connector at once, not one release later (user decision, because Writ has one user). After the release, disconnect the connector and connect it again.
+- The database keeps the old columns, functions and default settings for one more release, so that a rollback works. Formats made or saved in the new version do not have the old settings. After a rollback, the old server would refuse the benchmark and the outline's conversation for pieces started from them.
+- The prompt for a section's bullet brief no longer gets the old benchmark's findings. One word in it changed ("analysis" is now "research"), also for one-section formats.
+- "Loading the last check…" shows until the database has said whether the result is current. Without it, an old result looked current for a moment.
 
 ## Every page
 - The sidebar and the step tabs have the new look on every page, not only on Research, so that all steps match.

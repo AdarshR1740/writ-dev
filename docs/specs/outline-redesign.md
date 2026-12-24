@@ -1,5 +1,5 @@
 # Spec: Outline step redesign
-Status: approved (24 Dec 2026)
+Status: built (24 Dec 2026), not released yet
 Size: large
 
 Replaces most of [analysis-and-outline](analysis-and-outline.md). Design: Figna page `writ-outline`, artboard `writ-outline-combined-claude-20261224` (approved 24 Dec 2026). Use its layout and behaviour only, not its fonts, sample text or tab sizes.

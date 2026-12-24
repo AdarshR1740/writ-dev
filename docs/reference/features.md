@@ -8,19 +8,18 @@ This is the feature reference. For how to run, test and deploy, see the [README]
 1. **Brief.**
 2. **Scope.** Written by the writer, with AI suggestions in a conversation.
 3. **Piece research.** Web search with quoted passages, then a review step.
-4. **Analysis.** Where sources disagree, where your own insight differs from the
-   consensus, and open gaps (each turned into a question for your expert).
-5. **Outline.** Each section is linked to the scope expectations it owes.
-6. **Each section, in four steps:**
+4. **Outline.** One line of direction for each section, linked to the scope points it
+   covers. An optional check says whether it still matches the idea.
+5. **Each section, in four steps:**
    1. Research.
    2. Review.
    3. A bullet-point brief: fragments only, each fact linked to its source.
    4. Writing by hand.
-7. **Checks while writing:** grammar, facts against your approved research, and the
+6. **Checks while writing:** grammar, facts against your approved research, and the
    section's scope expectations.
-8. **Final scope check, then sign-off,** with a summary of how the piece was
+7. **Final scope check, then sign-off,** with a summary of how the piece was
    made, an optional disclosure line, and an audit export.
-9. **Learn from the piece.** Voice rules learned from your edits, the final version you
+8. **Learn from the piece.** Voice rules learned from your edits, the final version you
    paste back, and your messages. You choose which rules to keep.
 
 ## House file, teams and AI keys
@@ -84,12 +83,23 @@ A local model must be reachable from Supabase's servers over the internet, for e
 through a tunnel such as Cloudflare Tunnel or ngrok. `localhost` won't work. Enter the
 OpenAI-compatible base URL, ending in `/v1`, plus a key if your server needs one.
 
-## Analysis, outline, sections, writing, sign-off, voice memory
+## Outline, sections, writing, sign-off, voice memory
 
-- **Analysis** of the approved research before outlining. Each gap comes with an
-  expert question, and the answer can be saved as an insight card.
-- **Outline.** The writer owns it and the AI suggests in a thread. Each section ticks
-  the expectations it owes, and expectations no section covers are flagged.
+- **Outline.** The writer agrees where the piece goes, section by section. Each section is
+  one line: a number, a heading, one line of direction (what it does for the reader), and
+  the scope points it covers. What a section contains is decided when it is written.
+  - "Create outline" plans it from the scope and the approved research, with Undo. "Ask AI"
+    changes it in a conversation. "Create again" removes saved content plans. Or the writer builds it by hand: edit in place, drag, or
+    use the row menu.
+  - A format with a fixed template (case study, webinar, scripts, carousels, threads)
+    starts from its headings. "Create outline" writes directions for them and never
+    changes them. "Ask AI" changes one only when the writer asks.
+  - A bar at the bottom shows how many scope points are covered, and lets the writer add a
+    missing one to a section. A missing point never blocks confirming.
+  - The title and keyword can be changed in the page header until the outline is confirmed.
+- **Alignment check.** Says whether the outline still matches the idea and answers the core
+  question, with at most 6 problems, each about one section. The writer runs it. It only advises, and it
+  says when it is out of date. It does not judge search, wording, layout or length.
 - **Beats (posts).** A post has no sections. Its Outline step is a short ordered list of
   beats (Hook, Point, Proof, Close to start with), each a name and one line. AI can
   suggest them, with Undo. The post is one text with no headings, and the beats never
@@ -131,8 +141,8 @@ templates are presets:
 
 | Template | Scope | Research | Outline | Checks | Sign-off |
 |---|---|---|---|---|---|
-| Long-form blog | Full | Web plus search landscape, reviewed | Free, analysis | Grammar, fact, scope, SEO, GEO | Named |
-| Thought leadership blog | Full | Same | Free, analysis | Same, minus SEO | Named |
+| Long-form blog | Full | Web plus search landscape, reviewed | Free | Grammar, fact, scope, SEO, GEO | Named |
+| Thought leadership blog | Full | Same | Free | Same, minus SEO | Named |
 | Case study | Full | Internal: cards, library, your own sources | Fixed: challenge, approach, result, quote | All, plus customer approval | Editor |
 | Thought leadership LinkedIn post | Full (AI proposes 1 to 3 points) | Light web (3 searches) | Beats | Grammar, fact, scope | Named |
 | Promotional social | Full (AI proposes 1 to 3 points) | Your own sources (offer facts) | Beats | Grammar, fact, scope | Named |

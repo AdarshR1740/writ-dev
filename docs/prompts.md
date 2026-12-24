@@ -63,18 +63,16 @@ The `ai` tasks live in `supabase/functions/ai/`. Research lives in `supabase/fun
 | 4 | Piece research | `research.search` / `SEARCH_SYSTEM` (Anthropic) or `SEARCH_SYSTEM_QUOTED` (OpenAI) | Brief, contract, ICP | research | **New:** a search-landscape pass (intent, what ranking pages cover and skip, questions people ask), tagged `[serp]`. This is §13.7: SEO feeds research, not scoring. |
 | 5 | Section research | Same as #4, with a section prompt ("deeper, not wider") | Brief, contract, outline, section | research | No change. |
 | 6 | Findings from your own sources | `research.extract_source` / `EXTRACT_SYSTEM` (Anthropic citations) or `EXTRACT_SYSTEM_QUOTED` (others) | Brief, contract, (section), the source | research | **New:** a quoted variant for non-Anthropic providers. The server checks each quote against the source text. |
-| 7 | Analysis | `analysis` / `ANALYSIS_SYSTEM` | Brief, contract, approved piece research | reason | **New output:** `contract_suggestions` (§15.3: research can suggest contract changes; the writer decides). |
-| 8 | Outline | `outline_suggest` / `OUTLINE_SYSTEM` | Brief, contract, analysis, approved research, core voice, format profile, voice memory, thread | reason | Receives the voice for headings and structure. The company's rules win (decision 26). |
+| 8 | Outline | `outline_suggest` / `OUTLINE_SYSTEM`, `outline_build` / `OUTLINE_BUILD_SYSTEM`, both with `OUTLINE_DIRECTION_NOTE` | Brief, contract, approved research, search findings as background, core voice, format profile, voice memory; the thread (`outline_suggest`) or the headings of a fixed template (`outline_build`) | reason | Asks for one line of direction for each section: no layout, length or finished wording. Receives the voice for headings and structure. The company's rules win (decision 26). |
 | 8b | Outline alignment check | `alignment_check` / `ALIGNMENT_SYSTEM` | Title, topic, keyword, goal, audience, core question, scope points, outline with linked points | reason | **New:** whether the outline fits the idea and answers the core question. Advice only. |
-| 9 | SEO & GEO check, outline | `seo_geo_check` (scope `outline`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS.outline` | Brief, contract, approved `[serp]` items, outline | reason | **New**. |
-| 10 | Section brief | `section_brief` / `BRIEF_SYSTEM` | Section, outline, analysis, section research | reason | Now opens with an `answer:` bullet (answer-first for readers and AI answer engines). |
+| 10 | Section brief | `section_brief` / `BRIEF_SYSTEM` | Section, outline, section research | reason | Now opens with an `answer:` bullet (answer-first for readers and AI answer engines). |
 | 11 | AI draft (secondary) | `section_draft` / `DRAFT_SYSTEM` | Section, outline, section research, core voice, format profile, voice memory, brief | write | Opens with the `answer:` point and names the source of each figure in the text. |
 | 12 | Image prompts | `image_prompts` / `IMAGE_PROMPTS_SYSTEM` | Brief, contract, visual style, caption | write | **New:** 3 tool-neutral image prompt variations (literal, metaphor, graphic) for image generators. |
 | 13 | Grammar check | `grammar_check` / `GRAMMAR_SYSTEM` | The text only | extract | No change. |
 | 13b | Reads well check | `prose_check` / `PROSE_SYSTEM` | Talking points or brief, research, core voice, format profile, voice memory, the written section | reason | Flags clipped lines, copied notes, points with no reason and missing links. No score. |
 | 14 | Fact check | `fact_check` / `FACT_SYSTEM` | Section research, the written section | reason | No change. |
 | 15 | Contract check (section and final) | `contract_check` / `CONTRACT_CHECK_SYSTEM` | Expectations owed, the text | reason | No change. |
-| 16 | SEO & GEO check, final | `seo_geo_check` (scope `final`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS.final` | Brief, contract, approved `[serp]` items, the full piece | reason | **New**, and it also writes a meta title and description. |
+| 16 | SEO & GEO check, final | `seo_geo_check` (scope `final`) / `SEO_GEO_BASE` + `SEO_GEO_CHECKS` | Brief, contract, approved `[serp]` items, the full piece | reason | **New**, and it also writes a meta title and description. |
 | 17 | Voice learning | `learn_voice` / `LEARN_SYSTEM` | Core voice, voice memory, AI drafts vs. kept text, published vs. assembled, writer messages | reason | No change. |
 
 ## B2. Prompt variants that follow the format's recipe (§19)
@@ -82,8 +80,9 @@ The `ai` tasks live in `supabase/functions/ai/`. Research lives in `supabase/fun
 | Variant | Where | When |
 |---|---|---|
 | `CONTRACT_LITE` | `ai/prompts.ts` | The contract is "lite": one point, at most 2 expectations (also enforced in `confirm_contract`). |
+| `DRAFT_FORM_NOTE`, `POINTS_NO_PLAN_NOTE` | `ai/writing/section.ts` | The section has no saved content plan: the AI chooses the form that suits the content, and the talking points are one list. Not for the opening of a section with sub-headings. `DRAFT_FORM_NOTE` is also left out for one-section pieces. |
+| `OUTLINE_BUILD_TEMPLATE_NOTE`, `OUTLINE_TEMPLATE_CHAT_NOTE` | `ai/writing/outline.ts` | The format has a fixed template: its headings stay as they are. |
 | `BRIEF_SHORT` | `ai/writing/section.ts` | The outline is off: single-section brief built as hook / answer / proof / close, from piece research. |
-| Analysis parts | `ai/writing/analysis.ts` | Parts the recipe switches off are told to return empty lists. |
 | `searchSystem(withSerp, quoted)` | `research/index.ts` | The search landscape is included only when `research.serp` is on. The search count comes from `research.max_searches`. |
 | SEO/GEO areas | `ai/writing/seo.ts` | Only the SEO or GEO checks the recipe enables are requested and kept. |
 
@@ -113,7 +112,7 @@ Based on common SEO and GEO guidelines and outline rules:
 
 Changed to fit Writ's decisions (§13):
 
-- **No score, no "mandatory" rewriting pass.** Nothing rewrites the outline automatically. Writ returns a checklist (fine / improve / n/a) with evidence and a fix, and the writer decides.
+- **No score, no "mandatory" rewriting pass.** Writ returns a checklist for the finished piece (fine / improve / n/a) with evidence and a fix, and the writer decides.
 - **No keyword density, repetition or term quotas.**
 - **Intent and coverage come from approved search-landscape research,** not from invented SERP data (pain point #2).
 - **Added a first-party check:** the company's own insight is what AI answer engines can't find elsewhere (§13.2, §15).

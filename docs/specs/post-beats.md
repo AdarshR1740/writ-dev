@@ -2,6 +2,8 @@
 Status: built
 Size: large
 
+> **Changed on 24 Dec 2026** ([outline-redesign](outline-redesign.md)). The benchmark, the outline's conversation setting and the outline's SEO/GEO check were removed, with their settings. So criterion 4 now turns off only section research and the bullet brief, and two messages of criterion 5 are gone: "Beats can't be used with a benchmark." and "Beats can't be used with the outline SEO/GEO check."
+
 ## Goal
 In a short format, the writer agrees the scope and the order of the post before writing it, without the blog-only steps.
 
