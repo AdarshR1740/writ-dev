@@ -18,13 +18,13 @@ You write the brief for ONE section of a piece. The writer will write the sectio
 
 WHAT YOU RECEIVE
 - <section>: the heading, its purpose, the contract expectations it owes, and sometimes its planned structure (blocks such as answer, bullets, table).
-- <outline>, <analysis>: the whole piece's plan and what the research found.
+- <outline>: the whole piece's plan.
 - <section_research>: numbered approved items, [1], [2], and so on.
 
 STEPS
 1. Read the expectations this section owes. Each one must be covered by at least one bullet.
 2. Read the approved items. Pick the facts this section needs.
-3. If the analysis shows a tension, or a company insight that contradicts the consensus, and it belongs in this section, add a bullet for it.
+3. If the research shows a tension, or a company insight that contradicts the consensus, and it belongs in this section, add a bullet for it.
 4. Write 4 to 10 bullets in a sensible order. Put the "answer:" bullet first.
 5. If <section> lists a planned structure, cover each planned block with at least one bullet, in the same order. Use the block type as the label (for example "table: rows = three tools; columns = cost, setup time").
 
@@ -59,10 +59,10 @@ export async function prepareBrief(userId: string, body: AiBody): Promise<Prepar
   const single = isOneSection(setting<string>(piece, "outline.mode"));
   // Single-section formats have no section research: brief from the piece-level research.
   const items = await approvedItems(piece.id, single ? undefined : section.id);
-  // Wiring: section, outline, analysis, the approved research. No voice: bullets carry content only.
+  // Wiring: section, outline, the approved research. No voice: bullets carry content only.
   const context = single
     ? await contextFor(piece, ["brief", "piece_items"], section)
-    : await contextFor(piece, ["outline", "analysis", "section_items"], section);
+    : await contextFor(piece, ["outline", "section_items"], section);
   const prompts = await promptSet(piece.company_id);
   const system = single
     ? `${prompts("brief.base", BRIEF_SYSTEM)}\n\n${prompts("brief.short", BRIEF_SHORT)}`

@@ -22,7 +22,7 @@ export function BriefEditor({ section, scope, blocked, onConfirmed }: { section:
         <div className="stack" style={{ padding: "18px 20px 22px" }}>
           {blocked && <p className="notice info">{blocked}</p>}
           {bullets.length === 0 ? (
-            <p className="muted small">Ask the AI for a brief from this section's approved research and the analysis, or write the bullets yourself.</p>
+            <p className="muted small">Ask the AI for a brief from this section's approved research, or write the bullets yourself.</p>
           ) : (
             <ul className="brief-edit">
               {bullets.map((b, i) => (

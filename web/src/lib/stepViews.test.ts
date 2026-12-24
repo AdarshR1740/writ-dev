@@ -1,41 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { describePiece, outlineView, researchLocked, writingState, type PieceFacts, type SectionFacts } from "./stepViews";
+import { describePiece, researchLocked, writingState, type PieceFacts, type SectionFacts } from "./stepViews";
 
 const section = (position: number, heading: string, extra: Partial<SectionFacts> = {}): SectionFacts => ({
   position, level: 2, heading, status: "writing", words: 300, hasPoints: true, hasBrief: false, hasAiDraft: true, ...extra,
 });
 
-/** A piece the way the MCP server leaves it: scope and research done, an outline saved, no gap analysis, no UI-only flags. */
+/** A piece the way the MCP server leaves it: scope and research done, an outline saved, no UI-only flags. */
 const mcpPiece = (over: Partial<PieceFacts> = {}): PieceFacts => ({
   stage: "outline",
   outlineConfirmed: false,
   signedOff: false,
-  recipe: { analysisEnabled: true, outlineMode: "free", contractMode: "full", researchEnabled: true, aiDrafts: true },
-  analysis: { exists: false, benchmarkDone: false },
+  recipe: { outlineMode: "free", contractMode: "full", researchEnabled: true, aiDrafts: true },
   contract: { confirmed: true, points: 6 },
   research: { approved: 9, unreviewed: 0 },
   sections: [section(1, "A"), section(2, "B"), section(3, "C"), section(4, "D")],
   ...over,
 });
 const ids = (f: PieceFacts) => describePiece(f).concerns.map((c) => c.id);
-
-describe("which panel the Outline step shows", () => {
-  const base = { analysisEnabled: true, confirmed: false, benchmarkDone: false, hasOutline: false, benchmarkOpen: false };
-  it("shows the benchmark first when there is no outline yet", () => {
-    expect(outlineView(base)).toMatchObject({ showBenchmark: true, showOutline: false, offerBenchmark: false });
-  });
-  it("shows an outline that already exists, even when the benchmark was never marked finished (reopened, or made elsewhere)", () => {
-    expect(outlineView({ ...base, hasOutline: true })).toEqual({ showBenchmark: false, showOutline: true, offerBenchmark: true, offerBack: false });
-  });
-  it("lets the writer open the benchmark over an existing outline, and go back", () => {
-    expect(outlineView({ ...base, hasOutline: true, benchmarkOpen: true })).toEqual({ showBenchmark: true, showOutline: false, offerBenchmark: false, offerBack: true });
-  });
-  it("shows the editor once the benchmark is finished, a confirmed outline, or a format with no benchmark", () => {
-    expect(outlineView({ ...base, benchmarkDone: true, hasOutline: true }).showOutline).toBe(true);
-    expect(outlineView({ ...base, confirmed: true, hasOutline: true })).toMatchObject({ showOutline: true, showBenchmark: false, offerBenchmark: false });
-    expect(outlineView({ ...base, analysisEnabled: false })).toMatchObject({ showOutline: true, showBenchmark: false });
-  });
-});
 
 describe("the Writing step's starting state", () => {
   it("is empty with no sections, and needs preparing while any is in research or brief", () => {
@@ -58,16 +39,16 @@ describe("research is locked once the stage has moved on", () => {
 });
 
 describe("a piece built the way the MCP server builds it still has something sensible on every step", () => {
-  it("an outline saved with no gap analysis shows the outline, and notes that the benchmark was not run", () => {
+  it("an outline that was never checked shows as it is, and is not reported as a problem (criterion 52)", () => {
     const d = describePiece(mcpPiece());
-    expect(d.sees.outline).toMatch(/outline editor with 4 sections, open for editing/);
-    expect(d.concerns.map((c) => [c.id, c.severity])).toEqual([["benchmark-not-run", "note"]]);
+    expect(d.sees.outline).toMatch(/^The outline with 4 sections, open for editing\.$/);
+    expect(d.concerns).toEqual([]);
   });
 
   it("the same piece reopened after being confirmed still shows its outline (the SI-0013 case)", () => {
-    // Reopening takes the piece back to the outline stage, unconfirmed, with the benchmark flag still unset.
+    // Reopening takes the piece back to the outline stage, unconfirmed.
     const d = describePiece(mcpPiece({ stage: "outline", outlineConfirmed: false }));
-    expect(d.sees.outline).not.toMatch(/benchmark of the scope/);
+    expect(d.sees.outline).toMatch(/with 4 sections, open/);
   });
 
   it("a confirmed outline in the writing stage shows the sections and nothing is flagged", () => {
@@ -98,7 +79,7 @@ describe("a piece built the way the MCP server builds it still has something sen
 describe("states that should be flagged", () => {
   it("no sections at or after the outline step", () => {
     expect(ids(mcpPiece({ sections: [] }))).toContain("no-sections");
-    expect(describePiece(mcpPiece({ sections: [] })).sees.outline).toMatch(/benchmark/);
+    expect(describePiece(mcpPiece({ sections: [] })).sees.outline).toBe("No outline yet: the choice of writing one by hand or creating it with AI.");
     expect(ids(mcpPiece({ stage: "writing", outlineConfirmed: true, sections: [] }))).toContain("no-sections");
   });
   it("writing without a confirmed outline, and a confirmed outline stuck at the outline stage", () => {
@@ -108,7 +89,7 @@ describe("states that should be flagged", () => {
   it("a first sub-heading, and sub-headings in a format whose outline is not free", () => {
     const subs = [section(1, "x", { level: 3 }), section(2, "B")];
     expect(ids(mcpPiece({ sections: subs }))).toContain("first-is-subheading");
-    const post = { ...mcpPiece().recipe, outlineMode: "beats" as const, analysisEnabled: false };
+    const post = { ...mcpPiece().recipe, outlineMode: "beats" as const };
     const open = describePiece(mcpPiece({ recipe: post, stage: "outline", outlineConfirmed: false, sections: [section(1, "T", { status: "writing", hasPoints: false, hasBrief: false })] }));
     expect(open.sees.outline).toBe("The beats, open for editing.");
     const writing = describePiece(mcpPiece({ recipe: post, stage: "writing", outlineConfirmed: true, sections: [section(1, "T", { status: "writing", words: 0, hasPoints: false, hasBrief: false })] }));
@@ -133,7 +114,7 @@ describe("states that should be flagged", () => {
     expect(describePiece(f).sees.scope).toBe("No scope step for this format.");
   });
   it("a one-section format with no outline has no sections concern", () => {
-    const f = mcpPiece({ recipe: { ...mcpPiece().recipe, outlineMode: "off", analysisEnabled: false }, stage: "writing", outlineConfirmed: true, sections: [section(1, "T")] });
+    const f = mcpPiece({ recipe: { ...mcpPiece().recipe, outlineMode: "off" }, stage: "writing", outlineConfirmed: true, sections: [section(1, "T")] });
     expect(ids(f)).toEqual([]);
     expect(describePiece(f).sees.outline).toMatch(/one section/);
   });

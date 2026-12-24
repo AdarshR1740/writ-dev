@@ -18,7 +18,7 @@ import { OutlineStep } from "./OutlineStep";
 
 const beat = (name: string, note = "") => ({ type: "beat", name, note });
 const piece = (over: Partial<Piece> = {}) => ({
-  id: "p1", company_id: "c1", title: "Weekly planning", stage: "outline", outline_confirmed_at: null, analysis: null,
+  id: "p1", company_id: "c1", title: "Weekly planning", stage: "outline", outline_confirmed_at: null,
   recipe: { base: "short_form", outline: { mode: "beats", template: ["Hook", "Close"] }, sections: { research: false, brief: false } }, ...over,
 }) as unknown as Piece;
 

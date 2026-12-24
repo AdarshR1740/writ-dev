@@ -234,7 +234,6 @@ Deno.test("ai: a task that writes is refused, before any model call, when someon
     { task: "fact_check", piece_id: PIECE, section_id: SECTION },
     { task: "prose_check", piece_id: PIECE, section_id: SECTION },
     { task: "section_points", piece_id: PIECE, section_id: SECTION },
-    { task: "analysis", piece_id: PIECE },
     { task: "alignment_check", piece_id: PIECE },
     { task: "seo_geo_check", piece_id: PIECE, scope: "final" },
     { task: "contract_check", piece_id: PIECE },
@@ -258,4 +257,27 @@ Deno.test("ai: an estimate of a writing task takes no lock", async () => {
 Deno.test("ai: the stale-page message names no internals", async () => {
   const x = await run({ task: "outline_suggest_v1", piece_id: PIECE });
   assert.ok(!/TASKS|hasOwn|prepare/.test(JSON.stringify(x.r.body)));
+});
+
+Deno.test("ai: a step that was removed says so to a page that is still open, before a lock or a model call (outline redesign, edge cases)", async () => {
+  const bodies: Record<string, unknown>[] = [
+    { task: "analysis" }, { task: "analysis_fix", include_gaps: true }, { task: "analysis_verify" }, { task: "outline_structure", only_missing: true },
+    { task: "seo_geo_verify" }, { task: "seo_geo_check" }, { task: "seo_geo_check", scope: "outline" }, { task: "seo_fix", scope: "outline" },
+  ];
+  for (const body of bodies) {
+    const x = await run({ piece_id: PIECE, ...body }, { piece: { stage: "outline" } });
+    assert.equal(x.r.status, 400, JSON.stringify(body));
+    assert.deepEqual([x.r.body.error, x.r.body.code], ["This step was removed. Reload the page.", "unknown_task"], JSON.stringify(body));
+    assert.equal(modelCalls(x.net).length, 0);
+    assert.equal(locksTaken(x.log), 0);
+    assert.equal(x.w.writes.length, 0);
+  }
+});
+
+Deno.test("ai: the prompt list has the alignment check, and none of the removed prompts (criterion 56)", async () => {
+  const { ENTRIES } = await import("./catalog.ts");
+  const keys = ENTRIES.flatMap((e) => e.units.map((u) => u.key));
+  for (const gone of ["analysis", "analysis_fix", "analysis_verify", "structure", "seo.outline", "seo_fix.outline", "seo.verify"]) assert.ok(!keys.includes(gone), gone);
+  assert.equal(ENTRIES.find((e) => e.id === "alignment_check")?.title, "Check the outline against the idea");
+  for (const kept of ["seo.base", "seo.final", "seo_fix.final", "outline", "outline_build"]) assert.ok(keys.includes(kept), kept);
 });

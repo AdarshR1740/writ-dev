@@ -70,8 +70,6 @@ export const aiBody = z.object({
   scope: z.enum(["selection", "part", "section", "outline", "final"]).nullish(),
   retry: flag,
   web: flag,
-  include_gaps: flag,
-  only_missing: flag,
   edits: z.number().finite().nullish(),
   where: str(SHORT),
   original: str(TEXT),

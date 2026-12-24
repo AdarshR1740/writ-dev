@@ -25,6 +25,7 @@ const TASK_NAMES: Record<string, string> = {
   contract_suggest: "Scope",
   research_search: "Web research",
   research_extract: "Source findings",
+  // Removed, but the usage list still has its old runs.
   analysis: "Research analysis",
   outline_suggest: "Outline",
   alignment_check: "Outline alignment check",

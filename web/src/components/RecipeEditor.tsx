@@ -15,11 +15,9 @@ type Control = Shown & (
 // A module is "off" when its main switch is off; it then shows only that switch.
 const OFF: Record<string, (r: Recipe) => boolean> = {
   "Scope": (r) => r.contract.mode === "off",
-  Analysis: (r) => !r.analysis.enabled,
   Outline: (r) => r.outline.mode === "off",
 };
 const research = (_r: Recipe) => true;
-const analysis = (r: Recipe) => r.analysis.enabled;
 
 const MODULES: { title: string; lede: string; controls: Control[] }[] = [
   {
@@ -61,15 +59,6 @@ const MODULES: { title: string; lede: string; controls: Control[] }[] = [
     ],
   },
   {
-    title: "Analysis",
-    lede: "Whether the scope and research still match the topic, before outlining.",
-    controls: [
-      { path: "analysis.enabled", label: "Alignment check", kind: "bool" },
-      { show: analysis, sub: true, path: "analysis.gaps", label: "Gaps and expert questions", kind: "bool" },
-      { show: analysis, sub: true, path: "analysis.contract_suggestions", label: "Suggest scope changes", kind: "bool" },
-    ],
-  },
-  {
     title: "Outline",
     lede: "Off means the piece is written as one section.",
     controls: [
@@ -80,8 +69,6 @@ const MODULES: { title: string; lede: string; controls: Control[] }[] = [
         { value: "off", label: "Off (single section)" },
       ] },
       { path: "outline.template", label: "Template headings", kind: "list" },
-      { show: (r) => r.outline.mode === "free", path: "outline.ai_thread", label: "AI suggestions in a conversation", kind: "bool" },
-      { show: (r) => !isOneSection(r.outline.mode), path: "outline.seo_geo_check", label: "SEO/GEO check on the outline", kind: "bool" },
     ],
   },
   {

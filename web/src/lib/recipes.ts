@@ -21,8 +21,7 @@ export interface Recipe {
     manual: boolean;
     review: boolean;
   };
-  analysis: { enabled: boolean; gaps: boolean; contract_suggestions: boolean };
-  outline: { mode: OutlineMode; template: string[]; ai_thread: boolean; seo_geo_check: boolean };
+  outline: { mode: OutlineMode; template: string[] };
   sections: { research: boolean; timing: "just_in_time" | "up_front"; reuse_piece_items: boolean; brief: boolean };
   writing: { ai_draft: boolean };
   image_prompts: { enabled: boolean };
@@ -30,14 +29,14 @@ export interface Recipe {
   signoff: { required: boolean; editor_required: boolean; final_paste: boolean; learn: boolean };
 }
 
-// Keep in sync with public.default_recipe() in the recipes migration (a test checks it).
+// Keep in sync with public.default_recipe() in the recipes migration (a test checks it). That one still has the settings of the
+// removed steps, until a later release (see docs/specs/outline-redesign.md, "Data changes").
 export const LONG_FORM: Recipe = {
   base: "long_form",
   brief: { keyword: true, goal: true, audience: true, customer: false, offer: false },
   contract: { mode: "full", ai_thread: true },
   research: { enabled: true, web_search: true, max_searches: 6, serp: true, cards: true, library: true, manual: true, review: true },
-  analysis: { enabled: true, gaps: true, contract_suggestions: true },
-  outline: { mode: "free", template: [], ai_thread: true, seo_geo_check: true },
+  outline: { mode: "free", template: [] },
   sections: { research: true, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
   image_prompts: { enabled: false },
@@ -54,8 +53,7 @@ const SHORT_FORM: Recipe = {
   brief: { keyword: false, goal: true, audience: false, customer: false, offer: false },
   contract: { mode: "lite", ai_thread: true },
   research: { enabled: true, web_search: true, max_searches: 3, serp: false, cards: true, library: true, manual: true, review: true },
-  analysis: { enabled: false, gaps: false, contract_suggestions: false },
-  outline: { mode: "off", template: [], ai_thread: false, seo_geo_check: false },
+  outline: { mode: "off", template: [] },
   sections: { research: false, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
   image_prompts: { enabled: false },
@@ -69,7 +67,7 @@ export const DEFAULT_BEATS = ["Hook", "Point", "Proof", "Close"];
 const POST: Recipe = {
   ...SHORT_FORM,
   contract: { mode: "full", ai_thread: true },
-  outline: { mode: "beats", template: DEFAULT_BEATS, ai_thread: false, seo_geo_check: false },
+  outline: { mode: "beats", template: DEFAULT_BEATS },
   sections: { ...SHORT_FORM.sections, brief: false },
 };
 
@@ -77,8 +75,7 @@ const POST: Recipe = {
 export function withBeats(r: Recipe): Recipe {
   return {
     ...r,
-    analysis: { enabled: false, gaps: false, contract_suggestions: false },
-    outline: { mode: "beats", template: r.outline.template.some((h) => h.trim()) ? r.outline.template : [...DEFAULT_BEATS], ai_thread: false, seo_geo_check: false },
+    outline: { mode: "beats", template: r.outline.template.some((h) => h.trim()) ? r.outline.template : [...DEFAULT_BEATS] },
     sections: { ...r.sections, research: false, brief: false },
   };
 }
@@ -88,8 +85,7 @@ const CASE_STUDY: Recipe = {
   brief: { keyword: true, goal: true, audience: true, customer: true, offer: false },
   contract: { mode: "full", ai_thread: true },
   research: { enabled: true, web_search: false, max_searches: 3, serp: false, cards: true, library: true, manual: true, review: true },
-  analysis: { enabled: false, gaps: false, contract_suggestions: false },
-  outline: { mode: "fixed", template: ["The challenge", "The approach", "The result", "In their words"], ai_thread: false, seo_geo_check: false },
+  outline: { mode: "fixed", template: ["The challenge", "The approach", "The result", "In their words"] },
   sections: { research: false, timing: "just_in_time", reuse_piece_items: true, brief: true },
   writing: { ai_draft: true },
   image_prompts: { enabled: false },
@@ -144,8 +140,7 @@ export function presetFor(templateKey: string | null): Recipe {
     case "video_script": {
       const r = clone(LONG_FORM);
       r.research = { ...r.research, serp: false, max_searches: 4 };
-      r.analysis = { ...r.analysis, enabled: false, gaps: false, contract_suggestions: false };
-      r.outline = { mode: "fixed", template: ["Hook", "Setup", "Segment 1", "Segment 2", "Segment 3", "Call to action"], ai_thread: false, seo_geo_check: false };
+      r.outline = { mode: "fixed", template: ["Hook", "Setup", "Segment 1", "Segment 2", "Segment 3", "Call to action"] };
       r.sections = { ...r.sections, research: false };
       // Spoken lines, not prose.
       r.checks = { ...r.checks, prose: false, seo: false, geo: false };
@@ -153,14 +148,13 @@ export function presetFor(templateKey: string | null): Recipe {
     }
     case "newsletter": {
       const r = clone(SHORT_FORM);
-      r.outline = { mode: "free", template: [], ai_thread: true, seo_geo_check: false };
+      r.outline = { mode: "free", template: [] };
       return r;
     }
     case "webinar_outline": {
       const r = clone(LONG_FORM);
       r.research = { ...r.research, serp: false, max_searches: 4 };
-      r.analysis = { ...r.analysis, contract_suggestions: false };
-      r.outline = { mode: "fixed", template: ["Opening", "Agenda", "Part 1", "Part 2", "Part 3", "Q&A", "Close"], ai_thread: false, seo_geo_check: false };
+      r.outline = { mode: "fixed", template: ["Opening", "Agenda", "Part 1", "Part 2", "Part 3", "Q&A", "Close"] };
       r.sections = { ...r.sections, research: false };
       // Talking points, not prose: no grammar, Reads well or SEO/GEO checks.
       r.checks = { ...r.checks, grammar: false, prose: false, seo: false, geo: false };
@@ -174,7 +168,7 @@ export function presetFor(templateKey: string | null): Recipe {
 /** Short formats built from a fixed sequence of slides, posts or beats. */
 function slides(template: string[]): Recipe {
   const r = clone(SHORT_FORM);
-  r.outline = { mode: "fixed", template, ai_thread: false, seo_geo_check: false };
+  r.outline = { mode: "fixed", template };
   r.research = { ...r.research, library: false };
   // Short lines are normal on a slide or in a beat.
   r.checks.prose = false;
@@ -199,21 +193,14 @@ export function validate(r: Recipe): Issue[] {
   need(r.research.serp && !(r.research.enabled && r.research.web_search), "research.serp", "The search landscape needs web search.");
   need(r.research.serp && !r.brief.keyword, "research.serp", "The search landscape needs a primary keyword in the brief.");
   need(r.research.max_searches < 1 || r.research.max_searches > 10, "research.max_searches", "Max searches must be between 1 and 10.");
-  need(r.analysis.enabled && !r.research.enabled, "analysis.enabled", "Analysis needs research.");
-  need(r.analysis.contract_suggestions && r.contract.mode === "off", "analysis.contract_suggestions", "Scope suggestions need a scope.");
   need(r.contract.ai_thread && r.contract.mode === "off", "contract.ai_thread", "The scope conversation needs a scope.");
   need(r.outline.mode === "fixed" && r.outline.template.filter((h) => h.trim()).length === 0, "outline.template", "A fixed outline needs at least one heading.");
   const beats = r.outline.mode === "beats";
   need(beats && r.outline.template.filter((h) => h.trim()).length === 0, "outline.template", "Beats need at least one name.");
   need(beats && r.outline.template.filter((h) => h.trim()).length > MAX_BEATS, "outline.template", "A post can have at most 8 beats.");
   need(beats && r.outline.template.some((h) => h.trim().length > BEAT_NAME_MAX), "outline.template", "A beat name can have at most 60 characters.");
-  need(beats && r.analysis.enabled, "analysis.enabled", "Beats can't be used with a benchmark.");
   need(beats && r.sections.research, "sections.research", "Beats can't be used with section research.");
   need(beats && r.sections.brief, "sections.brief", "The beats replace the bullet brief. Turn the brief off.");
-  need(beats && r.outline.seo_geo_check, "outline.seo_geo_check", "Beats can't be used with the outline SEO/GEO check.");
-  need(r.outline.ai_thread && r.outline.mode !== "free", "outline.ai_thread", "Outline suggestions need a free outline.");
-  need(r.outline.seo_geo_check && r.outline.mode === "off", "outline.seo_geo_check", "The outline check needs an outline.");
-  need(r.outline.seo_geo_check && !r.brief.keyword, "outline.seo_geo_check", "The outline SEO/GEO check needs a primary keyword.");
   need(r.sections.research && !anySource, "sections.research", "Section research needs at least one research source.");
   need(r.checks.seo && !r.brief.keyword, "checks.seo", "The SEO check needs a primary keyword in the brief.");
   need(r.checks.contract && r.contract.mode === "off", "checks.contract", "The scope check needs a scope.");
@@ -239,13 +226,15 @@ function normaliseRaw(raw: unknown): Recipe {
   const preset = BASES[base]?.recipe ?? LONG_FORM;
   const r = (raw ?? {}) as Partial<Recipe>;
   const merge = <K extends keyof Recipe>(k: K) => ({ ...(preset[k] as object), ...(r[k] as object) }) as Recipe[K];
+  // Older formats and pieces still have settings for steps that were removed (the benchmark, and the outline's conversation and
+  // SEO & GEO check). They are left out here, so that nothing in the app can depend on them.
+  const outline = merge("outline");
   return {
     base,
     brief: merge("brief"),
     contract: merge("contract"),
     research: merge("research"),
-    analysis: merge("analysis"),
-    outline: merge("outline"),
+    outline: { mode: outline.mode, template: outline.template },
     sections: merge("sections"),
     writing: merge("writing"),
     image_prompts: merge("image_prompts"),

@@ -1,4 +1,4 @@
-// The outline: the conversation, building it in one go, and planning what goes under each heading.
+// The outline: the conversation, and building it in one go.
 // Moved out of ai/writing.ts without changes to what the tasks do.
 
 import { UserError } from "../../_shared/cors.ts";
@@ -7,7 +7,7 @@ import { type OutlineRowDb, type Piece, sectionTexts, contextFor, requireStep, s
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { outlinePrefix } from "../../_shared/assemble.ts";
-import { BLOCK_TYPES, cleanBlocks, isOneSection, normaliseLevels } from "../../_shared/outline.ts";
+import { isOneSection, normaliseLevels } from "../../_shared/outline.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
 import { type ThreadRow, describeThread, wantsWeb, webBlock, webLookup } from "../chat.ts";
 import { COMPANY_RULES_NOTE, str, obj, list, pieceFor, task } from "./common.ts";
@@ -287,104 +287,3 @@ async function templateBuild(piece: Piece, userId: string, base: string, context
     },
   );
 }
-
-// ---------------------------------------------------------------------------
-// Section structure: what goes under each heading, so a section is more than a paragraph
-// ---------------------------------------------------------------------------
-
-
-export const STRUCTURE_SYSTEM = `ROLE
-You plan the inside of each section of a B2B article. The outline gives each section a heading and a one-line purpose. You decide what each section is made of, so the finished article is not just "heading, paragraph, heading, paragraph".
-
-WHAT YOU RECEIVE
-- <brief>, <reader_contract>: the subject, the primary keyword and what the reader expects.
-- <analysis>, <approved_research>: what the research found, as numbered items.
-- <format_profile> (sometimes): how pieces in this format are usually organised.
-- <core_voice>, <voice_memory> (sometimes): how the company writes. Use them for headings and structure.
-- <search_landscape>: what ranking pages cover and skip, and what people ask.
-- <outline>: the sections, numbered, with their purpose.
-
-STEPS
-1. Read the whole outline. Decide which sections carry a decision, a comparison, a process, a proof or a plain explanation.
-2. For each section, choose 3 to 6 blocks, in reading order.
-3. Give every block a "note": one line saying what goes in this block for THIS section. Name the real subject, and the research item numbers [n] it can draw on.
-4. Compare neighbouring sections. If two in a row have the same shape, change one, unless the content really calls for it.
-
-BLOCK TYPES (use exactly these words for "type")
-- answer: a short, standalone answer to the section's question (about 40 to 60 words). Usually first.
-- paragraph: explanation or argument in prose.
-- bullets: a list of parallel points.
-- steps: a numbered procedure.
-- table: a comparison. The note names the rows and the columns.
-- example: a real customer case, scenario or worked example.
-- data: a figure or finding from the research, with its source and date.
-- subheading: a smaller heading inside the section that splits it into parts. The note gives the heading text.
-- faq: a question readers ask, with a short answer. The note gives the question.
-- quote: an expert's view from the company's own insights.
-- takeaway: one sentence saying what the reader should do or remember.
-
-RULES
-- Match the block to the content: comparisons go in a table, procedures in steps, parallel points in bullets. Do not use a table or list when prose reads better.
-- A section is not made of one paragraph. Use at least one block that is not "paragraph".
-- Use "answer" first in a section whose heading is a question or a "what is / how to / which" topic.
-- Use only subjects and facts found in the brief, contract, analysis and approved research. Never invent a customer, figure or quote.
-- Do not write the content itself. Describe it.
-- Do not change the headings or the order of the sections.
-
-OUTPUT
-- sections: one entry per outline section, in the same order. Each has "position" (the section's number) and "blocks" (a list of "type" and "note").`;
-
-export const blockSchema = obj({ type: { type: "string", enum: [...BLOCK_TYPES] }, note: str });
-const structureSchema = obj({ sections: list(obj({ position: { type: "integer" }, blocks: list(blockSchema) })) });
-
-
-function outlineText(secs: { position: number; heading: string; purpose: string; structure?: unknown; level?: number | null }[], withStructure: boolean): string {
-  return secs.map((s) => {
-    const blocks = withStructure && Array.isArray(s.structure) ? (s.structure as { type: string; note: string }[]) : [];
-    return `${outlinePrefix(s, s.position)}${s.heading} (${s.purpose})${blocks.map((b) => `\n   - ${b.type}: ${b.note}`).join("")}`;
-  }).join("\n");
-}
-
-export async function prepareStructure(userId: string, body: AiBody): Promise<Prepared> {
-  const piece = await pieceFor(userId, body);
-  requireStep(piece, !isOneSection(setting<string>(piece, "outline.mode")), "Section structure");
-  if (piece.stage !== "outline") throw new UserError("Structure is planned while the outline is open.");
-  const { data: secs } = await sectionTexts<OutlineRowDb>(piece.id, "position, heading, purpose, structure");
-  if (!secs?.length) throw new UserError("Save an outline first.");
-  const { data: serp } = await admin.from("research_items").select("statement").eq("piece_id", piece.id)
-    .eq("source_type", "serp").eq("status", "approved");
-  const landscape = (serp ?? []).map((r) => `- ${r.statement}`).join("\n") || "(no search-landscape items were approved)";
-  // Wiring: brief, contract, analysis, approved research, core voice, format profile, voice memory, outline.
-  const context = await contextFor(piece, ["brief", "contract", "analysis", "piece_items", "core_voice", "format_profile", "voice_memory"]);
-  // With only_missing, sections that already have sub-sections are left exactly as they are: they are shown for context
-  // and only the ones without any are planned.
-  const onlyMissing = body.only_missing === true;
-  const planned = (s: { structure?: unknown }) => Array.isArray(s.structure) && s.structure.length > 0;
-  const todo = onlyMissing ? secs.filter((s) => !planned(s)) : secs;
-  if (!todo.length) throw new UserError("Every section already has sub-sections.");
-  const outlineBlock = onlyMissing
-    ? secs.map((s) => planned(s)
-      ? `${outlineText([s], true)}\n   [already planned: leave as it is]`
-      : `${outlineText([s], false)}\n   [PLAN THIS ONE]`).join("\n")
-    : outlineText(secs, false);
-  const user = `${context}\n\n<search_landscape>\n${landscape}\n</search_landscape>\n\n<outline>\n${outlineBlock}\n</outline>`;
-  const system = (await promptSet(piece.company_id))("structure", STRUCTURE_SYSTEM)
-    + (onlyMissing ? "\n\nSOME SECTIONS ARE ALREADY PLANNED\nPlan only the sections marked [PLAN THIS ONE]. Sections marked [already planned] stay as they are: use them to avoid repeating the same shape, and return no entry for them." : "")
-    + (secs.some((s) => s.level === 3)
-      ? "\n\nSUB-HEADINGS\nA line marked (sub-heading) is a sub-heading (H3) under the main heading above it. Plan it like any section. A main heading that has sub-headings needs blocks only for its own short opening (usually an answer or a paragraph): never plan a sub-heading's content inside its main heading."
-      : "")
-    + `\n\n${COMPANY_RULES_NOTE}`;
-  return task<{ sections: { position: number; blocks: { type: string; note: string }[] }[] }>(
-    "outline_structure", "reason", piece, userId, system, user, structureSchema, 2500,
-    async (data, cost, model) => {
-      const sections = todo.map((s) => ({
-        position: s.position,
-        blocks: cleanBlocks(data.sections.find((x) => x.position === s.position)?.blocks ?? []),
-      }));
-      await logEvent(piece, userId, "outline_structure_suggested", { sections: sections.length });
-      return { sections, cost_usd: cost, model };
-    },
-  );
-}
-
-// ---------------------------------------------------------------------------

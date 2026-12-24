@@ -114,13 +114,10 @@ export async function aiLockPlan(task: string, body: Record<string, unknown>): P
   const sectionId = body.section_id ? String(body.section_id) : null;
   let needs: Need[];
   switch (task) {
-    case "analysis":
-    case "analysis_verify":
     case "alignment_check":
-    case "seo_geo_verify":
       needs = [{ scope: "outline" }]; break;
     case "seo_geo_check":
-      needs = [{ scope: body.scope === "final" ? "final" : "outline" }]; break;
+      needs = [{ scope: "final" }]; break;
     case "section_points":
       needs = [{ scope: "section", sectionId }, { scope: "research" }]; break;
     case "section_draft":

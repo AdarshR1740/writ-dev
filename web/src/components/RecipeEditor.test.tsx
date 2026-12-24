@@ -7,6 +7,13 @@ import { RecipeEditor } from "./RecipeEditor";
 
 afterEach(cleanup);
 
+it("has no settings for the steps that were removed from the outline, and keeps the scope's conversation (criterion 54)", () => {
+  render(<RecipeEditor initial={LONG_FORM} editable onSave={async () => {}} />);
+  expect(screen.getAllByRole("group").map((g) => g.querySelector("legend")!.textContent)).not.toContain("Analysis");
+  expect(screen.queryByLabelText("SEO/GEO check on the outline")).toBeNull();
+  expect(screen.getAllByLabelText("AI suggestions in a conversation")).toHaveLength(1);
+});
+
 describe("RecipeEditor and beats", () => {
   it("switches off what cannot go with beats, fills in the names, and stores nothing until Save", async () => {
     const onSave = vi.fn(async (_r: Recipe) => {});
@@ -14,12 +21,11 @@ describe("RecipeEditor and beats", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Outline" }), { target: { value: "beats" } });
     expect(onSave).not.toHaveBeenCalled();
     expect((screen.getByLabelText(/Beat names/) as HTMLTextAreaElement).value).toBe("Hook\nPoint\nProof\nClose");
-    expect(screen.queryByLabelText("SEO/GEO check on the outline")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0][0];
     expect(saved.outline.mode).toBe("beats");
-    expect([saved.analysis.enabled, saved.sections.research, saved.sections.brief]).toEqual([false, false, false]);
+    expect([saved.sections.research, saved.sections.brief]).toEqual([false, false]);
     expect(saved.research).toEqual(LONG_FORM.research);
   });
 

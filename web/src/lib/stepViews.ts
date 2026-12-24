@@ -18,16 +18,6 @@ export const hasOutlineStep = (mode: OutlineMode) => mode !== "off";
 /** The piece is one text under its title: no section headings, and no list of sections to plan. */
 export const isOneSection = (mode: OutlineMode) => mode === "off" || mode === "beats";
 
-/** Which of the benchmark and the outline editor the Outline step shows. */
-export function outlineView(s: { analysisEnabled: boolean; confirmed: boolean; benchmarkDone: boolean; hasOutline: boolean; benchmarkOpen: boolean }) {
-  const showBenchmark = s.analysisEnabled && !s.confirmed && !s.benchmarkDone && (!s.hasOutline || s.benchmarkOpen);
-  const showOutline = !s.analysisEnabled || s.confirmed || s.benchmarkDone || (s.hasOutline && !s.benchmarkOpen);
-  // The benchmark was never finished for an outline that exists: offer to run it, or to go back to the outline.
-  const offerBenchmark = s.analysisEnabled && !s.confirmed && !s.benchmarkDone && s.hasOutline && !s.benchmarkOpen;
-  const offerBack = s.analysisEnabled && !s.confirmed && !s.benchmarkDone && s.hasOutline && s.benchmarkOpen;
-  return { showBenchmark, showOutline, offerBenchmark, offerBack };
-}
-
 /** What the Writing step starts from: nothing to write, sections to prepare, the choice of how to write, or the sections. */
 export function writingState(sections: { status: string; content?: string; words?: number }[], autoPrepare: boolean) {
   const empty = sections.length === 0;
@@ -59,9 +49,7 @@ export interface PieceFacts {
   stage: StageName;
   outlineConfirmed: boolean;
   signedOff: boolean;
-  recipe: { analysisEnabled: boolean; outlineMode: OutlineMode; contractMode: "off" | "lite" | "full"; researchEnabled: boolean; aiDrafts: boolean };
-  /** Whether the gap analysis has ever been run and whether the benchmark was marked finished. */
-  analysis: { exists: boolean; benchmarkDone: boolean };
+  recipe: { outlineMode: OutlineMode; contractMode: "off" | "lite" | "full"; researchEnabled: boolean; aiDrafts: boolean };
   contract: { confirmed: boolean; points: number } | null;
   research: { approved: number; unreviewed: number };
   sections: SectionFacts[];
@@ -92,7 +80,6 @@ export function describePiece(f: PieceFacts): PieceDescription {
   const hasOutline = f.sections.length > 0;
   const subs = f.sections.filter((s) => s.level === 3).length;
   const mains = f.sections.length - subs;
-  const outline = outlineView({ analysisEnabled: f.recipe.analysisEnabled, confirmed: f.outlineConfirmed, benchmarkDone: f.analysis.benchmarkDone, hasOutline, benchmarkOpen: false });
   const writing = writingState(f.sections, hasOutlineStep(f.recipe.outlineMode));
   const afterScope = f.stage !== "contract";
   const afterOutline = f.stage === "writing" || f.stage === "done";
@@ -107,9 +94,9 @@ export function describePiece(f: PieceFacts): PieceDescription {
       ? "No outline for this format: the piece is one section."
       : f.recipe.outlineMode === "beats"
         ? f.outlineConfirmed ? "The beats, confirmed." : "The beats, open for editing."
-      : outline.showOutline
-        ? `The outline editor with ${plural(mains, "section")}${subs ? ` and ${plural(subs, "sub-heading")}` : ""}${f.outlineConfirmed ? ", confirmed" : ", open for editing"}.`
-        : "The benchmark of the scope and research, with no outline yet.",
+      : hasOutline || f.outlineConfirmed
+        ? `The outline with ${plural(mains, "section")}${subs ? ` and ${plural(subs, "sub-heading")}` : ""}${f.outlineConfirmed ? ", confirmed" : ", open for editing"}.`
+        : "No outline yet: the choice of writing one by hand or creating it with AI.",
     writing: writing.empty
       ? "Nothing: the piece has no sections."
       : writing.unprepared > 0 && !isOneSection(f.recipe.outlineMode)
@@ -167,9 +154,6 @@ export function describePiece(f: PieceFacts): PieceDescription {
       message: `${l.holder} is editing ${what} in Writ (since ${l.since}).`,
       suggestion: "Saves to it are refused until they finish or someone takes over. Do not retry in a loop: tell the writer, or work on something else.",
     });
-  }
-  if (f.recipe.analysisEnabled && hasOutline && !f.analysis.exists && f.stage === "outline") {
-    add({ id: "benchmark-not-run", severity: "note", step: "outline", message: "The outline exists but the benchmark of the scope and research was never run. The writer will see the outline, with a button to run the benchmark.", suggestion: "Optional: run the gap analysis and save it with writ_save_analysis." });
   }
   if (afterScope && f.recipe.researchEnabled && f.research.approved === 0 && f.stage !== "research") {
     add({ id: "no-approved-research", severity: "note", step: "research", message: "The piece has moved past research with no approved research.", suggestion: "Add and approve research, or continue knowingly without it." });

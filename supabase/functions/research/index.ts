@@ -37,7 +37,7 @@ const DEFAULT_MAX_SEARCHES = 6;
 const MAX_SOURCE_CHARS = 300_000;
 
 /** The user message for a search: states the subject outright so a small model can't drift off it. */
-function searchRequest(piece: Piece, context: string, section: SectionRow | null, focus = "", auto = false): string {
+function searchRequest(piece: Piece, context: string, section: SectionRow | null, auto = false): string {
   const subject = piece.topic?.trim() || piece.title;
   const keyword = piece.primary_keyword ? ` (primary keyword: "${piece.primary_keyword}")` : "";
   if (auto && section) {
@@ -49,16 +49,6 @@ Prepare one section of the piece "${piece.title}" (subject: "${subject}"${keywor
 Section: "${section.heading}"${section.purpose ? `, which should cover: ${section.purpose}` : ""}.
 Find published material that makes this section a strong source to write from: facts and figures, named examples, expert or practitioner views, and anything that backs the planned sub-sections. Skip what the approved research already says. Every search must be about "${subject}" and this section.
 Return at most 6 findings, one per source, best first. Weigh each source: prefer pages that answer the section directly and are credible and current. Fewer than 6 is fine; never pad the list.`;
-  }
-  if (focus) {
-    // A gap the alignment check found: material the approved research doesn't have. Search for that and nothing else.
-    return `${context}
-
-TASK
-The piece "${piece.title}" (subject: "${subject}"${keyword}) has been researched, but the approved research is missing this:
-"${focus}"
-Search only for published material that fills that gap. Every search must be about "${subject}" and that gap. Skip anything the approved research already says.
-Return at most 3 findings, one per source, with the one that fills the gap best first. Weigh each source: prefer material that answers the gap directly and comes from a credible, current page. Fewer than 3 is fine; never pad the list.`;
   }
   if (section) {
     return `${context}
@@ -130,7 +120,7 @@ async function storeFindings(
     section?: SectionRow | null;
     /** Keep only the first N findings (the model lists the best first). */
     limit?: number;
-    /** Store the items as already approved, for a gap search whose results are not reviewed one by one. */
+    /** Store the items as already approved, for a section being prepared, whose results are not reviewed one by one. */
     approved?: boolean;
     /** Filled with the ids of the items created, so the caller can report them. */
     collectIds?: string[];
@@ -239,8 +229,8 @@ Deno.serve(handle((req) => callLockScope(async () => {
 
   const section = body.section_id ? await loadSection(body.section_id) : null;
   const piece = await loadPiece(section ? section.piece_id : body.piece_id ?? "");
-  // Set only for a search about one gap (piece level, search action).
-  const focus = !section && body.action === "search" ? (body.focus ?? "").trim().slice(0, 600) : "";
+  // A page that was open during the release may still ask to search for a gap that the removed check found.
+  if (!section && body.focus?.trim()) throw new UserError("This step was removed. Reload the page.");
   // A section search run by the Writing step's prepare run: fewer, better sources, stored as approved.
   const auto = Boolean(section) && body.action === "search" && body.auto === true;
   await requireRole(user.id, piece.company_id, "member");
@@ -257,8 +247,7 @@ Deno.serve(handle((req) => callLockScope(async () => {
         .lt("position", section.position).neq("status", "written");
       if (earlier?.length) throw new UserError("Write the earlier sections first (this piece researches one section at a time).");
     }
-  } else if (piece.stage !== "research" && !(focus && piece.stage === "outline")) {
-    // A search aimed at a gap from the alignment check is also allowed at the outline step, before it is confirmed.
+  } else if (piece.stage !== "research") {
     throw new UserError("Piece-level research is finished.");
   }
   const { data: contract } = await admin.from("piece_contracts").select("confirmed_at").eq("piece_id", piece.id)
@@ -274,11 +263,10 @@ Deno.serve(handle((req) => callLockScope(async () => {
   const prompts = await promptSet(piece.company_id);
   const estimate = body.mode === "estimate";
 
-  // A search for one gap is narrower than the piece's research, so it uses fewer searches.
-  const maxSearches = Math.min(focus ? 3 : auto ? 4 : 10, Math.max(1, Number(setting<number>(piece, "research.max_searches")) || DEFAULT_MAX_SEARCHES));
-  // Searches that keep only a few best sources and approve them on the spot (a gap, or a section being prepared).
-  const quick = Boolean(focus) || auto;
-  const quickLimit = focus ? 3 : 6;
+  // Preparing a section is narrower than the piece's research, so it uses fewer searches.
+  const maxSearches = Math.min(auto ? 4 : 10, Math.max(1, Number(setting<number>(piece, "research.max_searches")) || DEFAULT_MAX_SEARCHES));
+  // It also keeps only a few best sources, and approves them on the spot.
+  const quickLimit = 6;
   const withSerp = !section && on(piece, "research.serp");
 
   if (body.action === "search") {
@@ -288,8 +276,8 @@ Deno.serve(handle((req) => callLockScope(async () => {
     const context = section
       ? await contextFor(piece, ["brief", "contract", "outline"], section)
       : await contextFor(piece, ["brief", "contract", "icp"]);
-    // A gap search also sees what is already approved, so it doesn't repeat it.
-    const prompt = searchRequest(piece, quick ? `${context}\n\n${await contextFor(piece, ["piece_items_plain"])}` : context, section, focus, auto);
+    // It also sees what is already approved, so it doesn't repeat it.
+    const prompt = searchRequest(piece, auto ? `${context}\n\n${await contextFor(piece, ["piece_items_plain"])}` : context, section, auto);
     if (estimate) {
       if (conn.provider !== "anthropic" && conn.provider !== "openai") {
         throw new UserError("Web search needs an Anthropic or OpenAI key. With this provider, add sources yourself by URL or paste.");
@@ -319,7 +307,7 @@ Deno.serve(handle((req) => callLockScope(async () => {
       const itemIds: string[] = [];
       const added = await storeFindings(piece, user.id, findings, {
         origin: "search", ages: pageAges(r.content as never), section, collectIds: itemIds,
-        ...(quick ? { limit: quickLimit, approved: true } : {}),
+        ...(auto ? { limit: quickLimit, approved: true } : {}),
       });
       const cost = await recordUsage(piece, user.id, "research_search", conn.model, conn.provider, r);
       await logEvent(piece, user.id, "research_searched", { items: added, searches: r.searches });
@@ -330,10 +318,10 @@ Deno.serve(handle((req) => callLockScope(async () => {
       const parsed = parseQuotedFindings(r.text);
       const pages = await verifyQuotes(parsed);
       const ages = new Map([...pages].filter(([, p]) => p.published).map(([u, p]) => [u, p.published]));
-      // A gap search keeps the best three, and with no one reviewing them, only ones whose quote was found on the page.
-      const findings = quick ? parsed.filter((f) => f.quoteStatus !== "unverified") : parsed;
+      // When no one reviews the findings, only ones whose quote was found on the page are kept.
+      const findings = auto ? parsed.filter((f) => f.quoteStatus !== "unverified") : parsed;
       const itemIds: string[] = [];
-      const added = await storeFindings(piece, user.id, findings, { origin: "search", ages, section, collectIds: itemIds, ...(quick ? { limit: quickLimit, approved: true } : {}) });
+      const added = await storeFindings(piece, user.id, findings, { origin: "search", ages, section, collectIds: itemIds, ...(auto ? { limit: quickLimit, approved: true } : {}) });
       const cost = await recordUsage(piece, user.id, "research_search", conn.model, conn.provider, r);
       const unverified = findings.filter((f) => f.quoteStatus === "unverified").length;
       await logEvent(piece, user.id, "research_searched", { items: added, searches: r.searches, unverified });
