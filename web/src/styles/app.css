@@ -1396,14 +1396,26 @@ ol.points-list p { margin: 0; }
 .legal-links a { color: inherit; }
 
 /* ---------- Scope: plain text once confirmed, one row per point while editing ---------- */
-.scope-part { padding: 18px 20px; }
+.scope-part { padding: 16px; }
 .scope-part + .scope-part { border-top: 1px solid var(--rule); }
 .scope-label { margin: 0; font: 600 12px var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-p.scope-question { margin: 8px 0 0; }
-.scope-question, .field textarea.scope-question { font: 17px/1.5 var(--font-doc); color: var(--ink); }
+/* A label beside its text when there is room for both, above it when there is not. The row wraps by itself, so there is no screen size to set. */
+.scope-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 24px; }
+.scope-row > :first-child { flex: 1 1 170px; }
+.scope-row > :last-child { flex: 999 1 460px; min-width: 0; }
+.scope-row .scope-label { line-height: 24px; }
+/* While editing, the label lines up with the text inside the box: 8px padding and a 1px border. */
+.scope-row:has(textarea) > :first-child { padding-top: 9px; }
+.scope-side { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+p.scope-question { margin: 0; }
+.scope-question, .scope-row textarea.scope-question { font: 17px/1.5 var(--font-doc); color: var(--ink); }
 .scope-points, .scope-edit { margin: 0; padding: 0; list-style: none; }
 .scope-points { margin-top: 6px; }
 .scope-points > li { display: flex; gap: 12px; padding: 11px 0; font: 16px/1.5 var(--font-doc); }
+.scope-row .scope-points { margin-top: 0; }
+.scope-row .scope-points > li:first-child { padding-top: 0; }
+.scope-row .scope-points > li:last-child { padding-bottom: 0; }
+.scope-row .scope-points .scope-n { width: 14px; text-align: left; }
 .scope-points > li + li { border-top: 1px solid var(--rule); }
 .scope-points > li > span:last-child { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
 .scope-n { flex: none; width: 18px; text-align: right; font: 500 13px/24px var(--font-mono); color: var(--muted); }

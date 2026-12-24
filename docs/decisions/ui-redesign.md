@@ -10,6 +10,10 @@ Decided 23 Dec 2026. The design is the Figna page "01 · Research Step", artboar
 - After research is finished, the cards use the full width, because there is no side column. They start closed and open with a click, to read only.
 - "Your insights" is open by default and shows three. Each insight keeps its "Add" button, which the design does not show. "+ Add insight" opens the Insights page.
 
+## Scope step
+- The design is the Figna page "07 · Scope Step", except for the labels. "Core question" and "Key points to include" sit beside their text, not above it (24 Dec 2026). With the labels above, a short scope left more than half of the card empty on a wide screen.
+- The label moves above the text by itself when the card is too narrow for both. There is no screen size to set (user decision).
+
 ## Every page
 - The sidebar and the step tabs have the new look on every page, not only on Research, so that all steps match.
 - Every page is centred, at one width (user decision, 24 Dec 2026). The design puts pages beside the sidebar, but on a wide screen all the empty space is then on the right. Until then only piece pages were centred, and lists and settings were 720 px wide at the left, so the page jumped sideways when you moved between them. At 1280 px, the width of the design, pages fill the space in both cases.
