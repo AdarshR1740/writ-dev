@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoSeriousA11yIssues, pieceAtOutline, signIn } from "./helpers";
+import { expectNoSeriousA11yIssues, pieceAtOutline, saveAlignment, signIn } from "./helpers";
 
 // What only a real browser can show on the Outline page: dragging with the mouse, and the bar that stays on screen.
 
@@ -20,6 +20,8 @@ async function drag(page: Page, from: string, to: string, part: number) {
 }
 
 test("a section is dragged with its sub-headings, and the new order is saved", async ({ page }) => {
+  // Every row in view: in a low window the last one is under the bar that stays on screen, and the mouse would be over the bar.
+  await page.setViewportSize({ width: 1280, height: 1000 });
   const id = await pieceAtOutline("Drag test", ["Explain the cause"], [
     { heading: "Alpha" }, { heading: "Alpha detail", level: 3 }, { heading: "Beta" }, { heading: "Gamma" },
   ]);
@@ -120,4 +122,28 @@ test("the title and keyword are edited in the page header, until the outline is 
   await page.getByRole("button", { name: /3\s*Outline/ }).click();
   await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit title" })).toHaveCount(0);
+});
+
+test("the alignment check goes to a section, and is out of date after a change to the outline or the brief", async ({ page }) => {
+  const id = await pieceAtOutline("Alignment test", ["Explain the cause"], Array.from({ length: 12 }, (_, i) => ({ heading: `Heading ${i + 1}`, purpose: "Leads on.", points: i ? [] : [1] })));
+  await saveAlignment(id, 12);
+  await signIn(page);
+  await page.goto(`/pieces/${id}`);
+  const strip = page.getByRole("region", { name: "Alignment check" });
+  await expect(strip.getByText("Mostly matches your idea. 1 thing to look at.")).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+  await strip.getByRole("button", { name: "Go to section 12" }).click();
+  await expect(page.getByLabel("Section 12 heading")).toBeFocused();
+  await expect(page.getByLabel("Section 12 heading")).toBeInViewport({ ratio: 1 });
+  // Nothing covers the row: neither the steps above nor the bar below.
+  await page.getByLabel("Section 12 heading").click({ trial: true });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Edit title" }).click();
+  await page.keyboard.type("Another subject");
+  await page.keyboard.press("Enter");
+  await expect(strip.getByText("Out of date. The scope or brief changed after this check.")).toBeVisible();
+  await page.getByRole("button", { name: "Actions for section 1", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move down" }).click();
+  await expect(strip.getByText("Out of date. The outline changed after this check.")).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
 });

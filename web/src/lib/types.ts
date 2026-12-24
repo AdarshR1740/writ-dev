@@ -167,6 +167,19 @@ export interface ImagePromptsData {
   cost_usd: number;
 }
 
+/** The last alignment check of an outline. The same shape as in supabase/functions/ai/writing/alignment.ts, which makes it. */
+export interface Alignment {
+  checked_at: string;
+  verdict: "matches" | "mostly" | "pulls_away";
+  /** Null when the piece has no core question. */
+  core_question: { status: "answered" | "partly" | "not_answered"; text: string } | null;
+  problems: { section_id: string; title: string; text: string }[];
+  /** What the piece does not have, so the check could not use it. */
+  skipped: ("goal" | "core_question" | "points")[];
+  /** What outline_basis() gave when the check read the piece. A different answer now means the result is out of date. */
+  basis: { outline: string; scope: string };
+}
+
 export interface Piece {
   id: string;
   company_id: string;
@@ -191,6 +204,7 @@ export interface Piece {
   brief_extra: { customer?: string; approval_contact?: string; offer?: string; cta?: string };
   customer_approval: { approver: string; note: string; recorded_at: string } | null;
   outline_confirmed_at: string | null;
+  outline_alignment?: Alignment | null;
   final_check: { checked_at: string; results: CheckResult[] } | null;
   final_text: string | null;
   seo_geo_outline: import("../components/SeoGeoPanel").SeoGeoResult | null;

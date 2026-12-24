@@ -606,3 +606,72 @@ describe("saving and the edit lock", () => {
     expect(headings()).toEqual(["Mine"]);
   });
 });
+
+describe("the alignment check on the page", () => {
+  const basis = { outline: "o1", scope: "s1" };
+  const alignment = {
+    checked_at: "2026-12-24T10:00:00.000Z", verdict: "mostly" as const, core_question: null, skipped: [], basis,
+    problems: [{ section_id: "s2", title: "It pulls away", text: "It is about something else." }],
+  };
+  const answer = (n: string) => (n === "outline_basis" ? { data: basis } : undefined);
+
+  it("is not on the first screen", async () => {
+    setup([]);
+    show();
+    await screen.findByText("No outline yet");
+    expect(screen.queryByRole("region", { name: "Alignment check" })).toBeNull();
+  });
+
+  it("goes to a section: its row opens and comes into view, also after the rows have moved", async () => {
+    setup(two(), { rpc: answer });
+    show({ outline_alignment: alignment });
+    await screen.findByText("Why plans fail");
+    menu("section 2", "Move up");
+    const seen: Element[] = [];
+    Element.prototype.scrollIntoView = function () { seen.push(this); };
+    click("Go to section 1");
+    expect(headings()).toEqual(["What to do", "Why plans fail"]);
+    expect(document.activeElement).toBe(screen.getByLabelText("Section 1 heading"));
+    expect(seen.at(-1)).toBe(document.querySelector(".outline-row"));
+  });
+
+  it("is off while an edit is not saved, and takes the outline's lock before it runs", async () => {
+    setup(two(), { rpc: answer });
+    show();
+    const box = await openRow("Why plans fail");
+    const run = () => button("Check alignment") as HTMLButtonElement;
+    expect(run().disabled).toBe(false);
+    fireEvent.change(box, { target: { value: "Another heading" } });
+    expect([run().disabled, run().title]).toEqual([true, "Your last edit is not saved yet."]);
+    fireEvent.change(box, { target: { value: "Why plans fail" } });
+    ctx.lock.ensure = async () => false;
+    click("Check alignment");
+    expect((await screen.findByRole("alert")).textContent).toBe("Someone else is editing the outline. Take over from the banner to save your changes.");
+    expect(ctx.asked).toEqual([]);
+  });
+
+  it("goes on while the conversation covers the outline", async () => {
+    setup(two(), { rpc: answer });
+    let done = (_v: unknown) => {};
+    ctx.ai = () => new Promise((ok) => { done = ok; });
+    show();
+    await screen.findByText("Why plans fail");
+    click("Check alignment");
+    await screen.findByText("Checking the outline against your idea…");
+    await waitFor(() => expect(ctx.asked).toEqual(["alignment_check"]));
+    click("Ask AI");
+    await act(async () => { done({ alignment }); });
+    click("Edit outline");
+    expect(await screen.findByText("Mostly matches your idea. 1 thing to look at.")).toBeTruthy();
+  });
+
+  it("can be read on a confirmed outline, and does not open a row for editing", async () => {
+    setup(two(), { rpc: answer });
+    show({ outline_confirmed_at: "2026-03-01T00:00:00Z", stage: "writing", outline_alignment: alignment });
+    await screen.findByText("Why plans fail");
+    expect(screen.queryByRole("button", { name: /^Check/ })).toBeNull();
+    click("Go to section 2");
+    expect(document.querySelector("input.outline-heading")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelectorAll(".outline-row")[1]);
+  });
+});

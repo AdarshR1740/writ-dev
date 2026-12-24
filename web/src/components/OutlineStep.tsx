@@ -11,6 +11,7 @@ import { BeatsStep } from "./BeatsStep";
 import { DragGrip, dragRows, useDragId } from "./DragList";
 import { LockBanner } from "./LockBanner";
 import { MoreMenu, type MenuItem } from "./MoreMenu";
+import { AlignmentCheck, useAlignmentCheck } from "./outline/AlignmentCheck";
 import { CoverageList } from "./outline/CoverageList";
 import { OutlineRow, type RowField } from "./outline/OutlineRow";
 import { OUTLINE_LOCKED, useOutlineAutosave } from "../lib/useOutlineAutosave";
@@ -93,6 +94,18 @@ function SectionsOutline({ piece, onAdvanced, onChanged, headerSaving }: Props) 
     pieceId: piece.id, data, draft, confirmed, busy, lock, resync, reload, setActionError,
   });
 
+  const check = useAlignmentCheck(piece, data, onChanged);
+  // "Go to section" puts the row in the middle of the screen: the bar at the bottom would cover it at the edge.
+  const list = useRef<HTMLOListElement>(null);
+  const [goTo, setGoTo] = useState<{ row: number } | null>(null);
+  useEffect(() => {
+    const row = goTo && (list.current?.children[goTo.row] as HTMLElement | undefined);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    // An open row has the focus in its text box already. One that cannot be edited takes it, so that the keyboard goes on from there.
+    if (!row.contains(document.activeElement)) { row.tabIndex = -1; row.focus({ preventScroll: true }); }
+  }, [goTo]);
+
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!data || !draft) return <Loading />;
   const { contract, messages, researched } = data;
@@ -151,6 +164,12 @@ function SectionsOutline({ piece, onAdvanced, onChanged, headerSaving }: Props) 
   function addRow(row: Draft, change: (list: Draft[]) => Draft[]) {
     openAt(row.key, "heading");
     setDraft(change);
+  }
+  function goToSection(id: string) {
+    const row = now.current.findIndex((s) => idOf(s.key) === id);
+    if (row < 0) return;
+    if (!fixed) openAt(now.current[row].key, "heading");
+    setGoTo({ row });
   }
   const addSection = () => { const row = blankRow(2); addRow(row, (cur) => [...cur, row]); };
 
@@ -355,7 +374,18 @@ function SectionsOutline({ piece, onAdvanced, onChanged, headerSaving }: Props) 
   }
 
   const again = canNest || hasDirection;
-  return (
+  const checkBlocked = lock.other ? "Someone else is editing the outline."
+    : mains.length === 0 ? "Add a section first."
+    : busy ? "Wait until this step is done."
+    : dirty || saving || conflict || problem ? "Your last edit is not saved yet."
+    : null;
+  return (<>
+    <AlignmentCheck check={check} confirmed={confirmed} blocked={checkBlocked} onGo={goToSection}
+      numberOf={(id) => numbers.get(draft.find((s) => idOf(s.key) === id)?.key ?? "")}
+      onRun={() => void check.run(async () => {
+        await headerSaving?.current;
+        if (!(await lock.ensure())) throw new Error(OUTLINE_LOCKED);
+      })} />
     <section className="doc-surface outline-page" aria-label="Outline">
       <header>
         <strong>Outline</strong>
@@ -388,7 +418,7 @@ function SectionsOutline({ piece, onAdvanced, onChanged, headerSaving }: Props) 
       </header>
       {(hasBanner || (confirmed && actionError)) && <div className="outline-banners">{banners}{confirmed && <ErrorText>{actionError}</ErrorText>}</div>}
       {planning}
-      <ol className="outline-rows" {...drag.list} style={creating ? { opacity: 0.45 } : undefined}>
+      <ol className="outline-rows" ref={list} {...drag.list} style={creating ? { opacity: 0.45 } : undefined}>
         {draft.map((s, i) => (
           <OutlineRow key={s.key} row={s} number={numbers.get(s.key)} open={!fixed && openRow?.key === s.key ? openRow.field : null} fixed={fixed}
             saved={savedRow(s.key) !== null} points={points} menu={rowMenu(s, i)} drag={drag.row(s.key)}
@@ -418,5 +448,5 @@ function SectionsOutline({ piece, onAdvanced, onChanged, headerSaving }: Props) 
         </div>
       </>}
     </section>
-  );
+  </>);
 }

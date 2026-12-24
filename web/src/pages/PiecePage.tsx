@@ -127,7 +127,7 @@ export function PiecePage() {
         />
       )}
       {shown === "research" && <ResearchStep piece={piece} onAdvanced={() => { setView(null); reload(); }} />}
-      {shown === "outline" && <OutlineStep piece={piece} headerSaving={titleSaving} onChanged={reload} onAdvanced={() => { setView(null); reload(); }} />}
+      {shown === "outline" && <OutlineStep key={piece.id} piece={piece} headerSaving={titleSaving} onChanged={reload} onAdvanced={() => { setView(null); reload(); }} />}
       {shown === "writing" && (
         <WritingStep
           piece={piece}
