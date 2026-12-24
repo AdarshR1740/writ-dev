@@ -66,3 +66,31 @@ export async function saveAlignment(piece: string, section: number) {
     skipped: ["goal"], basis,
   } }).eq("id", piece).select("id"));
 }
+
+export interface WritingSeed extends SeedSection {
+  /** Its text. Left out: ready to write, with none. */
+  text?: string;
+  /** Not prepared: it stays at its research. */
+  unprepared?: boolean;
+  written?: boolean;
+  /** More columns of the section, such as the result of a check. */
+  set?: Record<string, unknown>;
+}
+
+/** Makes a piece at the Writing step, with its sections as far as given, and returns its id. */
+export async function pieceAtWriting(title: string, points: string[], sections: WritingSeed[]): Promise<string> {
+  const piece = await pieceAtOutline(title, points, sections);
+  const db = await devClient();
+  ok(await db.rpc("confirm_outline", { target_piece: piece }));
+  const rows = ok(await db.from("piece_sections").select("id").eq("piece_id", piece).order("position"));
+  for (const [i, s] of sections.entries()) {
+    if (s.unprepared) continue;
+    const id = rows[i].id;
+    ok(await db.rpc("complete_section_research", { target_section: id }));
+    ok(await db.rpc("confirm_brief", { target_section: id, bullets: [{ text: "Say why it matters", refs: [] }] }));
+    if (s.text) ok(await db.from("piece_sections").update({ content: s.text }).eq("id", id).select("id"));
+    if (s.set) ok(await db.from("piece_sections").update(s.set).eq("id", id).select("id"));
+    if (s.written) ok(await db.rpc("complete_section", { target_section: id }));
+  }
+  return piece;
+}

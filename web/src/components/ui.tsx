@@ -30,26 +30,38 @@ export function LoadMore({ paged, count, what }: {
   );
 }
 
-export function CopyButton({ text, label = "Copy", disabled = false, title }: { text: string; label?: string; disabled?: boolean; title?: string }) {
-  const [done, setDone] = useState(false);
+/** Copies text, and says so for a moment (`copied` is what was copied last). If the browser refuses, the text is shown to copy by hand. */
+export function useCopy() {
+  const [copied, setCopied] = useState<string | null>(null);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const { showText } = useDialogs();
+  /** `name` tells several copy actions on one screen apart. */
+  async function copy(text: string, name = "") {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      showText("Copy this text", text);
+      return;
+    }
+    setCopied(name);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(null), 1600);
+  }
+  return { copied, copy };
+}
+
+export function CopyButton({ text, label = "Copy", disabled = false, title }: { text: string; label?: string; disabled?: boolean; title?: string }) {
+  const { copied, copy } = useCopy();
   return (
     <button
       type="button"
       className="btn btn-small"
       disabled={disabled}
       title={title}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setDone(true);
-          setTimeout(() => setDone(false), 1600);
-        } catch {
-          showText("Copy this text", text);
-        }
-      }}
+      onClick={() => void copy(text)}
     >
-      {done ? "Copied" : label}
+      {copied !== null ? "Copied" : label}
     </button>
   );
 }

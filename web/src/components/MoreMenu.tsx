@@ -7,6 +7,8 @@ export interface MenuItem {
   /** Why it is off, as a tooltip. */
   title?: string;
   danger?: boolean;
+  /** The menu stays open after a click, so the item can say what it did ("Copied"). */
+  keepOpen?: boolean;
 }
 
 /** A button that opens a small menu. The arrow keys move through it, and Escape closes only the menu. */
@@ -49,7 +51,7 @@ export function MoreMenu({ label, trigger = "⋯", items, disabled, align = "rig
         <div ref={list} className={`more-menu-list${align === "left" ? " left" : ""}`} role="menu" onMouseDown={(e) => e.preventDefault()}>
           {items.map((item, i) => (
             <button key={i} type="button" role="menuitem" className={`btn btn-quiet btn-small${item.danger ? " btn-danger" : ""}`} disabled={item.disabled} title={item.title}
-              onClick={() => { close(); item.onSelect(); }}>{item.label}</button>
+              onClick={() => { if (!item.keepOpen) close(); item.onSelect(); }}>{item.label}</button>
           ))}
         </div>
       )}

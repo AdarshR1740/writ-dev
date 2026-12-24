@@ -37,7 +37,7 @@ export function PiecePage() {
     [pieceId],
   );
 
-  if (error) return <ErrorText>{error}</ErrorText>;
+  if (error && piece?.id !== pieceId) return <ErrorText>{error}</ErrorText>;
   if (!piece) return <Loading />;
   const recipe = normalise(piece.recipe);
   // Only the stages this piece's workflow uses (a LinkedIn post has no outline).
@@ -59,6 +59,8 @@ export function PiecePage() {
   return (
     <div className="page piece-page">
       <div className="page-head">
+        {/* A later load that fails leaves the step, and the text being typed, as it is. */}
+        <ErrorText>{error}</ErrorText>
         <span className="eyebrow"><Link to="/pieces">Write</Link> · <span className="id">{piece.code} v{piece.version}</span></span>
         <PieceTitle piece={piece} editable={titleEditable} asksKeyword={recipe.brief.keyword} onSaved={reload} saving={titleSaving}>
           {piece.stage === "done" && (

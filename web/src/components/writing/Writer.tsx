@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { errorMessage, supabase } from "../../lib/supabase";
 import { must } from "../../lib/useLoad";
 import { countWords } from "../../lib/wordCount";
-import { type Piece, type Section } from "../../lib/types";
-import { ClearButton, ErrorText } from "../ui";
+import { type Expectation, type Piece, type Section } from "../../lib/types";
+import { ClearButton, ErrorText, useCopy } from "../ui";
+import { GrowTextarea } from "../GrowTextarea";
+import { type MenuItem } from "../MoreMenu";
 import { type Recipe } from "../../lib/recipes";
 import { headingLine } from "../../lib/assemble";
 import { SourceLinks } from "../Links";
@@ -13,23 +15,34 @@ import { useEditLock, withShortLock } from "../../lib/locks";
 import { headingRule } from "../../lib/headingRule";
 import { LockBanner } from "../LockBanner";
 import { ContractResults } from "./ContractResults";
-import { SectionRail, type AboutSection } from "./SectionRail";
-import { openProseFlags, proseKey, SectionChecks, type GrammarFix } from "./SectionChecks";
+import { SectionRail } from "./SectionRail";
+import { SectionAim, SectionHead, type SectionPlace } from "./SectionHead";
+import { SectionChecks } from "./SectionChecks";
+import { useDeleteSection } from "./useDeleteSection";
+import { openProseFlags, proseKey, toLookAt, type GrammarFix } from "../../lib/checkFlags";
+import { remember, remembered } from "../../lib/remember";
 import { itemScope, useItems } from "./useItems";
 import { useSectionText, type SavedText } from "./useSectionText";
 
-export function Writer({ piece, section, recipe, onChanged, onSaved, flushRef, onNext, nextDisabled, allSections, about }: {
-  /** Set for a piece's only section: shown in the points panel. */
-  about?: AboutSection;
+export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved, onWritten, onReopened, onDeleted, onLookAt, onBusyChange, flushRef, allSections }: {
   piece: Piece;
   section: Section;
   recipe: Recipe;
+  place: SectionPlace;
+  /** The points of the scope this section covers. */
+  owed: Expectation[];
   onChanged: () => void;
   onSaved: (saved: SavedText) => void;
+  /** The section was marked written, or reopened. */
+  onWritten: () => Promise<void>;
+  onReopened: () => Promise<void>;
+  onDeleted: () => void;
+  /** Told how many flags are still to look at, as the text and the results change. Null when the section closes. */
+  onLookAt: (count: number | null) => void;
+  /** The section is being marked written or reopened: nothing else may be opened, so that a failure is seen. */
+  onBusyChange: (busy: boolean) => void;
   /** Holds the function that saves the text now, while this section is open. */
   flushRef: RefObject<(() => Promise<void>) | null>;
-  onNext?: () => void;
-  nextDisabled?: boolean;
   allSections: Section[];
 }) {
   const [fixes, setFixes] = useState<GrammarFix[] | null>(null);
@@ -42,23 +55,18 @@ export function Writer({ piece, section, recipe, onChanged, onSaved, flushRef, o
   // so the text has the whole width; they are one click away.
   // The choice is remembered per piece (in this browser) once the writer makes it.
   const railKey = `writ.rail.${piece.id}`;
-  const [railOpen, setRailOpenState] = useState(() => {
-    try {
-      const saved = localStorage.getItem(railKey);
-      if (saved === "open") return true;
-      if (saved === "closed") return false;
-    } catch { /* storage unavailable: use the default */ }
-    return !section.ai_draft;
-  });
+  const [railOpen, setRailOpenState] = useState(() => (remembered(railKey) ?? (section.ai_draft ? "closed" : "open")) === "open");
   const setRailOpen = (open: boolean) => {
     setRailOpenState(open);
-    try { localStorage.setItem(railKey, open ? "open" : "closed"); } catch { /* not remembered */ }
+    remember(railKey, open ? "open" : "closed");
   };
-  const [moreOpen, setMoreOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   // Revising from feedback: the panel, and the editor's handle (to read the selection or the part the cursor is in).
   const [reviseOpen, setReviseOpen] = useState(false);
   const editorRef = useRef<RichEditorHandle>(null);
+  const checksRef = useRef<HTMLDivElement>(null);
+  const { copied, copy } = useCopy();
+  const deletion = useDeleteSection({ piece, section, allSections, onDeleted });
   // The heading above the text, saved when you leave the box: the section's own (its H2, or H3 for a sub-heading), or the
   // piece's title (the H1) when the format is one section.
   const rule = headingRule(recipe.outline.mode, section.level);
@@ -82,6 +90,7 @@ export function Writer({ piece, section, recipe, onChanged, onSaved, flushRef, o
 
   async function act(fn: () => Promise<void>) {
     setBusy(true);
+    onBusyChange(true);
     setError(null);
     try {
       await fn();
@@ -89,6 +98,7 @@ export function Writer({ piece, section, recipe, onChanged, onSaved, flushRef, o
       setError(errorMessage(err));
     } finally {
       setBusy(false);
+      onBusyChange(false);
     }
   }
 
@@ -115,140 +125,127 @@ export function Writer({ piece, section, recipe, onChanged, onSaved, flushRef, o
   // A tick shows only while the text is exactly what the check ran on.
   const unchanged = text === section.content;
   const openProse = openProseFlags(section, text, ignoredProse);
-  // Open flags from the checks, counted where the writer is looking.
-  const flagCount = (fixes?.length ?? 0) + (section.fact_check?.flags.length ?? 0) + openProse.length
-    + (section.contract_check?.results.filter((r) => r.status !== "met").length ?? 0);
+  // Open flags from the checks, counted where the writer is looking. A written section has nothing left to look at.
+  const toLook = written ? 0 : toLookAt(section, text, recipe, { fixes, ignored: ignoredProse });
+  useEffect(() => onLookAt(toLook), [toLook]);
+  useEffect(() => () => onLookAt(null), []);
 
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
   const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${isTitle && !twoTitles ? "" : `${headingLine(s)}\n\n`}${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
 
-  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (section.structure ?? []).length > 0 || (items ?? []).length > 0
-    || Boolean(about?.purpose) || (about?.owed.length ?? 0) > 0;
+  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (section.structure ?? []).length > 0 || (items ?? []).length > 0;
+
+  const nothingToClear = !text.trim() && !section.content.trim() && !section.ai_draft;
+  const clearOff = lockedOut ? "Someone else is editing this section" : nothingToClear ? "The section is already empty" : null;
+  const menu: MenuItem[] = [
+    { label: copied === "section" ? "Copied" : "Copy this section", keepOpen: true, disabled: !text.trim(), title: !text.trim() ? "Write something first" : undefined, onSelect: () => void copy(text, "section") },
+    { label: copied === "draft" ? "Copied" : "Copy entire draft", keepOpen: true, onSelect: () => void copy(draftText, "draft") },
+    ...(written ? [] : [{ label: "Clear text…", danger: true, disabled: clearOff !== null, title: clearOff ?? undefined, onSelect: () => setClearOpen(true) }]),
+    ...deletion.items,
+  ];
 
   return (
-    <div className={`workbench${railOpen && hasSide ? "" : " no-rail"}`}>
-      <div className="stack-lg">
-        <section className="doc-surface fit" aria-label="Your writing">
-          <header>
-            <strong>Write</strong>
-            {section.ai_draft && <span className="tag flag">started from an AI draft</span>}
-            {written && <span className="tag ok">Written</span>}
-            {!written && flagCount > 0 && (
-              <a href="#checks" className="tag flag flag-jump" onClick={(e) => { e.preventDefault(); document.getElementById("checks")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-                {flagCount} to look at ↓
-              </a>
-            )}
-            <span className="spacer" />
-            {!written && !lockedOut && recipe.writing.ai_draft && text.trim() && (
-              <button type="button" className="btn btn-small" aria-expanded={reviseOpen} onClick={() => setReviseOpen((o) => !o)}>Revise</button>
-            )}
-            {hasSide && (
-              <button type="button" className="btn btn-small" aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}>
-                {railOpen ? "Hide points and sources" : "Show points and sources"}
-              </button>
-            )}
-            {!written && (
-              <span className="more-menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMoreOpen(false); }}
-                onKeyDown={(e) => { if (e.key === "Escape") setMoreOpen(false); }}>
-                <button type="button" className="btn btn-quiet btn-small" aria-haspopup="menu" aria-expanded={moreOpen} aria-label="More actions" title="More actions" onClick={() => setMoreOpen((o) => !o)}>…</button>
-                {moreOpen && (
-                  <div className="more-menu-list" role="menu">
-                    <button type="button" role="menuitem" className="btn btn-quiet btn-small btn-danger" onMouseDown={(e) => e.preventDefault()}
-                      disabled={lockedOut || (!text.trim() && !section.content.trim() && !section.ai_draft)}
-                      title={lockedOut ? "Someone else is editing this section" : !text.trim() && !section.content.trim() && !section.ai_draft ? "The section is already empty" : undefined}
-                      onClick={() => { setMoreOpen(false); setClearOpen(true); }}>Clear text…</button>
-                  </div>
-                )}
-              </span>
-            )}
-            {!written && (
-              <ClearButton what="this section's text" label="Clear text" hideButton open={clearOpen} onOpenChange={setClearOpen}
-                consequence="Everything written in this section is removed, including the AI draft it started from. Its talking points and sources stay, so you can start again."
-                disabledReason={lockedOut ? "Someone else is editing this section" : !text.trim() && !section.content.trim() && !section.ai_draft ? "The section is already empty" : null}
-                onConfirm={async () => {
-                  if (!(await lock.ensure())) throw new Error("Someone else is editing this section. Take over from the banner to continue.");
-                  // The checks described the old text, so they go with it.
-                  await clear(async () => must<Partial<Section>[]>(await supabase.from("piece_sections")
-                    .update({ content: "", ai_draft: null, grammar_check: null, fact_check: null, prose_check: null, contract_check: null }).eq("id", section.id).select("content_rev"))[0]?.content_rev);
-                  setReviseOpen(false);
-                  onChanged();
-                }} />
-            )}
-          </header>
-          {reviseOpen && !written && (
-            <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--rule)" }}>
-              <RevisePanel sectionId={section.id} text={text} editor={editorRef} onApply={setText} onClose={() => setReviseOpen(false)} />
-            </div>
+    <div className="stack-lg">
+      <section className="doc-surface fit writer" aria-label="Your writing">
+        <SectionHead place={place} toLookAt={toLook} onLook={() => checksRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} menu={menu}>
+          {!written && !lockedOut && recipe.writing.ai_draft && text.trim() && (
+            <button type="button" className="btn btn-small" aria-expanded={reviseOpen} onClick={() => setReviseOpen((o) => !o)}>Revise</button>
           )}
-          {conflict !== null && (
-            <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--rule)" }}>
-              <div className="notice row" role="alert" style={{ alignItems: "center", flexWrap: "wrap" }}>
-                <span className="small"><strong>This section changed while you were editing.</strong> Someone else saved a different version. Your latest edits are not saved yet.</span>
-                <span className="spacer" />
-                <button type="button" className="btn btn-small" onClick={() => { takeTheirs(); onChanged(); }}>Use the saved version</button>
-                <button type="button" className="btn btn-quiet btn-small" onClick={keepMine}>Keep my version</button>
-              </div>
-            </div>
-          )}
-          {lock.other && (
-            <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--rule)" }}>
-              <LockBanner holder={lock.other} what="this section" unsaved={unsaved} problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
-            </div>
-          )}
-          {twoTitles && !lockedOut && (
-            <div style={{ padding: "14px 20px 0" }}>
-              <div className="notice row" style={{ alignItems: "center", flexWrap: "wrap" }}>
-                <span className="small"><strong>This piece has two titles.</strong> The export shows both: “{piece.title}” and “{section.heading}”. {written ? "Reopen the section to choose one." : "Which one do you want to keep?"}</span>
-                {!written && <>
-                  <span className="spacer" />
-                  <button type="button" className="btn btn-small" onClick={() => void saveHeading(piece.title)}>Keep the first</button>
-                  <button type="button" className="btn btn-small" onClick={() => void saveHeading(section.heading.slice(0, 200))}>Keep the second</button>
-                </>}
-              </div>
-            </div>
-          )}
-          {/* It starts as the outline's heading (or the piece's title) and can be changed. A title holds 200 characters at most. */}
-          <div className="section-h2">
-            <span className="section-h2-tag" aria-hidden="true">{rule.title}</span>
-            <input type="text" value={heading} readOnly={written || lockedOut} maxLength={isTitle ? 200 : 300} onChange={(e) => setHeading(e.target.value)}
-              onBlur={() => { if (heading.trim() !== savedHeading) void saveHeading(heading); }}
-              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-              placeholder={isTitle ? "Title" : "Section heading"} aria-label={isTitle ? "Title (H1)" : `Section heading (${rule.title})`} />
+          {hasSide && <button type="button" className={`btn btn-small${railOpen ? " on" : ""}`} aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}>Points and sources</button>}
+        </SectionHead>
+        {deletion.dialog}
+        {!written && (
+          <ClearButton what="this section's text" label="Clear text" hideButton open={clearOpen} onOpenChange={setClearOpen}
+            consequence="Everything written in this section is removed, including the AI draft it started from. Its talking points and sources stay, so you can start again."
+            onConfirm={async () => {
+              if (!(await lock.ensure())) throw new Error("Someone else is editing this section. Take over from the banner to continue.");
+              // The checks described the old text, so they go with it.
+              await clear(async () => must<Partial<Section>[]>(await supabase.from("piece_sections")
+                .update({ content: "", ai_draft: null, grammar_check: null, fact_check: null, prose_check: null, contract_check: null }).eq("id", section.id).select("content_rev"))[0]?.content_rev);
+              setReviseOpen(false);
+              onChanged();
+            }} />
+        )}
+        {reviseOpen && !written && (
+          <div className="writer-note">
+            <RevisePanel sectionId={section.id} text={text} editor={editorRef} onApply={setText} onClose={() => setReviseOpen(false)} />
           </div>
-          {/* Read-only while it is being marked written: letters typed then could not be saved any more. */}
-          <RichEditor value={text} onChange={setText} readOnly={written || lockedOut || busy} label="Section text" status={saveStatus} headings={rule.inside} handleRef={editorRef}
-            placeholder={recipe.outline.mode === "beats" ? "Write the post in your own words, from the beats and sources." : "Write this section in your own words, from the talking points and sources."} />
+        )}
+        {conflict !== null && (
+          <div className="writer-note">
+            <div className="notice row" role="alert" style={{ alignItems: "center", flexWrap: "wrap" }}>
+              <span className="small"><strong>This section changed while you were editing.</strong> Someone else saved a different version. Your latest edits are not saved yet.</span>
+              <span className="spacer" />
+              <button type="button" className="btn btn-small" onClick={() => { takeTheirs(); onChanged(); }}>Use the saved version</button>
+              <button type="button" className="btn btn-quiet btn-small" onClick={keepMine}>Keep my version</button>
+            </div>
+          </div>
+        )}
+        {lock.other && (
+          <div className="writer-note">
+            <LockBanner holder={lock.other} what="this section" unsaved={unsaved} problem={lock.problem} onTakeOver={() => void lock.takeOver()} />
+          </div>
+        )}
+        {twoTitles && !lockedOut && (
+          <div className="writer-note">
+            <div className="notice row" style={{ alignItems: "center", flexWrap: "wrap" }}>
+              <span className="small"><strong>This piece has two titles.</strong> The export shows both: “{piece.title}” and “{section.heading}”. {written ? "Reopen the section to choose one." : "Which one do you want to keep?"}</span>
+              {!written && <>
+                <span className="spacer" />
+                <button type="button" className="btn btn-small" onClick={() => void saveHeading(piece.title)}>Keep the first</button>
+                <button type="button" className="btn btn-small" onClick={() => void saveHeading(section.heading.slice(0, 200))}>Keep the second</button>
+              </>}
+            </div>
+          </div>
+        )}
+        {/* It starts as the outline's heading (or the piece's title) and can be changed. A title holds 200 characters at most. */}
+        <div className="section-title">
+          <GrowTextarea value={heading} readOnly={written || lockedOut} maxLength={isTitle ? 200 : 300}
+            // One line, however it wraps: a line break pasted in becomes a space.
+            onChange={(e) => setHeading(e.target.value.replace(/\s*\n\s*/g, " "))}
+            onBlur={() => { if (heading.trim() !== savedHeading) void saveHeading(heading); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
+            placeholder={isTitle ? "Title" : "Section heading"} aria-label={isTitle ? "Title (H1)" : `Section heading (${rule.title})`} />
+          <SectionAim section={section} owed={owed} />
+        </div>
+        {/* Paused while it is being marked written: letters typed then could not be saved any more. */}
+        <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} paused={busy} label="Section text" status={saveStatus} headings={rule.inside} handleRef={editorRef}
+          placeholder={recipe.outline.mode === "beats" ? "Write the post in your own words, from the beats and sources." : "Write this section in your own words, from the talking points and sources."} />
+        <div className="writer-foot">
+          <ErrorText>{error}</ErrorText>
           <div className="writer-bar">
-            <span className="small faint">{words} words · {saveStatus}</span>
+            <span className="small muted">{words} {words === 1 ? "word" : "words"}</span>
+            {section.ai_draft && <span className="tag">Started from an AI draft</span>}
             <span className="spacer" />
+            {written && <span className="tag ok">Written</span>}
             {written ? (
               <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(async () => {
                 must(await supabase.from("piece_sections").update({ status: "writing" }).eq("id", section.id).select("id"));
-                onChanged();
+                await onReopened();
               })}>Reopen</button>
             ) : (
               <button type="button" className="btn btn-small btn-primary" disabled={busy || !text.trim()} onClick={() => act(async () => {
                 await flush();
                 const { error: err } = await supabase.rpc("complete_section", { target_section: section.id });
                 if (err) throw err;
-                onChanged();
+                await onWritten();
               })}>{allSections.length === 1 ? "Mark as written" : "Mark section written"}</button>
             )}
-            {onNext && <button type="button" className="btn btn-quiet btn-small" disabled={nextDisabled} onClick={onNext}>Next section →</button>}
           </div>
-        </section>
-        <SourceLinks text={text} items={items} disabled={written || lockedOut} onChange={setText} />
-        {railOpen && hasSide && <SectionRail section={section} items={items} number={number} about={about} />}
+        </div>
+      </section>
+      <SourceLinks text={text} items={items} disabled={written || lockedOut} onChange={setText} />
+      {railOpen && hasSide && <SectionRail section={section} items={items} number={number} />}
 
-        <ErrorText>{error}</ErrorText>
-        {note && <p className="notice small">{note}</p>}
+      {note && <p className="notice small">{note}</p>}
 
-        {!written && (
+      {!written && (
+        <div ref={checksRef} className="scroll-stop">
           <SectionChecks section={section} recipe={recipe} allSections={allSections} text={text} setText={setText} unsaved={unsaved} unchanged={unchanged}
-            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])} setNote={setNote} onChanged={onChanged} draftText={draftText} number={number} />
-        )}
-        {written && section.contract_check && <ContractResults results={section.contract_check.results} />}
-      </div>
+            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])} setNote={setNote} onChanged={onChanged} number={number} />
+        </div>
+      )}
+      {written && section.contract_check && <ContractResults results={section.contract_check.results} />}
     </div>
   );
 }

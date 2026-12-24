@@ -200,11 +200,16 @@ const headingsToText: Command = ({ state, tr, dispatch }) => {
   return true;
 };
 
-export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4, 5], placeholder, label, status, handleRef }: {
+/** How much of the window, in pixels, the bars that stay on screen can cover at the top and the bottom. */
+const COVERED = { top: 110, bottom: 110, left: 0, right: 0 };
+
+export function RichEditor({ value, onChange, readOnly = false, paused = false, headings = [3, 4, 5], placeholder, label, status, handleRef }: {
   /** The section's text, as Markdown. */
   value: string;
   onChange: (markdown: string) => void;
   readOnly?: boolean;
+  /** Takes no typing for a moment (the section is being marked written). The toolbar stays, so the text does not jump. */
+  paused?: boolean;
   /** The headings the style menu offers (see lib/headingRule.ts). None: no style menu, unless the text already has a heading to turn back into text. */
   headings?: HeadingLevel[];
   placeholder?: string;
@@ -223,9 +228,13 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
     extensions: [...richExtensions(), FindReplace, Markdown, Placeholder.configure({ placeholder: placeholder ?? "" })],
     content: value,
     contentType: "markdown",
-    editable: !readOnly,
+    editable: !readOnly && !paused,
     immediatelyRender: true,
-    editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" } },
+    editorProps: {
+      attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true" },
+      // The toolbar above and the bar below stay on screen over the text: the line being typed is scrolled clear of them.
+      scrollThreshold: COVERED, scrollMargin: COVERED,
+    },
     onUpdate: ({ editor: e, transaction }) => {
       // A click can make the editor add the empty line it keeps after a table. That is not an edit: it goes out with the next one.
       if (!transaction.docChanged) return;
@@ -238,9 +247,9 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   useEffect(() => {
     if (!editor) return;
     // Without `false` this reports a change, though nobody typed: the section would be locked, saved, and its checks go out of date.
-    editor.setEditable(!readOnly, false);
-    if (readOnly) closeFind(editor);
-  }, [editor, readOnly]);
+    editor.setEditable(!readOnly && !paused, false);
+    if (readOnly || paused) closeFind(editor);
+  }, [editor, readOnly, paused]);
 
   useImperativeHandle(handleRef, () => {
     const markdownOf = (nodes: unknown[]): string => editor?.markdown?.serialize({ type: "doc", content: nodes as never[] }).trim() ?? "";
@@ -313,7 +322,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
   const inTable = state?.table ?? false;
   const chain = () => editor.chain().focus();
   const tool = (on: boolean, title: string, run: () => void, face: React.ReactNode, disabled = false) => (
-    <button type="button" className={`rich-tool${on ? " on" : ""}`} title={title} aria-label={title} aria-pressed={on} disabled={disabled || readOnly}
+    <button type="button" className={`rich-tool${on ? " on" : ""}`} title={title} aria-label={title} aria-pressed={on} disabled={disabled || paused}
       onMouseDown={(e) => e.preventDefault()} onClick={run}>{face}</button>
   );
 
@@ -332,14 +341,14 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
     <div className={`rich${readOnly ? " is-readonly" : ""}`}
       // Ctrl+H, in the text or in the box itself, where it keeps the search. Mac uses these keys to delete, so there it is only the button.
       onKeyDown={(e) => {
-        if (readOnly || isMac || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.key.toLowerCase() !== "h") return;
+        if (readOnly || paused || isMac || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.key.toLowerCase() !== "h") return;
         e.preventDefault();
         openFind(editor, !editor.view.dom.contains(e.target as Node));
       }}>
       {!readOnly && (
         <div className="rich-top">
           <div className="rich-toolbar" role="toolbar" aria-label="Formatting">
-            {(headings.length > 0 || Boolean(state?.heading)) && <><StyleMenu current={state?.heading ?? 0} headings={headings} disabled={inTable}
+            {(headings.length > 0 || Boolean(state?.heading)) && <><StyleMenu current={state?.heading ?? 0} headings={headings} disabled={inTable || paused}
               onPick={(level) => (level ? chain().setHeading({ level }).run() : chain().command(headingsToText).run())} />
             <span className="rich-sep" aria-hidden="true" /></>}
             {tool(state?.bold ?? false, "Bold (Ctrl+B)", () => chain().toggleBold().run(), <strong>B</strong>)}
@@ -355,7 +364,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
             {tool(state?.list === "bulletList", "Bulleted list (Ctrl+Shift+8)", () => chain().toggleBulletList().run(), <Icon><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/><path d="M9 6h11M9 12h11M9 18h11"/></Icon>, inTable)}
             {tool(state?.list === "orderedList", "Numbered list (Ctrl+Shift+7)", () => chain().toggleOrderedList().run(), <Icon><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5l1.5-1v4M3.5 11.5c0-1.2 2.2-1.2 2.2 0 0 .9-2.2 1.6-2.2 2.5h2.4M3.5 16.5h2.2l-1 1.3c.8 0 1.2.5 1.2 1.1 0 .8-.8 1.1-2.4.9" strokeWidth="1.2"/></Icon>, inTable)}
             <span className="rich-sep" aria-hidden="true" />
-            <TableMenu disabled={inTable || readOnly} on={inTable} onPick={(cols, rows) => chain().insertTable({ rows, cols, withHeaderRow: true }).run()} />
+            <TableMenu disabled={inTable || paused} on={inTable} onPick={(cols, rows) => chain().insertTable({ rows, cols, withHeaderRow: true }).run()} />
             <span className="rich-sep" aria-hidden="true" />
             {tool(false, "Clear formatting (links and lists stay)", () => chain().unsetBold().unsetItalic().unsetUnderline().unsetStrike().command(headingsToText).run(), <Icon><path d="M6 5h12M12 5l-2.5 14M4 4l16 16"/></Icon>)}
             <span className="rich-sep" aria-hidden="true" />
@@ -363,7 +372,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
             {tool(false, "Redo (Ctrl+Y)", () => chain().redo().run(), "↷", !(state?.canRedo ?? false))}
             <span className="rich-sep" aria-hidden="true" />
             {tool(!!state?.find, "Find and replace (Ctrl+H)", () => (state?.find ? closeFind(editor, true) : openFind(editor)), <Icon><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></Icon>)}
-            {state?.table && (
+            {state?.table && !paused && (
               <>
                 <span className="rich-sep" aria-hidden="true" />
                 <button type="button" className="rich-tool wide" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().addRowAfter().run()}>+ Row</button>
@@ -378,7 +387,7 @@ export function RichEditor({ value, onChange, readOnly = false, headings = [3, 4
           {state?.find && <FindBox editor={editor} find={state.find} />}
         </div>
       )}
-      {linkBox !== null && !readOnly && (
+      {linkBox !== null && !readOnly && !paused && (
         <div className="rich-link-box">
           <input type="url" autoFocus value={linkBox} placeholder="https://…" aria-label="Link address"
             onChange={(e) => setLinkBox(e.target.value)}

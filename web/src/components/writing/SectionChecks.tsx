@@ -1,17 +1,12 @@
 import { formatCost } from "../../lib/format";
 import { useShowCosts } from "../../lib/showCosts";
 import { type FactFlag, type ProseFlag, type Section } from "../../lib/types";
-import { AiAction, CopyButton } from "../ui";
+import { AiAction } from "../ui";
+import { type GrammarFix } from "../../lib/checkFlags";
 import { type Recipe } from "../../lib/recipes";
 import { WriteLikeRow } from "../WriteLike";
 import { type CheckState, CheckStatus } from "./CheckStatus";
 import { ContractResults } from "./ContractResults";
-
-export interface GrammarFix {
-  original: string;
-  replacement: string;
-  reason: string;
-}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -22,18 +17,8 @@ const PROSE_LABEL: Record<ProseFlag["kind"], string> = {
   jump: "no link",
 };
 
-/** Names one flag of one run, so ignoring it does not hide the same passage when a later run flags it again. */
-export const proseKey = (section: Section, f: ProseFlag) => `${section.prose_check?.checked_at ?? ""}|${f.original}`;
-
-/**
- * The "Reads well" flags still to look at: the passage is still in the text (once), its replacement is not there already
- * (a replacement often keeps the passage and adds the reason), and the writer has not dealt with it.
- */
-export const openProseFlags = (section: Section, text: string, ignored: string[]): ProseFlag[] =>
-  (section.prose_check?.flags ?? []).filter((f) => text.includes(f.original) && text.indexOf(f.original) === text.lastIndexOf(f.original) && !(f.replacement && text.includes(f.replacement)) && !ignored.includes(proseKey(section, f)));
-
-/** The advisory checks under the text (grammar, facts, reads well, scope), the "write like me" row and the copy buttons. */
-export function SectionChecks({ section, recipe, allSections, text, setText, unsaved, unchanged, lockedOut, fixes, setFixes, proseFlags, ignoreProse, setNote, onChanged, draftText, number }: {
+/** The advisory checks under the text (grammar, facts, reads well, scope) and the "write like" row. */
+export function SectionChecks({ section, recipe, allSections, text, setText, unsaved, unchanged, lockedOut, fixes, setFixes, proseFlags, ignoreProse, setNote, onChanged, number }: {
   section: Section;
   recipe: Recipe;
   allSections: Section[];
@@ -50,8 +35,6 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
   ignoreProse: (flag: ProseFlag) => void;
   setNote: (note: string | null) => void;
   onChanged: () => void;
-  /** The whole piece as Markdown, for copying. */
-  draftText: string;
   number: (id: string | null) => number;
 }) {
   const showCosts = useShowCosts();
@@ -64,7 +47,7 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
   const grammarFound = fixes?.length ?? section.grammar_check?.found ?? 0;
   const contractOpen = section.contract_check?.results.filter((r) => r.status !== "met").length ?? 0;
   return (
-      <div className="checks" id="checks">
+      <div className="checks" >
         <div className="check">
           <p className="small faint check-intro">The checks are advisory; you can still mark the section written.</p>
           <ul className="check-rows">
@@ -165,20 +148,8 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
 
             <WriteLikeRow sections={allSections} currentId={section.id} text={text} onApplyCurrent={setText} onChanged={onChanged}
               blocked={lockedOut ? "Someone else is editing this section" : unsaved ? "Saving your text…" : null} />
-
-            <li>
-              <div className="check-row polish">
-                <strong title="Copies just the text, to polish in another AI tool. Paste the result back above and check numbers and names.">Polish in another tool</strong>
-                <span className="row" style={{ flexWrap: "wrap" }}>
-                  <CopyButton text={draftText} label="Copy entire draft" />
-                  <CopyButton text={text} label="Copy this section" disabled={!text.trim()} title={!text.trim() ? "Write something first" : undefined} />
-                </span>
-              </div>
-            </li>
           </ul>
         </div>
-
-
       </div>
   );
 }

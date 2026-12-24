@@ -784,28 +784,6 @@ blockquote.quote {
 .chip:focus-within { outline: 2px solid var(--pencil); outline-offset: 2px; }
 
 
-.writing { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
-@media (max-width: 1100px) { .writing { grid-template-columns: 1fr; } }
-.section-nav { display: grid; gap: 2px; position: sticky; top: 16px; }
-@media (max-width: 1100px) { .section-nav { position: static; } }
-.section-link {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  text-align: left;
-  border: 0;
-  background: none;
-  padding: 8px 10px;
-  border-radius: 6px;
-  font: 14px var(--font-ui);
-  color: var(--muted);
-  cursor: pointer;
-}
-.section-link .dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 1.5px solid var(--rule-strong); flex: none; }
-.section-link .dot.done { background: var(--ins-ink); border-color: var(--ins-ink); }
-.section-link .dot.pending { background: var(--pencil); border-color: var(--pencil); }
-.section-link:hover { background: var(--sunken); color: var(--ink); }
-.section-link.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 ul.owes { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
 
 ul.brief-edit { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -837,8 +815,6 @@ ul.flags q { font: 14px/1.5 var(--font-doc); }
 .ok-text { color: var(--ins-ink); }
 .check-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .check-head strong { font-size: 15px; }
-a.flag-jump { text-decoration: none; }
-a.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
 
 ul.contract-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.contract-results li { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: start; padding: 10px 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; font-size: 14px; }
@@ -859,9 +835,6 @@ ul.memory li { display: flex; gap: 8px; align-items: center; padding: 12px 14px;
 .number-label { display: flex; align-items: center; gap: 8px; }
 .number-label input { width: 72px; padding: 4px 8px; }
 .recipe-control.has-issue { border-left: 2px solid var(--danger); padding-left: 8px; }
-.writing.single { grid-template-columns: 1fr; }
-/* The text keeps a readable line length on the full-width page. Padding, not a width, so a click beside the text still lands in it. */
-.writing.single .rich-body .ProseMirror { padding-right: max(20px, calc(100% - 820px)); }
 .check-label { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
 .check-label input[type="checkbox"] { margin-top: 3px; }
 
@@ -1075,10 +1048,6 @@ ol.points-list p { margin: 0; }
 .revise-scope input { width: auto; margin: 3px 0 0; }
 /* Writing: a word-processor-style editor. The section's own H2 sits above it; the text keeps headings, lists, tables,
    bold, italic and links as they will look. */
-.section-h2 { display: flex; align-items: center; gap: 10px; padding: 16px 20px 2px; }
-.section-h2-tag { font: 600 11px var(--font-mono); color: var(--faint); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 5px; flex: none; }
-.section-h2 input { flex: 1; min-width: 0; font: 700 24px/1.25 var(--font-doc); border: 1px solid transparent; background: transparent; padding: 6px 8px; border-radius: 6px; }
-.section-h2 input:hover:not(:read-only) { border-color: var(--rule); }
 /* The toolbar, with the find and replace box under it, stays in view while the text scrolls. */
 .rich-top { position: sticky; top: 0; z-index: 3; }
 .rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 14px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--surface); }
@@ -1158,8 +1127,6 @@ ol.points-list p { margin: 0; }
 .source-links > summary { cursor: pointer; }
 .source-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .source-links li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--rule); }
-.owes-details > summary { cursor: pointer; }
-.owes-details[open] > summary { margin-bottom: 6px; }
 .start-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 720px) { .start-choices { grid-template-columns: 1fr; } }
 .start-choice { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
@@ -1252,8 +1219,6 @@ ol.points-list p { margin: 0; }
 .rich p { margin: 0; }
 .chat-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 
-.section-link.is-sub { margin-left: 18px; }
-
 /* ---------- Writing page: editor sized to its text, action bar, compact checks ---------- */
 .doc-surface.fit .rich-body .ProseMirror { min-height: 160px; }
 .writer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--sunken); border-radius: 0 0 8px 8px; }
@@ -1276,13 +1241,10 @@ ol.points-list p { margin: 0; }
 .voice-proposal ul.fixes li { background: var(--surface); }
 .check-row.write-like { grid-template-columns: 11rem minmax(0, 1fr); }
 .check-row.write-like .check-state { grid-column: 2; }
-.check-row.polish { grid-template-columns: 11rem minmax(0, 1fr); }
 .check-intro { margin: 0 0 10px; }
 @media (pointer: coarse) { .write-like-controls select { height: 44px; } }
-.check-row.polish > .row { justify-content: flex-end; }
 
-/* ---------- writing page: progress, "…" menu, section header ---------- */
-.section-progress { margin: 0 0 6px; padding: 0 10px; }
+/* ---------- menus ---------- */
 .more-menu { position: relative; display: inline-flex; }
 .more-menu-list {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 150px;
@@ -1292,20 +1254,8 @@ ol.points-list p { margin: 0; }
 .more-menu-list .btn { justify-content: flex-start; width: 100%; }
 .more-menu-list.left { right: auto; left: 0; }
 .page-head .more-menu > .btn { border: 1px solid var(--rule-strong); background: var(--surface); }
-.gate.page-head { display: grid; gap: 6px; align-items: start; }
 
-/* The writing workbench: stack the points rail under the editor (the page is only 1080px wide, beside the section list), so the editor never gets squeezed. */
-.workbench:not(.no-rail):has(.writer-bar) { grid-template-columns: minmax(0, 1fr); }
 .doc-surface header .more-menu > .btn { min-width: 32px; border: 1px solid var(--rule-strong); }
-
-/* A bar pinned to the top of the Writing page: progress and the way on to sign-off. */
-.writing-wrap { display: grid; gap: 16px; }
-.writing-bar {
-  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
-  background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--pencil); border-radius: 0 8px 8px 0;
-}
-.writing-wrap .rich-top { top: 56px; }
-.writing-wrap .section-nav { top: 72px; }
 
 /* Text for screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -1439,3 +1389,67 @@ textarea.outline-direction { min-height: 0; padding: 7px 10px; resize: none; }
 .align-text { flex: 1; min-width: 0; padding: 3px 0; line-height: 22px; overflow-wrap: anywhere; }
 .align-text strong { font-weight: 600; }
 .mark.warn { background: var(--flag-soft); }
+
+/* ---------- Writing: the section list, the editor and what is under it ---------- */
+.writing-wrap { display: grid; gap: 16px; }
+.writing { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; }
+.writing.folded { grid-template-columns: 46px minmax(0, 1fr); }
+.writing.single { grid-template-columns: minmax(0, 1fr); }
+.writing-main { display: grid; gap: 16px; min-width: 0; }
+.writing-main .stack-lg { gap: 12px; min-width: 0; }
+.writing-done { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--ins-ink); border-radius: 8px; }
+
+.sections { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.sections-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--rule); }
+.sections-head > .btn { margin-left: auto; }
+.sections-progress { flex: none; height: 3px; margin-top: -1px; background: var(--rule); }
+.sections-progress > span { display: block; height: 100%; background: var(--ins-ink); }
+.sections-rows { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.sections-rows > .sub { margin-left: 20px; }
+.sections-rows button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 14px/1.35 var(--font-ui); text-align: left; cursor: pointer; }
+.sections-rows button:hover:not(:disabled) { background: var(--sunken); color: var(--ink); }
+.sections-rows button:focus-visible { outline-offset: -2px; }
+.sections-rows button:disabled { cursor: default; }
+.sections-rows button[aria-current] { background: var(--pencil-soft); color: var(--ink); font-weight: 600; }
+.sections-text { min-width: 0; overflow-wrap: anywhere; }
+.sections-look { display: block; color: var(--flag); font-size: 13px; font-weight: 500; }
+.sections-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding: 7px 14px; border-top: 1px solid var(--rule); font-size: 13px; }
+.sections-foot .link-button[aria-current] { text-decoration: underline; }
+.sections.folded .sections-head { justify-content: center; padding: 8px 0; }
+.sections.folded .sections-head > .btn { margin: 0; }
+.sections.folded .sections-rows > .sub { margin-left: 0; }
+.sections.folded .sections-rows button { justify-content: center; padding: 8px 0; }
+.section-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font: 700 11px var(--font-ui); }
+.section-mark.written { background: var(--ins-bg); color: var(--ins-ink); }
+.section-mark.look { background: var(--flag-soft); color: var(--flag); }
+.section-mark.empty { border: 1.5px solid var(--field-border); }
+.section-mark.ready { border: 1.5px solid var(--pencil); background: radial-gradient(circle, var(--pencil) 0 3px, transparent 3.6px); }
+.sections.folded .sub .section-mark { transform: scale(0.8); }
+
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--rule); scroll-margin-top: 16px; }
+.section-head:focus { outline: none; }
+.section-head:focus-visible { outline: 2px solid var(--pencil); outline-offset: -2px; border-radius: 8px 8px 0 0; }
+.section-head .more-menu > .btn { min-width: 32px; border: 1px solid var(--rule-strong); }
+.section-arrows { display: inline-flex; gap: 4px; }
+.btn-square { width: 28px; padding: 0; justify-content: center; font-size: 16px; line-height: 1; }
+.btn.on { background: var(--pencil-soft); border-color: var(--pencil); color: var(--pencil); }
+button.flag-jump { border: 0; cursor: pointer; }
+button.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
+.section-title { display: grid; gap: 4px; padding: 16px 20px 14px; }
+.section-title h2 { font: 700 24px/1.25 var(--font-doc); overflow-wrap: anywhere; }
+.section-title textarea { min-height: 0; margin: -6px -9px 0; width: calc(100% + 18px); max-width: none; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; resize: none; overflow: hidden; font: 700 24px/1.25 var(--font-doc); }
+.section-title textarea:hover:not(:read-only) { border-color: var(--rule); }
+.section-aim { display: grid; gap: 2px; justify-items: start; color: var(--muted); font-size: 15px; }
+.section-aim p { margin: 0; overflow-wrap: anywhere; }
+.writer-note { padding: 14px 20px; border-bottom: 1px solid var(--rule); }
+.writer .rich { gap: 0; }
+.writer-foot { position: sticky; bottom: 0; z-index: 3; background: var(--surface); border-radius: 0 0 8px 8px; }
+.writer-foot > .error { margin: 0; padding: 10px 16px; border-top: 1px solid var(--rule); }
+.scroll-stop { scroll-margin-top: 16px; }
+/* One text on the whole page: its lines keep a readable length. Padding, not a width, so a click beside the text still lands in it. */
+.writing.single .rich-body .ProseMirror { padding-right: max(20px, calc(100% - 740px)); }
+.writing.single .section-title > * { max-width: 738px; }
+/* The whole toolbar on one line beside the section list. */
+.writer .rich-sep { margin: 0 2px; }
+.writer .rich-style-button { min-width: 106px; }
+@media (max-width: 900px) { .writing, .writing.folded { grid-template-columns: minmax(0, 1fr); } .writing .sections { position: static; max-height: 320px; } }

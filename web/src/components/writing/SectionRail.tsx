@@ -1,18 +1,13 @@
-import { BLOCK_LABELS, type Expectation, type ResearchItem, type Section } from "../../lib/types";
+import { BLOCK_LABELS, type ResearchItem, type Section } from "../../lib/types";
 import { beatsOf } from "../../lib/beats";
 import { PointsList } from "../SectionPrep";
 import { ItemList } from "./ItemList";
 
-/** What a piece's only section is for and what it owes the reader. */
-export type AboutSection = { purpose: string; owed: Expectation[] };
-
 /** The prepared points, brief, planned structure and approved research beside the text, so the section can be written without leaving the screen. */
-export function SectionRail({ section, items, number, about }: { about?: AboutSection; section: Section; items: ResearchItem[] | null; number: (id: string | null) => number }) {
+export function SectionRail({ section, items, number }: { section: Section; items: ResearchItem[] | null; number: (id: string | null) => number }) {
   const beats = beatsOf(section.structure);
   return (
   <aside className="rail brief-rail" aria-label="Talking points, brief and research">
-    {about?.purpose && <><h3>What this piece is for</h3><p className="small">{about.purpose}</p></>}
-    {about && about.owed.length > 0 && <><h3>What it owes the reader</h3><ul className="owes small">{about.owed.map((e) => <li key={e.id}>{e.text}</li>)}</ul></>}
     {/* The prepared talking points, with their sources, so the section can be written without leaving this screen. */}
     {section.points && <PointsList points={section.points} number={number} />}
     {/* The brief mirrors the points when the section was prepared, so it is shown only for a hand-made one. */}

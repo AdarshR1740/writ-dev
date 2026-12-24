@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderPlain, screen, waitFor, within } from "@testing-library/react";
+import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type Answer, type Asked } from "../test/fakeDb";
 import { markDeleting, unmarkDeleting } from "../lib/deleting";
@@ -7,8 +8,11 @@ import type { Contract, Piece, Section } from "../lib/types";
 
 // The editor, the panels and the AI buttons have their own tests; here they are plain stand-ins.
 vi.mock("./RichEditor", () => ({
-  RichEditor: ({ value, onChange, label, readOnly }: { value: string; onChange: (v: string) => void; label: string; readOnly?: boolean }) => (
-    <textarea aria-label={label} value={value} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
+  RichEditor: ({ value, onChange, label, readOnly, paused, status }: { value: string; onChange: (v: string) => void; label: string; readOnly?: boolean; paused?: boolean; status?: string }) => (
+    <>
+      {!readOnly && <span data-testid="save-state">{status}</span>}
+      <textarea aria-label={label} value={value} readOnly={readOnly || paused} onChange={(e) => onChange(e.target.value)} />
+    </>
   ),
 }));
 vi.mock("./ResearchStep", () => ({ ResearchStep: () => <div data-testid="research-step" /> }));
@@ -23,7 +27,7 @@ vi.mock("./SectionPrep", async (orig) => {
     DraftOverview: () => <div data-testid="overview" />,
     FullDraft: () => <div data-testid="full-draft" />,
     PointsList: () => null,
-    PreparePanel: () => <div data-testid="prepare" />,
+    PreparePanel: ({ onRunningChange }: { onRunningChange: (running: boolean) => void }) => <div data-testid="prepare"><button type="button" onClick={() => onRunningChange(true)}>start preparing</button></div>,
     StartChoice: ({ onAi }: { onAi: () => void }) => <div data-testid="start-choice"><button type="button" onClick={onAi}>use AI</button></div>,
   };
 });
@@ -40,12 +44,14 @@ vi.mock("./ui", async (orig) => {
   return {
     ...real,
     AiAction: ({ label, disabled }: { label: string; disabled?: boolean }) => <button type="button" disabled={disabled}>{label}</button>,
-    ClearButton: ({ label, disabledReason }: { label: string; disabledReason: string | null }) => <button type="button" disabled={disabledReason !== null}>{label}</button>,
     CopyButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
   };
 });
 
+import { DialogProvider } from "./Dialogs";
 import { WritingStep } from "./WritingStep";
+
+const render = (ui: ReactNode) => renderPlain(ui, { wrapper: DialogProvider });
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: "s1", piece_id: "p1", position: 1, level: 2, depth: "standard", heading: "Why plans fail", purpose: "", expectation_ids: [], status: "writing",
@@ -79,6 +85,7 @@ function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updat
 const updates = (db: ReturnType<typeof fakeDb>) =>
   db.queries.filter((q) => q.table === "piece_sections" && q.calls.some((c) => c.name === "update"))
     .map((q) => q.calls.find((c) => c.name === "update")!.args[0] as Record<string, unknown>);
+const saveState = () => screen.queryByTestId("save-state")?.textContent;
 const editor = () => screen.getByLabelText("Section text") as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(editor(), { target: { value: text } });
 
@@ -97,6 +104,9 @@ async function settled(label: string) {
   return box;
 }
 
+const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+const item = (name: string) => screen.getByRole("menuitem", { name }) as HTMLButtonElement;
+
 describe("WritingStep", () => {
   it("says so when the piece has no sections", async () => {
     setup([]);
@@ -107,53 +117,35 @@ describe("WritingStep", () => {
   it("opens the first section not yet written and shows the progress", async () => {
     setup([section({ id: "a", position: 1, heading: "First", status: "written", content: "Done text" }), section({ id: "b", position: 2, heading: "Second", content: "" })]);
     render(<WritingStep piece={piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } })} onChanged={() => {}} />);
-    expect(await screen.findByText("Section 2 of 2")).toBeTruthy();
+    expect(await screen.findByText("Section 2")).toBeTruthy();
     expect(screen.getByText("1 of 2 written")).toBeTruthy();
     expect((screen.getByLabelText("Section heading (H2)") as HTMLInputElement).value).toBe("Second");
-  });
-
-  it("shows the count in the finish bar and sends the writer on", async () => {
-    setup([section({ id: "a", status: "written", content: "x" }), section({ id: "b", position: 2 })]);
-    const onContinue = vi.fn();
-    render(<WritingStep piece={piece()} onChanged={() => {}} onContinue={onContinue} />);
-    expect(await screen.findByText("1 of 2 sections written")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Send to/ }));
-    await waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1));
   });
 
   describe("a piece with one section and an outline step", () => {
     const withOutline = () => piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } });
     const two = [section({ content: "x" }), section({ id: "b", position: 2, heading: "Second" })];
 
-    it("has no section list and no card above the editor", async () => {
+    it("has no section list, no arrows and no section number", async () => {
       setup([section({ content: "Text", purpose: "Shows the cause" })]);
       render(<WritingStep piece={withOutline()} onChanged={() => {}} onContinue={() => {}} />);
       await screen.findByLabelText("Section text");
       expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
-      expect(screen.queryByText("Section 1 of 1")).toBeNull();
-      expect(screen.getByText("Not marked as written yet")).toBeTruthy();
+      expect(screen.queryByText(/^Section \d/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Next section" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Mark as written" })).toBeTruthy();
     });
 
-    it("keeps the list, the card and the old button words for two sections", async () => {
+    it("has them for two sections", async () => {
       setup(two);
       render(<WritingStep piece={withOutline()} onChanged={() => {}} />);
       await screen.findByLabelText("Section text");
       expect(screen.getByRole("navigation", { name: "Sections" })).toBeTruthy();
-      expect(screen.getByText("Section 1 of 2")).toBeTruthy();
+      expect(screen.getByText("Section 1")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Mark section written" })).toBeTruthy();
     });
 
-    it("shows the purpose and what it owes the reader in the points panel", async () => {
-      setup([section({ content: "Text", purpose: "Shows the cause", expectation_ids: ["e1"] })], {}, { ...contract, expectations: [{ id: "e1", text: "Explain the cause" }] });
-      render(<WritingStep piece={withOutline()} onChanged={() => {}} />);
-      const panel = await screen.findByRole("complementary", { name: /Talking points/ });
-      expect(panel.textContent).toContain("Shows the cause");
-      expect(panel.textContent).toContain("Explain the cause");
-      fireEvent.click(screen.getByRole("button", { name: "Hide points and sources" }));
-      expect(screen.queryByText("Shows the cause")).toBeNull();
-    });
-
-    it("keeps the card while the section is still being researched", async () => {
+    it("shows the heading while the section is still being researched", async () => {
       setup([section({ status: "research" })]);
       render(<WritingStep piece={piece()} onChanged={() => {}} />);
       expect(await screen.findByRole("heading", { name: "Why plans fail" })).toBeTruthy();
@@ -190,13 +182,13 @@ describe("WritingStep", () => {
     await screen.findByLabelText("Section text");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     type("Hello there");
-    expect(screen.getByText(/· unsaved/)).toBeTruthy();
+    expect(saveState()).toBe("unsaved");
     await act(async () => { await vi.advanceTimersByTimeAsync(899); });
     expect(updates(db)).toHaveLength(0);
     await act(async () => { await vi.advanceTimersByTimeAsync(2); });
     vi.useRealTimers();
     await waitFor(() => expect(updates(db)).toEqual([{ content: "Hello there" }]));
-    await waitFor(() => expect(screen.getByText(/· saved/)).toBeTruthy());
+    await waitFor(() => expect(saveState()).toBe("saved"));
   });
 
   it("restarts the wait while the writer keeps typing, so only the last text is saved", async () => {
@@ -403,7 +395,7 @@ describe("WritingStep", () => {
       render(<WritingStep piece={post()} onChanged={() => {}} />);
       await screen.findByLabelText("Section text");
       expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
-      if (!screen.queryByText("Beats")) fireEvent.click(screen.getByRole("button", { name: "Show points and sources" }));
+      if (!screen.queryByText("Beats")) fireEvent.click(screen.getByRole("button", { name: "Points and sources" }));
       expect(screen.getByRole("heading", { name: "Beats" })).toBeTruthy();
       expect(screen.getByText("Hook").parentElement!.textContent).toBe("Hook: The audit");
       expect(screen.queryByText("Planned structure")).toBeNull();
@@ -441,23 +433,17 @@ describe("WritingStep", () => {
   it("moves to another section from the list", async () => {
     setup([section({ id: "a", position: 1, heading: "First", content: "one" }), section({ id: "b", position: 2, heading: "Second" })]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
-    await screen.findByText("Section 1 of 2");
+    await screen.findByText("Section 1");
     fireEvent.click(screen.getByRole("button", { name: /2\. Second/ }));
-    expect(await screen.findByText("Section 2 of 2")).toBeTruthy();
-  });
-
-  it.each([[1, "1 section has no text yet."], [2, "2 sections have no text yet."]])("counts the sections with no text (%i)", async (n, words) => {
-    const empty = Array.from({ length: n }, (_, i) => section({ id: `e${i}`, position: i + 2 }));
-    setup([section({ id: "a", content: "Drafted", ai_draft: "Drafted" }), ...empty]);
-    render(<WritingStep piece={piece({ recipe: { outline: { mode: "off" }, sections: { research: false }, writing: { ai_draft: true } } })} onChanged={() => {}} />);
-    expect(await screen.findByText(words)).toBeTruthy();
+    expect(await screen.findByText("Section 2")).toBeTruthy();
   });
 
   it("does not offer to delete the only section", async () => {
     setup([section()]);
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
     await screen.findByLabelText("Section text");
-    expect(screen.queryByRole("button", { name: "Delete section" })).toBeNull();
+    openMenu();
+    expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Copy this section", "Copy entire draft", "Clear text…"]);
   });
 
   describe("leaving a section with text that is not saved yet", () => {
@@ -574,5 +560,302 @@ describe("WritingStep", () => {
     await waitFor(() => expect(editor().readOnly).toBe(true));
     await act(async () => { letGo(); });
     await waitFor(() => expect(editor().readOnly).toBe(false));
+  });
+
+  const free = (over: Partial<Piece> = {}, ai = false) => piece({ recipe: { outline: { mode: "free" }, sections: { research: false }, writing: { ai_draft: ai } }, ...over });
+  const flags = (n: number) => ({ checked_at: "t", rev: 1, flags: Array.from({ length: n }, (_, i) => ({ sentence: "one", kind: "mismatch" as const, issue: `Issue ${i}`, item_id: null })) });
+  const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  const list = () => within(screen.getByRole("navigation", { name: "Sections" }));
+  const headingBox = () => (screen.getByLabelText(/^Section heading/) as HTMLTextAreaElement).value;
+
+  describe("the section list", () => {
+    const rows = () => [
+      section({ id: "a", position: 1, heading: "First", content: "one", status: "written", fact_check: flags(1) }),
+      section({ id: "b", position: 2, heading: "Detail", level: 3, content: "two", fact_check: flags(2) }),
+      section({ id: "c", position: 3, heading: "Second", content: "three" }),
+      section({ id: "d", position: 4, heading: "Third" }),
+      section({ id: "e", position: 5, heading: "Fourth", status: "research" }),
+    ];
+
+    it("numbers the main headings only, and gives each row one mark in words", async () => {
+      setup(rows());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(list().getAllByRole("listitem").map((r) => r.textContent)).toEqual(["✓1. First: Written", "!Detail2 to look at", "2. Second: Started", "3. Third: Ready to write", "4. Fourth: Not prepared"]);
+      expect(screen.getByText("Sub-heading in section 1")).toBeTruthy();
+      expect(list().getByText("1 of 5 written")).toBeTruthy();
+    });
+
+    it("folds to the marks, opens a section from there, and remembers the choice", async () => {
+      setup(rows());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      fireEvent.click(list().getByRole("button", { name: "Section list" }));
+      expect(list().queryByText("Sections")).toBeNull();
+      const second = list().getByRole("button", { name: "2. Second: Started" });
+      expect(second.title).toBe("Second");
+      fireEvent.click(second);
+      expect(await screen.findByText("Section 2")).toBeTruthy();
+      cleanup();
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      fireEvent.click(list().getByRole("button", { name: "Section list" }));
+      expect(list().getByText("Sections")).toBeTruthy();
+    });
+
+    it("opens the first section that is not prepared, and starts nothing", async () => {
+      const db = setup(rows());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      expect(await screen.findByText("1 not prepared")).toBeTruthy();
+      fireEvent.click(button("Prepare them"));
+      expect(await screen.findByTestId("prepare")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Fourth" })).toBeTruthy();
+      expect(db.rpcs).toHaveLength(0);
+    });
+
+    it("is off, with its links, while a run is going", async () => {
+      setup(rows());
+      const onBusyChange = vi.fn();
+      render(<WritingStep piece={free()} onChanged={() => {}} onBusyChange={onBusyChange} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Prepare them" }));
+      const rowsAndLinks = () => list().getAllByRole("button").filter((b) => b.getAttribute("aria-label") !== "Section list") as HTMLButtonElement[];
+      expect(rowsAndLinks().some((b) => b.disabled)).toBe(false);
+      fireEvent.click(await screen.findByRole("button", { name: "start preparing" }));
+      expect(rowsAndLinks()).toHaveLength(7);
+      expect(rowsAndLinks().every((b) => b.disabled)).toBe(true);
+      expect(onBusyChange).toHaveBeenLastCalledWith(true);
+    });
+
+    it("offers to write the empty sections once every one is prepared and an AI run has begun", async () => {
+      setup([section({ id: "a", content: "Drafted", ai_draft: "Drafted" }), section({ id: "b", position: 2 }), section({ id: "c", position: 3 })]);
+      render(<WritingStep piece={free({}, true)} onChanged={() => {}} />);
+      expect(await screen.findByText("2 without text")).toBeTruthy();
+      fireEvent.click(button("Write them using AI"));
+      expect(await screen.findByRole("button", { name: "finish AI run" })).toBeTruthy();
+      cleanup();
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(screen.queryByText(/without text/)).toBeNull();
+    });
+
+    it("has the full draft when there is text, and all points when there are points", async () => {
+      setup([section({ id: "a", content: "one" }), section({ id: "b", position: 2 })]);
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Read the full draft" }));
+      expect(await screen.findByTestId("full-draft")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "All points" })).toBeNull();
+    });
+  });
+
+  describe("the editor's header", () => {
+    const three = () => [section({ id: "a", heading: "First", content: "one", fact_check: flags(2) }), section({ id: "b", position: 2, heading: "Second", content: "two" }), section({ id: "c", position: 3, heading: "Third", content: "three" })];
+
+    it("goes to the section before and after, and keeps the keyboard on the arrow", async () => {
+      const db = setup(three());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(button("Previous section").disabled).toBe(true);
+      type("one, and more");
+      fireEvent.click(button("Next section"));
+      expect(await screen.findByText("Section 2")).toBeTruthy();
+      expect(updates(db)).toEqual([{ content: "one, and more" }]);
+      expect(document.activeElement).toBe(button("Next section"));
+      fireEvent.click(button("Next section"));
+      expect(await screen.findByText("Section 3")).toBeTruthy();
+      expect(button("Next section").disabled).toBe(true);
+      expect(document.activeElement).toBe(screen.getByRole("group", { name: "Section 3" }));
+    });
+
+    it("counts what is to look at, but not on a written section", async () => {
+      const rows = three();
+      setup(rows);
+      const seen = vi.fn();
+      Element.prototype.scrollIntoView = seen;
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      fireEvent.click(await screen.findByRole("button", { name: "2 to look at ↓" }));
+      expect(seen).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      cleanup();
+      rows.forEach((r) => { r.status = "written"; });
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(screen.queryByText(/to look at/)).toBeNull();
+      expect(saveState()).toBeUndefined();
+    });
+
+    it("shows the direction and the points it covers under the heading, and nothing when there are none", async () => {
+      const rows = three();
+      rows[0] = { ...rows[0], purpose: "Shows the cause", expectation_ids: ["e1", "e2"] };
+      setup(rows, {}, { ...contract, expectations: [{ id: "e1", text: "Explain the cause" }, { id: "e2", text: "Name the fix" }] });
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      expect(await screen.findByText("Shows the cause")).toBeTruthy();
+      expect(screen.queryByText("Name the fix")).toBeNull();
+      fireEvent.click(button(/Covers 2 points/));
+      expect(screen.getByText("Name the fix")).toBeTruthy();
+      fireEvent.click(button("Next section"));
+      await screen.findByText("Section 2");
+      expect(screen.queryByText(/Covers/)).toBeNull();
+    });
+
+    it("saves the heading on Enter, as one line", async () => {
+      const db = setup(three());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      const h = await settled("Section heading (H2)");
+      h.focus();
+      fireEvent.change(h, { target: { value: "A new\nheading" } });
+      expect(fireEvent.keyDown(h, { key: "Enter" })).toBe(false);
+      await waitFor(() => expect(updates(db)).toEqual([{ heading: "A new heading" }]));
+      expect(headingBox()).toBe("A new heading");
+    });
+
+    it("copies the section and the draft from the menu, and shows the text when the browser refuses", async () => {
+      setup(three());
+      const written = vi.fn(async (_text: string) => {});
+      vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: written } }));
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      type("one, typed");
+      openMenu();
+      await act(async () => { fireEvent.click(item("Copy this section")); });
+      expect(written).toHaveBeenLastCalledWith("one, typed");
+      expect(item("Copied")).toBeTruthy();
+      await act(async () => { fireEvent.click(item("Copy entire draft")); });
+      expect(written.mock.lastCall![0]).toBe("# Weekly planning\n\n## First\n\none, typed\n\n## Second\n\ntwo\n\n## Third\n\nthree");
+      written.mockRejectedValueOnce(new Error("blocked"));
+      await act(async () => { fireEvent.click(item("Copy this section")); });
+      expect(screen.getByRole("dialog", { name: "Copy this text" })).toBeTruthy();
+      vi.unstubAllGlobals();
+    });
+
+    it("clears the text only after asking, and does not offer it on a written section", async () => {
+      const db = setup(three());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      openMenu();
+      fireEvent.click(item("Clear text…"));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Clear this section's text" }));
+      await waitFor(() => expect(editor().value).toBe(""));
+      expect(updates(db)[0]).toMatchObject({ content: "", fact_check: null });
+      cleanup();
+      setup([section({ id: "a", status: "written", content: "x" }), section({ id: "b", position: 2, status: "written", content: "y" })]);
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      openMenu();
+      expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Copy this section", "Copy entire draft", "Delete section…"]);
+    });
+
+    it("deletes a section after asking, and opens the one before it", async () => {
+      const rows = three();
+      const db = setup(rows, { rpc: (n) => { if (n === "delete_section") rows.splice(1, 1); return undefined; } });
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      fireEvent.click(button("Next section"));
+      await screen.findByText("Section 2");
+      openMenu();
+      fireEvent.click(item("Delete section…"));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete this section" }));
+      await waitFor(() => expect(headingBox()).toBe("First"));
+      expect(db.rpcs).toEqual([{ name: "delete_section", args: { target_section: "b" } }]);
+      await waitFor(() => expect(list().getAllByRole("listitem")).toHaveLength(2));
+    });
+
+    it("has only the delete item while a section is still at its research, and none in a finished piece", async () => {
+      setup([section({ id: "a", status: "research" }), section({ id: "b", position: 2 })]);
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      await screen.findByTestId("research-step");
+      openMenu();
+      expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Delete section…"]);
+      cleanup();
+      render(<WritingStep piece={piece({ stage: "done" })} onChanged={() => {}} />);
+      await screen.findByTestId("research-step");
+      expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    });
+
+    it("counts the words in the bottom bar and says when an AI draft was the start", async () => {
+      setup([section({ content: "one two three", ai_draft: "x" })]);
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      expect(await screen.findByText("3 words")).toBeTruthy();
+      expect(screen.getByText("Started from an AI draft")).toBeTruthy();
+    });
+  });
+
+  describe("marking a section written", () => {
+    /** Three sections; the database marks one written when asked. */
+    function three(second: Section["status"] = "writing") {
+      const rows = [section({ id: "a", heading: "First", content: "one" }), section({ id: "b", position: 2, heading: "Second", content: "two", status: second }), section({ id: "c", position: 3, heading: "Third", content: "three" })];
+      let refuse = false;
+      const db = fakeDb((q) => {
+        const id = q.calls.find((c) => c.name === "eq" && c.args[0] === "id")?.args[1];
+        const row = rows.findIndex((r) => r.id === id);
+        const change = q.calls.find((c) => c.name === "update")?.args[0] as Partial<Section> | undefined;
+        if (q.table === "piece_contracts") return { data: contract };
+        if (q.table !== "piece_sections") return { data: [] };
+        if (change) { rows[row] = { ...rows[row], ...change }; return { data: [{ id }] }; }
+        return { data: row < 0 ? [...rows] : rows[row] };
+      }, (name, args) => {
+        if (refuse) return { error: { message: "section_not_ready" } };
+        const row = rows.findIndex((r) => r.id === (args as { target_section: string }).target_section);
+        if (name === "complete_section") rows[row] = { ...rows[row], status: "written" };
+        return undefined;
+      });
+      return { db, refuse: () => { refuse = true; } };
+    }
+    const mark = () => fireEvent.click(button("Mark section written"));
+
+    it("opens the next unwritten section at its header, then the first one left, and stays after the last", async () => {
+      three("written");
+      const onContinue = vi.fn();
+      render(<WritingStep piece={free()} onChanged={() => {}} onContinue={onContinue} />);
+      await screen.findByLabelText("Section text");
+      fireEvent.click(button(/3\. Third/));
+      await screen.findByText("Section 3");
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = function (this: Element, how) { scrolled(this.getAttribute("aria-label"), how); };
+      mark();
+      await waitFor(() => expect(headingBox()).toBe("First"));
+      expect(document.activeElement).toBe(screen.getByRole("group", { name: "Section 1" }));
+      expect(scrolled.mock.calls).toEqual([["Section 1", { block: "start" }]]);
+      await waitFor(() => expect(button("Mark section written").disabled).toBe(false));
+      expect(screen.queryByText("Writing is complete.")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Send to/ })).toBeNull();
+      mark();
+      expect(await screen.findByText("Writing is complete.")).toBeTruthy();
+      expect(headingBox()).toBe("First");
+      fireEvent.click(button("Send to sign-off →"));
+      await waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1));
+    });
+
+    it("stays on the section with the error when that fails, and opens nothing else in the meantime", async () => {
+      const { refuse } = three();
+      refuse();
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      mark();
+      expect(button("Next section").disabled).toBe(true);
+      expect(button(/2\. Second/).disabled).toBe(true);
+      expect(await screen.findByText(/section_not_ready/)).toBeTruthy();
+      expect(headingBox()).toBe("First");
+    });
+
+    it("reopens a section in place, and takes the bar away", async () => {
+      const { db } = three("written");
+      render(<WritingStep piece={free()} onChanged={() => {}} onContinue={() => {}} />);
+      await screen.findByLabelText("Section text");
+      mark();
+      await waitFor(() => expect(headingBox()).toBe("Third"));
+      mark();
+      await screen.findByText("Writing is complete.");
+      fireEvent.click(button(/2\. Second/));
+      await waitFor(() => expect(headingBox()).toBe("Second"));
+      fireEvent.click(button("Reopen"));
+      await waitFor(() => expect(screen.queryByText("Writing is complete.")).toBeNull());
+      expect(headingBox()).toBe("Second");
+      expect(updates(db)).toEqual([{ status: "writing" }]);
+    });
+
+    it("sends a format with image prompts there", async () => {
+      setup([section({ status: "written", content: "x" })]);
+      render(<WritingStep piece={piece({ recipe: { outline: { mode: "off" }, sections: { research: false }, image_prompts: { enabled: true } } })} onChanged={() => {}} onContinue={() => {}} />);
+      expect(await screen.findByRole("button", { name: "Send to image prompts →" })).toBeTruthy();
+    });
   });
 });

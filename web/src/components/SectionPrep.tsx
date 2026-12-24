@@ -5,6 +5,7 @@ import { CopyButton } from "./ui";
 import { MarkdownView } from "./Links";
 import type { Section, SectionPoints } from "../lib/types";
 import { headingLine } from "../lib/assemble";
+import { numberPrefix, sectionNumbers } from "../lib/sectionList";
 
 /** A section the "prepare" run hasn't done yet (the old manual research and brief steps are still reachable for it). */
 export const isUnprepared = (s: Section) => s.status === "research" || s.status === "brief";
@@ -387,6 +388,7 @@ export function FullDraft({ title, sections, onOpen }: { title: string; sections
 /** Every section's prepared material in one place, with a way into each section to write it. */
 export function DraftOverview({ sections, onOpen }: { sections: Section[]; onOpen: (id: string) => void }) {
   const prepared = sections.filter((s) => s.points).length;
+  const numbers = sectionNumbers(sections);
   return (
     <div className="stack-lg">
       <div className="stack" style={{ gap: 4 }}>
@@ -398,7 +400,7 @@ export function DraftOverview({ sections, onOpen }: { sections: Section[]; onOpe
       {sections.map((s) => (
         <section key={s.id} className="card stack" aria-label={s.heading} style={{ gap: 12 }}>
           <div className="row" style={{ alignItems: "center" }}>
-            <h3 style={{ margin: 0 }}>{s.position}. {s.heading}</h3>
+            <h3 style={{ margin: 0 }}>{numberPrefix(numbers, s)}{s.heading}</h3>
             <span className={`tag${s.status === "written" ? " ok" : ""}`}>{s.status === "written" ? "Written" : s.points ? "Prepared" : "Not prepared"}</span>
             <span className="spacer" />
             <button type="button" className="btn btn-small" onClick={() => onOpen(s.id)}>{s.status === "written" ? "Open" : "Open and write"}</button>
