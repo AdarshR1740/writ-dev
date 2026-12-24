@@ -73,6 +73,8 @@ body,
 #root {
   height: 100%;
 }
+/* Keeps the scrollbar's space on short pages too, so centred pages do not shift sideways between them. */
+html { scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -155,6 +157,7 @@ a { color: var(--pencil); }
 .field small { color: var(--faint); font-size: 12.5px; }
 
 input[type="text"],
+input[type="search"],
 input[type="email"],
 input[type="password"],
 input[type="url"],
@@ -294,10 +297,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pencil); ou
 .sidebar-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rule); display: grid; gap: 6px; font-size: 13px; }
 
 .main { padding: 28px 36px 80px; min-width: 0; }
-/* Pages start beside the sidebar. Only a piece is centred, so a wide screen has even space on both sides of it. */
-.page { max-width: 1080px; display: grid; gap: 28px; }
-.piece-page { gap: 16px; margin: 0 auto; }
-.page-narrow { max-width: 720px; }
+/* Every page is centred at one width, so a wide screen has even space on both sides and the left edge stays put between pages. */
+.page { max-width: 1080px; margin: 0 auto; display: grid; gap: 28px; }
+.piece-page { gap: 16px; }
+/* Lists and tables use the whole width. Running text and forms stop at a readable line. */
+.page-text :is(p:not(.notice), .lede, .field, textarea, form) { max-width: 720px; }
+/* A new client owner sees the Client page inside the narrow sign-in box, before there is a sidebar. */
+.auth-box .page { margin: 0; gap: 14px; }
 
 .page-head { display: grid; gap: 6px; }
 .page-head h1 { font-size: 24px; }
@@ -321,7 +327,6 @@ details.notes-strip[open] summary { margin-bottom: 6px; }
 }
 .rail-link:hover { background: var(--sunken); color: var(--ink); }
 .rail-link.active { background: var(--pencil-soft); color: var(--pencil); }
-.rail-link.rail-primary { color: var(--pencil); }
 .rail-link:focus-visible { outline: 2px solid var(--pencil); outline-offset: 1px; }
 .rail-small { width: 28px; height: 28px; border: 1px solid var(--rule); border-radius: var(--radius); }
 .rail-badge { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--flag); }
@@ -333,7 +338,8 @@ details.notes-strip[open] summary { margin-bottom: 6px; }
 .mobile-bar { display: none; }
 
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
+  /* The top bar keeps its own height; the page takes the rest. */
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
@@ -911,8 +917,6 @@ table.history a.tag { text-decoration: none; }
   .stage { white-space: nowrap; }
 }
 
-/* "Write" is where most of the work happens: the one tinted nav item. */
-.nav-link.nav-primary { color: var(--pencil); font-weight: 600; }
 .nav-icon { width: 7px; display: inline-flex; justify-content: center; font-size: 13px; }
 
 /* Piece list: search, filters and format groups. */
@@ -1061,8 +1065,9 @@ textarea.prompt-edit {
 .step-nav .btn { text-decoration: none; }
 
 ol.how-steps { list-style: none; counter-reset: step; display: grid; gap: 8px; padding: 0; margin: 0; }
-ol.how-steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 14px; color: var(--muted); }
-ol.how-steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--rule-strong); font-size: 12px; font-weight: 600; color: var(--muted); }
+/* Not a grid: the bold words and the plain text after them must stay one line of text. */
+ol.how-steps li { counter-increment: step; position: relative; padding: 1px 0 1px 38px; min-height: 24px; font-size: 14px; color: var(--muted); }
+ol.how-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--rule-strong); font-size: 12px; font-weight: 600; color: var(--muted); }
 ol.how-steps li.now { color: var(--ink); }
 ol.how-steps li.now::before { background: var(--pencil); border-color: var(--pencil); color: #fff; }
 ol.how-steps li.done::before { content: "✓"; background: var(--ok-soft, #ddf3e6); border-color: transparent; color: var(--ok, #145c38); }

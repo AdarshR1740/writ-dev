@@ -27,7 +27,7 @@ export function FormatsPage() {
   const next = status.formats.find((f) => f.pending) ?? status.formats.find((f) => !f.filled);
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow"><Link to="/house-file">House file</Link></span>
         <h1>Formats</h1>

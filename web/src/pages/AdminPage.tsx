@@ -58,7 +58,7 @@ export function AdminPage() {
     );
   }
   return (
-    <div className="stack" style={{ maxWidth: 960, margin: "0 auto", padding: 24 }}>
+    <div className="stack" style={{ maxWidth: 1128, margin: "0 auto", padding: 24 }}>
       <div className="row"><h1>Admin</h1><span className="spacer" /><Link to="/">Back to Writ</Link></div>
       <Tabs value={tab} onChange={setTab} options={[{ value: "clients", label: "Clients" }, { value: "log", label: "Access log" }]} />
       {tab === "clients" ? <Clients /> : <AccessLog />}

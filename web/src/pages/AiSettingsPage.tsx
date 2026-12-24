@@ -110,7 +110,7 @@ export function AiSettingsPage() {
   const groups = usageByPiece(data.usage);
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">Settings</span>
         <h1>AI provider &amp; models</h1>

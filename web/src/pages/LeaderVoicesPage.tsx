@@ -50,7 +50,7 @@ export function LeaderVoicesPage() {
   const valid = draft && draft.name.trim() && draft.profile.trim().length >= 20;
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow"><Link to="/house-file">House file</Link></span>
         <h1>Leader voices</h1>

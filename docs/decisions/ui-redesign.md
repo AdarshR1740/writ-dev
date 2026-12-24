@@ -7,11 +7,14 @@ Decided 23 Dec 2026. The design is the Figna page "01 · Research Step", artboar
 - After a source is approved or rejected, the next one to review opens by itself. After the last one, it goes back to any that were skipped. This removes the extra click that cards without buttons would need.
 - The line that listed the review keys is gone (user decision). The keys still work.
 - "Do automated research" / "Search again" stays in the review bar, although the design does not show it.
+- After research is finished, the cards use the full width, because there is no side column. They start closed and open with a click, to read only.
 - "Your insights" is open by default and shows three. Each insight keeps its "Add" button, which the design does not show. "+ Add insight" opens the Insights page.
 
 ## Every page
 - The sidebar and the step tabs have the new look on every page, not only on Research, so that all steps match.
-- Piece pages are centred. Other pages start beside the sidebar. The first version also put piece pages beside the sidebar, as in the design, but on a wide screen all the empty space was then on the right. At 1280 px, the width of the design, both look the same.
+- Every page is centred, at one width (user decision, 24 Dec 2026). The design puts pages beside the sidebar, but on a wide screen all the empty space is then on the right. Until then only piece pages were centred, and lists and settings were 720 px wide at the left, so the page jumped sideways when you moved between them. At 1280 px, the width of the design, pages fill the space in both cases.
+- Lists, tables and cards use the full width. Running text and forms on list and settings pages stop at 720 px.
+- Only the page you are on is blue in the sidebar. "Write" was always blue before, so two items looked active.
 - The content width stays at 1080 px at most. Wider text lines are harder to read.
 
 ## Rules learned

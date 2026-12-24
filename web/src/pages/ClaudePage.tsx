@@ -55,7 +55,7 @@ export function ClaudePage() {
   const shown = groups.reduce((n, g) => n + g.tools.length, 0);
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">Settings</span>
         <h1>Writ in Claude</h1>

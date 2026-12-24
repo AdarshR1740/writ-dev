@@ -139,7 +139,7 @@ export function PromptsPage() {
   const edited = (data ?? []).flatMap((e) => e.units).filter((u) => u.override).length;
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">Settings</span>
         <h1>Prompts</h1>

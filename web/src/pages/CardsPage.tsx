@@ -117,7 +117,7 @@ export function CardsPage({ mode }: { mode: Mode }) {
 
   const copy = COPY[mode];
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow"><Link to="/house-file">House file</Link>{mode === "data" ? " · optional" : ""}</span>
         <h1>{copy.title}</h1>

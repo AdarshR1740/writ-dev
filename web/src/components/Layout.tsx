@@ -165,7 +165,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <LogoMark size={26} title="Writ" />
             <div className="rail-links">
               <button type="button" className="rail-link" onClick={() => setAsking(true)} title="Ask Writ" aria-label="Ask Writ"><NavIcon name="ask" /></button>
-              <NavLink to="/pieces" className="rail-link rail-primary" title="Write" aria-label="Write"><NavIcon name="write" /></NavLink>
+              <NavLink to="/pieces" className="rail-link" title="Write" aria-label="Write"><NavIcon name="write" /></NavLink>
               <NavLink to="/history" className="rail-link" title="History" aria-label="History"><NavIcon name="history" /></NavLink>
               <NavLink to="/library" className="rail-link" title="Source library" aria-label="Source library"><NavIcon name="library" /></NavLink>
               <NavLink to="/house-file" className={() => `rail-link${inHouseFile ? " active" : ""}`} title={`House file (${houseDone}/${houseTotal})`} aria-label="House file">
@@ -210,14 +210,14 @@ export function Layout({ children }: { children: ReactNode }) {
 
           <div className="nav-group">
             <p>Writing</p>
-            <NavLink to="/pieces" className="nav-link nav-primary"><span className="nav-icon" aria-hidden="true">✎</span>Write</NavLink>
+            <NavLink to="/pieces" className="nav-link"><span className="nav-icon" aria-hidden="true">✎</span>Write</NavLink>
             <NavLink to="/history" className="nav-link">History</NavLink>
             <NavLink to="/library" className="nav-link">Source library</NavLink>
           </div>
 
           <div className="nav-group">
             <p>Company</p>
-            <NavLink to="/house-file" className={() => `nav-link${inHouseFile ? " active" : ""}`} aria-expanded={inHouseFile}>
+            <NavLink to="/house-file" className="nav-link" aria-expanded={inHouseFile}>
               <Dot filled={houseDone === houseTotal} pending={housePending} />
               House file
               <span className="count" title={`${houseDone} of ${houseTotal} required parts in place`}>{status ? `${houseDone}/${houseTotal}` : ""}</span>

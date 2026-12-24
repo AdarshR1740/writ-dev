@@ -41,7 +41,7 @@ export function VoiceMemoryPage() {
   }
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow"><Link to="/house-file">House file</Link></span>
         <h1>Voice memory</h1>
