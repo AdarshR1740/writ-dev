@@ -5,7 +5,7 @@ export interface Draft {
   key: string;
   /** 2 is a main heading (H2); 3 is a sub-heading (H3) under the main heading above it. */
   level: 2 | 3;
-  /** How much a sub-heading should say. Guidance for writing, never a cut-off. */
+  /** From older outlines. The page no longer shows it, and new rows are "standard". */
   depth: "short" | "standard" | "deep";
   heading: string;
   purpose: string;
@@ -15,7 +15,6 @@ export interface Draft {
 }
 
 export const asDepth = (d: unknown): Draft["depth"] => (d === "short" || d === "deep" ? d : "standard");
-export const DEPTH_LABELS: Record<Draft["depth"], string> = { short: "Short note", standard: "Standard", deep: "Deep dive" };
 
 /** A main heading with no name but with sub-headings under it can't be saved: its sub-headings would join the heading above. */
 export const blankMainWithSubs = (list: Draft[]) => list.some((s, i) => s.level === 2 && !s.heading.trim() && list[i + 1]?.level === 3);
@@ -70,4 +69,42 @@ export function setLevel(list: Draft[], i: number, level: 2 | 3): Draft[] {
     if (j === p) return { ...s, expectation_ids: [...new Set([...s.expectation_ids, ...row.expectation_ids])] };
     return s;
   });
+}
+
+/**
+ * Where the list goes when the row at `from` is dragged over the row at `to`. A main heading takes its sub-headings along and
+ * passes the other main headings as a whole. A sub-heading can go into another main heading's group, but never above the first
+ * one. Returns the same list when nothing moves.
+ */
+export function dragRow(list: Draft[], from: number, to: number): Draft[] {
+  if (from === to || !list[from] || !list[to]) return list;
+  if (list[from].level === 3) {
+    // Above the first main heading there is nothing to belong to.
+    if (to === 0) return list;
+    const next = [...list];
+    next.splice(to, 0, ...next.splice(from, 1));
+    return next;
+  }
+  const end = groupEnd(list, from);
+  if (to > from) {
+    // Past the last row of a group further down, and not before: a group is never split.
+    if (to < end || (to + 1 < list.length && list[to + 1].level === 3)) return list;
+    return [...list.slice(0, from), ...list.slice(end, to + 1), ...list.slice(from, end), ...list.slice(to + 1)];
+  }
+  if (list[to].level === 3) return list;
+  return [...list.slice(0, to), ...list.slice(from, end), ...list.slice(to, from), ...list.slice(end)];
+}
+
+/** The number of each main heading, by its row's key. Sub-headings have none. */
+export function sectionNumbers(list: Draft[]): Map<string, number> {
+  return new Map(list.filter((s) => s.level === 2).map((s, i) => [s.key, i + 1]));
+}
+
+/** Each scope point with the numbers of the sections that cover it. A section with no heading does not count. */
+export function coverage(list: Draft[], points: { id: string; text: string }[]): { id: string; text: string; sections: number[] }[] {
+  const numbers = sectionNumbers(list);
+  return points.map(({ id, text }) => ({
+    id, text,
+    sections: list.filter((s) => s.level === 2 && s.heading.trim() && s.expectation_ids.includes(id)).map((s) => numbers.get(s.key)!),
+  }));
 }

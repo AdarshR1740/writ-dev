@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimKeys, mergeSuggested, draftFromBuilt, draftFromFix, readyNote, seoFixedNote, seoFailedNote, withStructure } from "./outlineBuild";
+import { claimKeys, mergeSuggested, draftFromBuilt, draftFromTemplate } from "./outlineBuild";
 import type { Draft } from "./outlineRows";
 
 const row = (key: string, heading: string, level: 2 | 3 = 2): Draft => ({ key, level, depth: "standard", heading, purpose: "", expectation_ids: [], structure: [] });
@@ -35,40 +35,32 @@ describe("draftFromBuilt", () => {
   });
 });
 
-describe("draftFromFix", () => {
-  it("turns the fix into rows with level 2 unless it says 3, and a default depth", () => {
-    const out = draftFromFix({ reply: "", sections: [
-      { heading: "H", purpose: "p", expectations: [1], blocks: [{ type: "answer", note: "n" }], level: 3, depth: "nope" },
-      { heading: "I", purpose: "q", expectations: [], blocks: [] },
-    ] }, expectations, (h) => `k-${h}`);
-    expect(out.map((s) => [s.key, s.level, s.depth, s.expectation_ids])).toEqual([["k-H", 3, "standard", ["e1"]], ["k-I", 2, "standard", []]]);
-    expect(out[0].structure).toEqual([{ type: "answer", note: "n" }]);
+describe("draftFromTemplate", () => {
+  const plan = [{ type: "answer" as const, note: "plan" }];
+  it("puts each direction on its own row by id, keeps the headings and order, and removes the content plan", () => {
+    const draft = [{ ...row("new1", "One"), structure: plan }, row("s2", "Two")];
+    const out = draftFromTemplate({ sections: [
+      { id: "s2", heading: "Two", purpose: "second", expectations: [2] },
+      { id: "s1", heading: "One", purpose: "first", expectations: [1, 9] },
+    ] }, draft, expectations, (k) => (k === "new1" ? "s1" : k));
+    expect(out).toMatchObject([
+      { key: "new1", heading: "One", purpose: "first", expectation_ids: ["e1"], structure: [] },
+      { key: "s2", heading: "Two", purpose: "second", expectation_ids: ["e2"] },
+    ]);
   });
-});
-
-describe("withStructure", () => {
-  it("matches blocks by position from 1 and gives none to a row the AI skipped", () => {
-    const out = withStructure([row("a", "A"), row("b", "B")], [{ position: 2, blocks: [{ type: "answer", note: "x" }] }]);
-    expect(out[0].structure).toEqual([]);
-    expect(out[1].structure).toEqual([{ type: "answer", note: "x" }]);
+  it("leaves a row alone when nothing in it changed, or when it was not in the answer", () => {
+    const draft = [{ ...row("s1", "One"), purpose: "same", structure: plan }, row("s2", "Two")];
+    const out = draftFromTemplate({ sections: [{ id: "s1", heading: "One", purpose: "same", expectations: [] }] }, draft, expectations);
+    expect(out[0]).toBe(draft[0]);
+    expect(out[1]).toBe(draft[1]);
   });
-});
-
-describe("notes", () => {
-  it("says nothing about sub-headings when there are none", () => {
-    expect(readyNote([row("a", "A")])).toBe("The outline is ready. Edit it as you like, then confirm it.");
+  it("gives a sub-heading no points", () => {
+    const out = draftFromTemplate({ sections: [{ id: "s1", heading: "Sub", purpose: "p", expectations: [1] }] }, [row("s1", "Sub", 3)], expectations);
+    expect(out[0]).toMatchObject({ purpose: "p", expectation_ids: [] });
   });
-  it("counts sub-headings and the sections that have them", () => {
-    const text = readyNote([row("a", "A"), row("b", "A1", 3), row("c", "A2", 3), row("d", "B")]);
-    expect(text).toContain("with 2 sub-headings under 1 of its sections");
-    expect(readyNote([row("a", "A"), row("b", "A1", 3)])).toContain("with 1 sub-heading under");
-  });
-  it("words the fixed and failed notes by count", () => {
-    expect(seoFixedNote(1, { closed: 1, open: 0 })).toContain("flagged 1 issue;");
-    expect(seoFixedNote(2, { closed: 1, open: 1 })).toContain("flagged 2 issues;");
-    expect(seoFixedNote(2, { closed: 1, open: 1 })).toContain("1 is now fixed, 1 still open");
-    expect(seoFailedNote(0, new Error("boom"))).toContain("checks didn't finish (boom)");
-    expect(seoFailedNote(2, new Error("boom"))).toContain("changes for 2 things");
+  it("fills an empty outline with the template's headings", () => {
+    const out = draftFromTemplate({ sections: [{ id: null, heading: "The challenge", purpose: "p", expectations: [2] }] }, [], expectations, (k) => k, () => "k1");
+    expect(out).toEqual([{ key: "k1", level: 2, depth: "standard", heading: "The challenge", purpose: "p", expectation_ids: ["e2"], structure: [] }]);
   });
 });
 

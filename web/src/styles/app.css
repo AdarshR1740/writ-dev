@@ -784,9 +784,6 @@ blockquote.quote {
 
 /* ---------- outline & writing ---------- */
 
-.outline-list li { row-gap: 6px; }
-.outline-list .heading-input { font: 600 16px var(--font-doc); }
-.owed { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -1091,7 +1088,6 @@ ol.structure-list li > .fp { grid-column: 1; grid-row: 1; }
 .fp-desc { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
 ol.structure-list li > textarea.block-note { grid-column: 1 / -1; grid-row: 2; min-height: 0; width: 100%; resize: vertical; font: 14.5px/1.5 var(--font-ui); field-sizing: content; }
 ol.structure-list li > .block-controls { grid-column: 3; grid-row: 1; }
-/* Outline sections as cards; their sub-sections are quieter and indented. */
 /* Writing: a section's talking points beside the editor (a wider rail), and the run that prepares the sections. */
 .workbench:has(.points-list) { grid-template-columns: minmax(0, 1fr) 400px; }
 @media (max-width: 1100px) { .workbench:has(.points-list) { grid-template-columns: 1fr; } }
@@ -1215,27 +1211,6 @@ ol.points-list p { margin: 0; }
 .doc-surface header { flex-wrap: wrap; row-gap: 8px; }
 .title-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
 @media (max-width: 720px) { .title-fields { grid-template-columns: 1fr; } }
-.outline-list { gap: 24px; }
-.outline-card { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--surface); min-width: 0; }
-.section-head { display: flex; align-items: center; gap: 12px; }
-.section-head .heading-input { flex: 1 1 auto; min-width: 0; }
-/* The heading and the purpose read as text until you point at them; the card is the only frame. */
-.outline-card .heading-input, .outline-card .purpose-input { border-color: transparent; background: transparent; padding-left: 4px; padding-right: 4px; }
-.outline-card .heading-input:hover, .outline-card .purpose-input:hover:not(:disabled) { border-color: var(--rule); }
-.outline-card textarea.purpose-input { min-height: 0; resize: none; font: 15px/1.55 var(--font-doc); field-sizing: content; width: 100%; }
-.outline-card .owed { gap: 8px; }
-.outline-card .chip:not(.on) { background: transparent; border-color: var(--rule); color: var(--muted); }
-.outline-card details.structure { border-top: 1px solid var(--rule); padding-top: 14px; }
-.outline-card details.structure > summary { display: flex; gap: 8px; align-items: baseline; min-width: 0; cursor: pointer; list-style: none; }
-.outline-card details.structure > summary::-webkit-details-marker { display: none; }
-.outline-card details.structure > summary::before { content: "▸"; flex: 0 0 auto; color: var(--muted); font-size: 12px; }
-.outline-card details.structure[open] > summary::before { content: "▾"; }
-.outline-card details.structure[open] > summary { margin-bottom: 4px; }
-.outline-card .structure-title { font-weight: 600; flex: 0 0 auto; color: var(--ink); }
-.outline-card details.structure > summary .clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.outline-card ol.structure-list { margin-left: 12px; padding-left: 12px; border-left: 2px solid var(--rule); }
-.outline-card ol.structure-list li { border-bottom: 0; padding-bottom: 4px; }
-.outline-card ol.structure-list li > textarea.block-note { font-size: 13.5px; background: var(--paper, transparent); }
 @media (max-width: 720px) { ol.structure-list li { grid-template-columns: 1fr auto; } ol.structure-list li > .block-controls { grid-column: 2; } }
 
 /* Write: one search box, an In progress / Done switch, and the rest behind "Filters" */
@@ -1312,14 +1287,6 @@ ol.points-list p { margin: 0; }
 .rich p { margin: 0; }
 .chat-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 
-/* Sub-headings (H3): a smaller card under its main heading, joined to it by a line. */
-.outline-list li.outline-sub { margin-left: 30px; margin-top: -12px; position: relative; }
-.outline-list li.outline-sub::before { content: ""; position: absolute; left: -18px; top: -14px; height: 36px; width: 12px; border-left: 2px solid var(--rule-strong); border-bottom: 2px solid var(--rule-strong); border-bottom-left-radius: 8px; }
-.outline-card.sub { padding: 12px 16px; gap: 10px; border-color: var(--rule); }
-.outline-card.sub .heading-input { font-size: 15px; }
-.level-tag { font: 600 11px var(--font-mono); color: var(--muted); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 2px 6px; flex: none; }
-.depth-pick { display: flex; align-items: center; gap: 8px; }
-.depth-pick select { width: auto; min-width: 0; }
 .section-link.is-sub { margin-left: 18px; }
 
 /* ---------- Writing page: editor sized to its text, action bar, compact checks ---------- */
@@ -1358,6 +1325,7 @@ ol.points-list p { margin: 0; }
   border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 .more-menu-list .btn { justify-content: flex-start; width: 100%; }
+.more-menu-list.left { right: auto; left: 0; }
 .page-head .more-menu > .btn { border: 1px solid var(--rule-strong); background: var(--surface); }
 .gate.page-head { display: grid; gap: 6px; align-items: start; }
 
@@ -1429,3 +1397,51 @@ p.scope-question { margin: 0; }
 .beat-name { flex: none; width: 160px; display: grid; gap: 4px; }
 .beats-edit .scope-grip { padding-top: 10px; }
 .scope-remove { flex: none; font-size: 18px; line-height: 1; }
+
+/* ---------- Outline: one line per section, edited in place ---------- */
+/* The open row shows where the focus is, so the card needs no ring of its own. */
+.outline-page:focus-within { outline: none; }
+.outline-page { min-width: 0; }
+.outline-banners { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+.outline-first { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px; }
+.outline-rows { list-style: none; margin: 0; padding: 0; }
+.outline-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px 13px; border-bottom: 1px solid var(--rule); }
+.outline-row.dragging { opacity: 0.5; }
+.outline-row.open { background: color-mix(in srgb, var(--pencil-soft) 35%, var(--surface)); box-shadow: inset 3px 0 0 var(--pencil); }
+/* A sub-heading sits under its section, with a line down its left side and no rule between them. */
+.outline-row:has(+ .outline-row.sub) { border-bottom: 0; }
+.outline-row.sub { margin-left: 62px; padding: 6px 16px 10px 12px; border-left: 2px solid var(--rule); }
+.outline-row .scope-grip { padding: 3px 2px; line-height: 22px; }
+.outline-n { flex: none; width: 18px; text-align: right; font: 500 13px/28px var(--font-mono); color: var(--muted); }
+.outline-row.open .outline-n { color: var(--pencil); }
+.outline-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.outline-text { display: grid; gap: 2px; width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+button.outline-text { cursor: text; border-radius: 4px; }
+button.outline-text:hover .outline-heading { color: var(--pencil); }
+.outline-heading, input[type="text"].outline-heading { font: 600 16px/1.5 var(--font-doc); }
+.outline-direction, textarea.outline-direction { font: 15px/1.5 var(--font-doc); }
+span.outline-direction { color: var(--muted); }
+.outline-row.sub .outline-heading { font-size: 15px; }
+textarea.outline-direction { min-height: 0; padding: 7px 10px; resize: none; }
+.outline-covers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--muted); }
+.outline-point { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 10px; border-radius: 12px; background: var(--sunken); color: var(--ink); overflow-wrap: anywhere; }
+/* Points can be whole sentences. A closed row shows the start of each on one line, so the outline can be read at a glance. */
+.outline-row:not(.open) .outline-point { display: block; max-width: min(100%, 22em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline-row.open .outline-point { border: 1px solid var(--rule-strong); background: var(--surface); }
+.outline-point button { flex: none; width: 24px; height: 24px; margin: -2px -8px -2px 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font: 16px/1 var(--font-ui); cursor: pointer; }
+.outline-point button:hover { color: var(--ink); background: var(--sunken); }
+/* These menus list headings and points, which can be long. */
+.outline-covers .more-menu-list, .outline-coverage .more-menu-list { width: max-content; max-width: min(420px, 70vw); max-height: 300px; overflow-y: auto; }
+.outline-covers .more-menu-list .btn, .outline-coverage .more-menu-list .btn { height: auto; min-height: 28px; padding: 5px 8px; white-space: normal; text-align: left; }
+.outline-add { padding: 12px 16px; }
+.outline-coverage { padding: 14px 16px 10px; border-top: 1px solid var(--rule); scroll-margin-bottom: 64px; }
+.outline-coverage h3 { margin: 0 0 6px; font: 600 13px var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.outline-coverage ul { list-style: none; margin: 0; padding: 0; }
+.outline-coverage li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; margin: 0 -10px; border-radius: 6px; }
+.outline-coverage li.missing { background: var(--flag-soft); }
+.outline-coverage-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mark { flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--font-ui); background: var(--surface); color: var(--flag); }
+.mark.ok { background: var(--ins-bg); color: var(--ins-ink); }
+.outline-bar { position: sticky; bottom: 0; z-index: 5; }
+@media (max-width: 720px) { .outline-row.sub { margin-left: 24px; } }
+@media (pointer: coarse) { .outline-point button { width: 44px; height: 44px; margin: -10px -12px -10px 0; } }
