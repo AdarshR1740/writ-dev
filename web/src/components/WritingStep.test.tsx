@@ -67,7 +67,7 @@ function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updat
     if (q.table === "piece_sections") {
       const names = q.calls.map((c) => c.name);
       if (names.includes("update")) return opts.updateError ? { error: { message: opts.updateError } } : { data: [{ id: "s1" }] };
-      if (names.includes("single")) return { data: { content: opts.serverText ? opts.serverText(q) : rows[0].content } };
+      if (names.includes("single")) return { data: { content: opts.serverText ? opts.serverText(q) : rows[0].content, content_rev: 1 } };
       return { data: [...rows] }; // a copy, so a later change here reaches the page only when it loads again
     }
     if (q.table === "pieces") return { data: [{ id: "p1" }] };
@@ -118,7 +118,7 @@ describe("WritingStep", () => {
     render(<WritingStep piece={piece()} onChanged={() => {}} onContinue={onContinue} />);
     expect(await screen.findByText("1 of 2 sections written")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Send to/ }));
-    expect(onContinue).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1));
   });
 
   describe("a piece with one section and an outline step", () => {
@@ -297,7 +297,7 @@ describe("WritingStep", () => {
     type("Will fail");
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     vi.useRealTimers();
-    expect(await screen.findByText(/permission denied/)).toBeTruthy();
+    expect(await screen.findByText(/You don't have permission/)).toBeTruthy();
   });
 
   it("marks the section written: saves first, then calls complete_section", async () => {
@@ -458,5 +458,121 @@ describe("WritingStep", () => {
     render(<WritingStep piece={piece()} onChanged={() => {}} />);
     await screen.findByLabelText("Section text");
     expect(screen.queryByRole("button", { name: "Delete section" })).toBeNull();
+  });
+
+  describe("leaving a section with text that is not saved yet", () => {
+    const two = () => [section({ id: "a", position: 1, heading: "First", content: "one" }), section({ id: "b", position: 2, heading: "Second", content: "two" })];
+    const toSecond = () => fireEvent.click(screen.getByRole("button", { name: /Second/ }));
+    /** The section's content as the server holds it, by section. */
+    const held = (rows: Section[], q: Asked) => rows.find((r) => q.calls.some((c) => c.name === "eq" && c.args[1] === r.id))!.content;
+
+    it("saves it first, and shows it again when the section is opened again", async () => {
+      const rows = two();
+      const db = setup(rows, { serverText: (q) => held(rows, q) });
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      type("one, and more");
+      toSecond();
+      await waitFor(() => expect(editor().value).toBe("two"));
+      expect(updates(db)).toEqual([{ content: "one, and more" }]);
+      fireEvent.click(screen.getByRole("button", { name: /First/ }));
+      await waitFor(() => expect(editor().value).toBe("one, and more"));
+    });
+
+    it("asks what to do when it can't be saved: stay with the text, or leave without it", async () => {
+      const db = setup(two(), { updateError: "network down" });
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      type("one, and more");
+      toSecond();
+      const asked = await screen.findByRole("dialog", { name: "Your latest edits are not saved." });
+      expect(asked.textContent).toContain("network down");
+      fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(editor().value).toBe("one, and more");
+      toSecond();
+      fireEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
+      await waitFor(() => expect(editor().value).toBe("two"));
+      expect(updates(db).every((u) => u.content === "one, and more")).toBe(true);
+    });
+
+    it("says who has the section, or that it changed, as the reason", async () => {
+      setup(two());
+      ctx.lock.ensure = async () => false;
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      type("mine");
+      toSecond();
+      expect((await screen.findByRole("dialog")).textContent).toContain("Someone else is editing this section");
+      cleanup();
+      ctx.lock.ensure = async () => true;
+      setup(two(), { serverText: () => "someone else's" });
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      type("mine");
+      toSecond();
+      expect((await screen.findByRole("dialog")).textContent).toContain("This section changed while you were editing");
+    });
+
+    it("waits for a save that is under way, and does not take its text for someone else's", async () => {
+      const rows = two();
+      let server = "one";
+      const db = setup(rows, { serverText: () => server });
+      let letGo = () => {};
+      const wait = new Promise<void>((done) => { letGo = done; });
+      ctx.lock.ensure = async () => { await wait; server = "one, typed"; return true; }; // the first save's text is in by the time this one looks
+      render(<WritingStep piece={piece()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      type("one, typed");
+      await act(async () => { await vi.advanceTimersByTimeAsync(901); });
+      vi.useRealTimers();
+      toSecond();
+      await act(async () => {});
+      expect(editor().value).toBe("one, typed"); // still here: the save has not ended
+      await act(async () => { letGo(); });
+      await waitFor(() => expect(editor().value).toBe("two"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(updates(db)).toHaveLength(0);
+    });
+
+    it("does the same for a step tab: the step changes only after the save", async () => {
+      const db = setup([section({ content: "one" })]);
+      const leaving = { current: null as null | ((go: () => void) => void) };
+      render(<WritingStep piece={piece()} onChanged={() => {}} leaving={leaving} />);
+      await screen.findByLabelText("Section text");
+      type("one, and more");
+      const go = vi.fn(() => expect(updates(db)).toEqual([{ content: "one, and more" }]));
+      leaving.current!(go);
+      expect(go).not.toHaveBeenCalled();
+      await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    });
+  });
+
+  it("keeps the editor open when the writer empties the only text", async () => {
+    const rows = [section({ id: "a", content: "one", points: { titles: [], points: [], extra_sub_sections: [], thin: [] } as unknown as Section["points"] }), section({ id: "b", position: 2 })];
+    const db = setup(rows);
+    render(<WritingStep piece={piece({ recipe: { outline: { mode: "free" }, sections: { research: false } } })} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    type("");
+    await act(async () => { await vi.advanceTimersByTimeAsync(901); });
+    vi.useRealTimers();
+    await waitFor(() => expect(updates(db)).toEqual([{ content: "" }]));
+    expect(editor().value).toBe("");
+    expect(screen.queryByTestId("start-choice")).toBeNull();
+  });
+
+  it("takes no typing while the section is being marked written", async () => {
+    setup([section({ content: "Text" })]);
+    let letGo = () => {};
+    ctx.lock.ensure = () => new Promise((done) => { letGo = () => done(true); });
+    render(<WritingStep piece={piece()} onChanged={() => {}} />);
+    await screen.findByLabelText("Section text");
+    type("Final words");
+    fireEvent.click(screen.getByRole("button", { name: "Mark as written" }));
+    await waitFor(() => expect(editor().readOnly).toBe(true));
+    await act(async () => { letGo(); });
+    await waitFor(() => expect(editor().readOnly).toBe(false));
   });
 });

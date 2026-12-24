@@ -26,6 +26,8 @@ export function PiecePage() {
   const [view, setView] = useState<Stage | "image" | null>(null);
   // The title or keyword that is being saved from the header, or null.
   const titleSaving = useRef<Promise<void> | null>(null);
+  // While the Writing step is open: saves its text, then goes on.
+  const leavingWriting = useRef<((go: () => void) => void) | null>(null);
   const [revising, setRevising] = useState(false);
   // The Writing step is running something long (preparing the sections, or the AI writing them): stay on this step.
   const [runBusy, setRunBusy] = useState(false);
@@ -103,9 +105,11 @@ export function PiecePage() {
                 aria-current={shown === s.key ? "step" : undefined}
                 ref={shown === s.key ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
                 onClick={() => {
+                  if (s.key === shown) return;
+                  const go = () => (leavingWriting.current ? leavingWriting.current(() => setView(s.key)) : setView(s.key));
                   // A title that could not be saved stays on screen with the reason.
-                  if (titleSaving.current) titleSaving.current.then(() => setView(s.key), () => {});
-                  else setView(s.key);
+                  if (titleSaving.current) titleSaving.current.then(go, () => {});
+                  else go();
                 }}
               >
                 <span className="stage-n">{i + 1}</span>
@@ -133,6 +137,7 @@ export function PiecePage() {
           piece={piece}
           onChanged={() => { reload(); reloadSections(); }}
           onBusyChange={setRunBusy}
+          leaving={leavingWriting}
           onContinue={() => setView(recipe.image_prompts.enabled ? "image" : "done")}
           finishLabel={recipe.image_prompts.enabled ? "image prompts" : recipe.signoff.required ? "Sign-off" : "Finish"}
         />

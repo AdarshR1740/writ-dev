@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { errorMessage, supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
 import { type Contract, type Piece, type Section } from "../lib/types";
-import { ErrorText, Loading } from "./ui";
+import { ErrorText, Loading, Modal } from "./ui";
 import { normalise } from "../lib/recipes";
 import { hasOutlineStep, writingState } from "../lib/stepViews";
 import { AiWritePanel, DraftOverview, FullDraft, PreparePanel, StartChoice, isUnprepared } from "./SectionPrep";
 import { STATUS_LABEL } from "./writing/CheckStatus";
 import { SectionWork } from "./writing/SectionWork";
+import { type SavedText } from "./writing/useSectionText";
 import { subHeadingsOf } from "../lib/sectionTree";
 
 /** Sections: research -> review -> brief -> write, one section at a time or research up front. */
-export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finishLabel }: {
+export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finishLabel, leaving }: {
   piece: Piece;
   onChanged: () => void;
   /** Told when a prepare or AI-writing run starts and stops. */
@@ -19,6 +20,8 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   /** Opens the next step (image prompts or sign-off). */
   onContinue?: () => void;
   finishLabel?: string;
+  /** Holds the way out of this step while it is open: it saves the text first, then goes on. */
+  leaving?: RefObject<((go: () => void) => void) | null>;
 }) {
   const { data, error, reload } = useLoad(async () => {
     const [sections, contract] = await Promise.all([
@@ -40,9 +43,30 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
   useEffect(() => { onBusyChange?.(preparing || aiRunning); }, [preparing, aiRunning]);
   useEffect(() => () => onBusyChange?.(false), []);
 
+  // Texts saved here since the sections were loaded. The newest one wins, also over a load that was already under way.
+  const [saved, setSaved] = useState<Record<string, SavedText>>({});
+  // Before the page opens anything else, the text on screen is saved. If that fails, the writer decides.
+  const flushRef = useRef<(() => Promise<void>) | null>(null);
+  const [unsaved, setUnsaved] = useState<{ why: string; go: () => void } | null>(null);
+  async function leave(go: () => void) {
+    try {
+      await flushRef.current?.();
+    } catch (e) {
+      setUnsaved({ why: errorMessage(e), go });
+      return;
+    }
+    go();
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    leaving.current = (go) => void leave(go);
+    return () => { leaving.current = null; };
+  });
+
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!data) return <Loading />;
-  const { sections, contract } = data;
+  const { contract } = data;
+  const sections = data.sections.map((s) => (saved[s.id]?.content_rev > s.content_rev ? { ...s, ...saved[s.id] } : s));
   if (sections.length === 0) return <p className="notice">This piece has no sections. Reopen the outline and add some.</p>;
   // One section: no list to choose from, so the text has the whole page.
   const single = sections.length === 1;
@@ -75,6 +99,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
     : null;
 
   const refresh = () => { reload(); onChanged(); };
+  const open = (id: string) => void leave(() => setSelected(id));
   const nextSection = sections.filter((x) => x.position > current.position).sort((a, b) => a.position - b.position)[0];
 
   const writtenCount = sections.filter((x) => x.status === "written").length;
@@ -83,6 +108,17 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
 
   return (
     <div className="writing-wrap">
+    {unsaved && (
+      <Modal title="Your latest edits are not saved." onClose={() => setUnsaved(null)}>
+        <div className="stack" style={{ gap: 14 }}>
+          <p>{unsaved.why}</p>
+          <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+            <button type="button" className="btn btn-danger" onClick={() => { setUnsaved(null); unsaved.go(); }}>Leave without saving</button>
+            <button type="button" className="btn btn-primary" autoFocus onClick={() => setUnsaved(null)}>Stay here</button>
+          </div>
+        </div>
+      </Modal>
+    )}
     {onContinue && piece.stage === "writing" && (
       <div className="writing-bar" role="region" aria-label="Finish writing">
         <span className="small">
@@ -93,7 +129,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
         <span className="spacer" />
         <button type="button" className="btn btn-primary btn-small" disabled={busyRun}
           title={!allWritten ? `${left} ${left === 1 ? "section is" : "sections are"} not marked written yet. ${targetLabel.toLowerCase() === "image prompts" ? "Image prompts shows" : "Sign-off shows"} what is still missing, and you can come back here.` : undefined}
-          onClick={onContinue}>
+          onClick={() => void leave(onContinue)}>
           Send to {targetLabel.toLowerCase()} →
         </button>
       </div>
@@ -104,7 +140,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
           {writtenCount} of {sections.length} written
         </p>
         {sections.some((s) => s.points) && (
-          <button type="button" className={`section-link${showAll ? " active" : ""}`} disabled={busyRun} onClick={() => setSelected("all")}>
+          <button type="button" className={`section-link${showAll ? " active" : ""}`} disabled={busyRun} onClick={() => open("all")}>
             <span className="dot" />
             <span className="stack" style={{ gap: 0 }}>
               <span>All sections</span>
@@ -113,7 +149,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
           </button>
         )}
         {sections.some((s) => s.content.trim()) && (
-          <button type="button" className={`section-link${showDraft ? " active" : ""}`} disabled={busyRun} onClick={() => setSelected("draft")}>
+          <button type="button" className={`section-link${showDraft ? " active" : ""}`} disabled={busyRun} onClick={() => open("draft")}>
             <span className="dot" />
             <span className="stack" style={{ gap: 0 }}>
               <span>Complete draft</span>
@@ -122,7 +158,7 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
           </button>
         )}
         {sections.map((s) => (
-          <button key={s.id} type="button" className={`section-link${s.level === 3 ? " is-sub" : ""}${!showAll && !showDraft && !showStart && s.id === current.id ? " active" : ""}`} disabled={busyRun} onClick={() => setSelected(s.id)}>
+          <button key={s.id} type="button" className={`section-link${s.level === 3 ? " is-sub" : ""}${!showAll && !showDraft && !showStart && s.id === current.id ? " active" : ""}`} disabled={busyRun} onClick={() => open(s.id)}>
             <span className={`dot ${s.status === "written" ? "done" : s.id === current.id ? "pending" : ""}`} />
             <span className="stack" style={{ gap: 0 }}>
               <span>{s.level === 3 ? "" : `${s.position}. `}{s.heading}</span>
@@ -186,14 +222,14 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
               <p className="notice small row">
                 <span>{noText.length} {noText.length === 1 ? "section has" : "sections have"} no text yet.</span>
                 <span className="spacer" />
-                <button type="button" className="btn btn-small" onClick={() => setAiWriting(true)}>Write the rest using AI</button>
+                <button type="button" className="btn btn-small" onClick={() => void leave(() => setAiWriting(true))}>Write the rest using AI</button>
               </p>
             )}
             {autoPrepare && unprepared.some((s) => !manual.has(s.id)) && (
               <p className="notice small row">
                 <span>{unprepared.length} {unprepared.length === 1 ? "section is" : "sections are"} not prepared yet.</span>
                 <span className="spacer" />
-                <button type="button" className="btn btn-small" onClick={() => setSelected(unprepared.find((s) => !manual.has(s.id))!.id)}>Prepare them</button>
+                <button type="button" className="btn btn-small" onClick={() => open(unprepared.find((s) => !manual.has(s.id))!.id)}>Prepare them</button>
               </p>
             )}
             <SectionWork
@@ -205,7 +241,13 @@ export function WritingStep({ piece, onChanged, onContinue, onBusyChange, finish
               blockedResearch={blockedResearch(current)}
               blockedBrief={blockedBrief}
               onChanged={refresh}
-              onNext={nextSection ? () => setSelected(nextSection.id) : undefined}
+              onSaved={(now) => {
+                setSaved((all) => ({ ...all, [current.id]: now }));
+                // The writer is at work here: emptying the only text must not bring back the choice of how to start.
+                setSelected((id) => id ?? current.id);
+              }}
+              flushRef={flushRef}
+              onNext={nextSection ? () => open(nextSection.id) : undefined}
               onDeleted={() => {
                 const others = sections.filter((x) => x.id !== current.id && !subHeadingsOf(sections, current).some((c) => c.id === x.id));
                 const before = others.filter((x) => x.position < current.position).pop();

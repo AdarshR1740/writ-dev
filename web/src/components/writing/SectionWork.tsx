@@ -1,3 +1,4 @@
+import { type RefObject } from "react";
 import { supabase } from "../../lib/supabase";
 import { type Contract, type Piece, type Section } from "../../lib/types";
 import { ResearchStep } from "../ResearchStep";
@@ -6,9 +7,10 @@ import { type Recipe } from "../../lib/recipes";
 import { BriefEditor } from "./BriefEditor";
 import { Writer } from "./Writer";
 import { itemScope } from "./useItems";
+import { type SavedText } from "./useSectionText";
 import { coversAll, removedWith } from "../../lib/sectionTree";
 
-export function SectionWork({ piece, section, contract, recipe, blockedResearch, blockedBrief, onChanged, onNext, onDeleted, nextDisabled, allSections, busyRun }: {
+export function SectionWork({ piece, section, contract, recipe, blockedResearch, blockedBrief, onChanged, onSaved, flushRef, onNext, onDeleted, nextDisabled, allSections, busyRun }: {
   piece: Piece;
   section: Section;
   contract: Contract;
@@ -16,6 +18,9 @@ export function SectionWork({ piece, section, contract, recipe, blockedResearch,
   blockedResearch: string | null;
   blockedBrief: string | null;
   onChanged: () => void;
+  /** The text of this section was saved. */
+  onSaved: (saved: SavedText) => void;
+  flushRef: RefObject<(() => Promise<void>) | null>;
   /** Opens the next section, when there is one. */
   onNext?: () => void;
   /** Called after this section has been deleted, so the page can pick another one. */
@@ -63,7 +68,7 @@ export function SectionWork({ piece, section, contract, recipe, blockedResearch,
       )}
       {section.status === "brief" && <BriefEditor section={section} scope={itemScope(recipe, section.id)} blocked={blockedBrief} onConfirmed={onChanged} />}
       {inEditor && (
-        <Writer piece={piece} section={section} recipe={recipe} onChanged={onChanged} onNext={onNext} nextDisabled={nextDisabled} allSections={allSections} about={about} />
+        <Writer piece={piece} section={section} recipe={recipe} onChanged={onChanged} onSaved={onSaved} flushRef={flushRef} onNext={onNext} nextDisabled={nextDisabled} allSections={allSections} about={about} />
       )}
     </>
   );
