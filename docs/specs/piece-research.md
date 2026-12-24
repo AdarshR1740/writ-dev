@@ -18,7 +18,7 @@ Research finds sources with exact quoted passages, and a person approves or reje
    Test: `supabase/functions/research/index.test.ts`; `supabase/functions/_shared/web.test.ts` (quote matching).
 5. Only one person researches at a time. If someone takes the research lock while the model runs, nothing is saved.
    Test: `supabase/functions/research/index.test.ts`
-6. Every item must be approved, rejected or edited. Unreviewed items come first. Finishing is blocked until each is decided. The keys a, r, u, j and k work, and are ignored in a text box.
+6. Every item must be approved, rejected or edited. Unreviewed items come first. One item is open at a time; after a decision the next one to review opens by itself. Finishing is blocked until each is decided. The keys a, r, u, j and k work, and are ignored in a text box.
    Test: `web/src/components/ResearchStep.test.tsx`
 7. A format with no review step approves items automatically.
    Test: same file.

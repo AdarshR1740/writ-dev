@@ -37,3 +37,4 @@ Other decision files, written after the split, have no number.
 | | Package approvals | [package-approvals.md](package-approvals.md) |
 | | Production only for now | [production-only-for-now.md](production-only-for-now.md) |
 | | Licence: public repository, all rights reserved | [licence-and-public-repo.md](licence-and-public-repo.md) |
+| | UI redesign: Research step, sidebar, tabs and page position | [ui-redesign.md](ui-redesign.md) |
