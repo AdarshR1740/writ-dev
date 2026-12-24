@@ -190,7 +190,7 @@ Deno.test("aiLockPlan: tasks that only propose need no lock", async () => {
 });
 
 Deno.test("aiLockPlan: outline tasks lock the outline", async () => {
-  for (const task of ["analysis", "analysis_verify", "seo_geo_verify"]) {
+  for (const task of ["analysis", "analysis_verify", "alignment_check", "seo_geo_verify"]) {
     assert.deepEqual(await aiLockPlan(task, { piece_id: "p1" }), { pieceId: "p1", needs: [{ scope: "outline" }] }, task);
   }
 });

@@ -116,6 +116,7 @@ export async function aiLockPlan(task: string, body: Record<string, unknown>): P
   switch (task) {
     case "analysis":
     case "analysis_verify":
+    case "alignment_check":
     case "seo_geo_verify":
       needs = [{ scope: "outline" }]; break;
     case "seo_geo_check":

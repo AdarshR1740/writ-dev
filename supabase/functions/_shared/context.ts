@@ -38,6 +38,7 @@ export interface Piece {
   recipe: Record<string, Record<string, unknown>>;
   brief_extra: Record<string, string>;
   origin_notes?: string;
+  outline_confirmed_at?: string | null;
 }
 
 /** Read a recipe switch, e.g. on(piece, "checks.fact"). */

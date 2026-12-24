@@ -235,6 +235,7 @@ Deno.test("ai: a task that writes is refused, before any model call, when someon
     { task: "prose_check", piece_id: PIECE, section_id: SECTION },
     { task: "section_points", piece_id: PIECE, section_id: SECTION },
     { task: "analysis", piece_id: PIECE },
+    { task: "alignment_check", piece_id: PIECE },
     { task: "seo_geo_check", piece_id: PIECE, scope: "final" },
     { task: "contract_check", piece_id: PIECE },
   ];

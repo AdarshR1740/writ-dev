@@ -9,6 +9,7 @@ import { consolidateTemplate, CONTRACT_LITE, CONTRACT_POST, CONTRACT_SYSTEM, EXT
 import { WEB_LOOKUP_SYSTEM } from "./chat.ts";
 import { COMPANY_RULES_NOTE } from "./writing/common.ts";
 import {
+  ALIGNMENT_SYSTEM,
   ANALYSIS_FIX_SYSTEM,
   ANALYSIS_VERIFY_SYSTEM,
   DRAFT_HEADINGS_NOTE,
@@ -220,6 +221,15 @@ export const ENTRIES: Entry[] = [
     tier: "reason",
     receives: ["Brief", "Scope", "Analysis", "Approved piece research", "Core voice", "Format style profile", "Voice memory", "The conversation"],
     units: [{ key: "outline", label: "Prompt", text: OUTLINE_SYSTEM, locked: [{ label: "Always added: sub-headings (H3)", text: OUTLINE_LEVELS_NOTE }, { label: "Always added: the company's rules come first", text: COMPANY_RULES_NOTE }] }],
+  },
+  {
+    id: "alignment_check",
+    group: "Outline and writing",
+    title: "Check the outline against the idea",
+    when: "On the Outline step, when you press Check alignment. It only advises: it never changes the outline.",
+    tier: "reason",
+    receives: ["Title, topic, keyword, goal and audience", "Core question", "Scope points", "The outline: headings, directions and linked points"],
+    units: [{ key: "alignment", label: "Prompt", text: ALIGNMENT_SYSTEM }],
   },
   {
     id: "section_points",

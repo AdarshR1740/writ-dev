@@ -27,6 +27,7 @@ const TASK_NAMES: Record<string, string> = {
   research_extract: "Source findings",
   analysis: "Research analysis",
   outline_suggest: "Outline",
+  alignment_check: "Outline alignment check",
   section_brief: "Section brief",
   section_draft: "AI draft",
   grammar_check: "Grammar check",

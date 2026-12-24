@@ -54,7 +54,21 @@ const POST_PIECE = (stage: string): WorldOptions => ({
 });
 
 const base = { piece_id: PIECE, section_id: SECTION };
+/** An outline with a sub-heading, and one scope point that no section covers. */
+const ALIGNMENT: WorldOptions = {
+  piece: { ...PIECE_STATE, stage: "outline", goal: "Book planning demos", audience_notes: "Operations leads at retailers" },
+  rpc: { outline_basis: { data: { outline: "o1", scope: "s1" } } },
+  tables: {
+    piece_contracts: { core_question: "Why plan demand weekly?", expectations: [{ id: "e1", text: "What waiting a month costs" }, { id: "e2", text: "Who should own the weekly plan" }] },
+    piece_sections: [
+      { id: SECTION, position: 1, level: 2, heading: "Why monthly plans fail", purpose: "Shows the reader what a month of waiting costs them", expectation_ids: ["e1"] },
+      { id: "s2", position: 2, level: 3, heading: "Late orders", purpose: "", expectation_ids: [] },
+      { id: "s3", position: 3, level: 2, heading: "Run a weekly cycle", purpose: "Lets the reader copy the cycle", expectation_ids: [] },
+    ],
+  },
+};
 const CASES: [string, Record<string, unknown>, WorldOptions][] = [
+  ["alignment_check", { piece_id: PIECE }, ALIGNMENT],
   ["analysis", { piece_id: PIECE }, WRITTEN],
   ["analysis_fix", { piece_id: PIECE, check: "tone", where: "Weekly planning", text: "Weekly planning cut stock-outs by 18%." }, IN_OUTLINE],
   ["analysis_verify", { piece_id: PIECE, check: "tone", original: "Weekly planning cut stock-outs.", replacement: "Weekly planning cut stock-outs by 18%." }, IN_OUTLINE],

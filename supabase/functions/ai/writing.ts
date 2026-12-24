@@ -10,6 +10,7 @@ import { applyOutlineChanges, BLOCK_TYPES, normaliseLevels } from "../_shared/ou
 
 // Still exported from here, where the rest of the app reads them.
 export { applyOutlineChanges, BLOCK_TYPES, normaliseLevels };
+export * from "./writing/alignment.ts";
 export * from "./writing/analysis.ts";
 export * from "./writing/outline.ts";
 export * from "./writing/section.ts";
@@ -18,6 +19,7 @@ export * from "./writing/seo.ts";
 export * from "./writing/repurpose.ts";
 export * from "./writing/learn.ts";
 export * from "./writing/images.ts";
+import { prepareAlignment } from "./writing/alignment.ts";
 import { prepareAnalysis, prepareAnalysisFix, prepareAnalysisVerify } from "./writing/analysis.ts";
 import { prepareBrief, prepareDraft, prepareRevise, prepareSectionPoints, prepareVoice } from "./writing/section.ts";
 import { prepareContractCheck, prepareFacts, prepareGrammar, prepareProse } from "./writing/checks.ts";
@@ -29,6 +31,7 @@ import { prepareRepurpose } from "./writing/repurpose.ts";
 import { prepareSeoFix, prepareSeoGeo, prepareSeoVerify } from "./writing/seo.ts";
 
 export const WRITING_TASKS: Record<string, (userId: string, body: AiBody) => Promise<Prepared>> = {
+  alignment_check: prepareAlignment,
   analysis: prepareAnalysis,
   analysis_fix: prepareAnalysisFix,
   analysis_verify: prepareAnalysisVerify,

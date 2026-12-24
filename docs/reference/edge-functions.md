@@ -36,7 +36,7 @@ The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, 
 
 ## ai tasks
 
-Tasks that call a model: `consolidate`, `extract_cards`, `contract_suggest`, `analysis`, `analysis_fix`, `analysis_verify`,
+Tasks that call a model: `consolidate`, `extract_cards`, `contract_suggest`, `alignment_check`, `analysis`, `analysis_fix`, `analysis_verify`,
 `seo_geo_verify`, `seo_geo_check`, `seo_fix`, `outline_suggest`, `outline_build`, `outline_structure`, `beats_suggest`, `section_brief`,
 `section_points`, `section_draft`, `section_revise`, `section_voice`, `image_prompts`, `grammar_check`, `fact_check`, `prose_check`, `contract_check`,
 `learn_voice`, `repurpose_plan`, `ask`, `memory_check`.
@@ -48,7 +48,7 @@ Tasks that write take the edit lock first, as the person asking, from their tab,
 
 | Task | Lock taken |
 |---|---|
-| `analysis`, `analysis_verify`, `seo_geo_verify` | outline |
+| `alignment_check`, `analysis`, `analysis_verify`, `seo_geo_verify` | outline |
 | `seo_geo_check` | final when `scope` is `final`, otherwise outline |
 | `section_points` | the section, and research |
 | `section_draft`, `grammar_check`, `fact_check`, `prose_check`, `seo_fix_apply` | the section |
@@ -74,6 +74,7 @@ entry (`piece_events`). Every `ai` answer from a model run also carries `cost_us
 | `prompts` | `company_id` | | `prompts` (the catalog, with company overrides) | nothing; no model, no cost, no lock |
 | `ask` | `company_id`, `question` (up to 1,500 chars; not needed for an estimate) | | `message` (with `covered`, `sources`) | `ask_messages` |
 | `memory_check` | `piece_id`, written text | | `result` (`checked_at`, `flags`, `compared`) | `pieces.memory_check` |
+| `alignment_check` | `piece_id`; outline mode free or fixed; at least one section; outline not confirmed | | `alignment` (`checked_at`, `verdict`, `core_question`, `problems`, `skipped`, `basis`) | `pieces.outline_alignment` |
 | `analysis` | `piece_id`; analysis switched on; stage outline, writing or done | | `analysis` | `pieces.analysis` |
 | `analysis_fix` | `piece_id`; stage outline, not confirmed; a saved analysis | `include_gaps` | `proposals` | nothing |
 | `analysis_verify` | `piece_id`; stage outline, not confirmed; a saved analysis with an open finding | | `closed_refs`, `open` | `pieces.analysis` |
