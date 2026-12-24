@@ -41,6 +41,12 @@ const WRITTEN: WorldOptions = {
   tables: TABLES,
   section: { status: "writing", content: "Weekly planning cut stock-outs by 18%. Teams reorder faster.", points: POINTS, brief: [{ text: "Say why weekly", refs: [] }] },
 };
+/** A section with a saved content plan, and a main heading that has a sub-heading: neither gets the rules for a section with no plan. */
+const PLANNED: WorldOptions = { ...WRITTEN, section: { ...WRITTEN.section, structure: [{ type: "answer", note: "Short answer" }, { type: "table", note: "Weekly against monthly" }] } };
+const PARENT: WorldOptions = {
+  ...WRITTEN,
+  tables: { piece_sections: (q) => (writeOf(q) || q.single ? undefined : { data: [...ROWS, { ...ROWS[0], id: "s2", position: 2, level: 3, heading: "Fewer stock-outs", purpose: "the first gain" }] }) },
+};
 /** A format with no outline (a LinkedIn article): the piece is one section, so its headings start at H2. */
 const ONE_SECTION: WorldOptions = { ...WRITTEN, piece: { ...WRITTEN.piece, recipe: { ...RECIPE, outline: { mode: "off" } } } };
 
@@ -97,6 +103,10 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["section_brief", { ...base }, { ...WRITTEN, section: { ...WRITTEN.section, status: "brief" } }],
   ["section_points", { ...base }, WRITTEN],
   ["section_draft", { ...base }, WRITTEN],
+  ["section_points_planned", { ...base }, PLANNED],
+  ["section_points_parent", { ...base }, PARENT],
+  ["section_draft_planned", { ...base }, PLANNED],
+  ["section_draft_parent", { ...base }, PARENT],
   ["section_draft_single", { ...base }, ONE_SECTION],
   ["section_revise_single", { ...base, feedback: "Make it shorter", text: "Weekly planning cut stock-outs by 18%." }, ONE_SECTION],
   ["beats_suggest", { piece_id: PIECE }, POST_PIECE("outline")],
@@ -115,10 +125,10 @@ const CASES: [string, Record<string, unknown>, WorldOptions][] = [
   ["repurpose_plan", { plan_id: "00000000-0000-4000-8000-0000000000a1" }, { ...WRITTEN, tables: { ...TABLES, repurpose_plans: () => ({ data: { id: "00000000-0000-4000-8000-0000000000a1", company_id: COMPANY, status: "draft", target_format_id: "fmt-1", source_piece_ids: [PIECE], notes: "Make it a post" } }), formats: () => ({ data: { name: "LinkedIn post", description: "Short", recipe: RECIPE } }) } }],
 ];
 
-const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_suggest_template", "outline_build", "outline_build_template", "outline_structure", "section_draft", "section_draft_single", "section_revise", "section_revise_single", "beats_suggest", "section_draft_beats", "section_revise_beats", "prose_check", "image_prompts"]);
+const COMPANY_RULES_WIN = new Set(["outline_suggest", "outline_suggest_template", "outline_build", "outline_build_template", "outline_structure", "section_draft", "section_draft_planned", "section_draft_parent", "section_draft_single", "section_revise", "section_revise_single", "beats_suggest", "section_draft_beats", "section_revise_beats", "prose_check", "image_prompts"]);
 
 for (const [name, extra, opts] of CASES) {
-  const task = name.replace(/_(section|outline|final|single|beats|post|template)$/, "");
+  const task = name.replace(/_(section|outline|final|single|beats|post|template|planned|parent)$/, "");
   Deno.test(`ai prompt: ${name} sends the same text to the model`, async () => {
     signIn(USER);
     const w = await world({ provider: "openai", ...opts });
@@ -186,4 +196,17 @@ Deno.test("ai prompt: the outline prompts ask for direction only, and get search
     assert.match(sent, /usually 4 to 8/, n);
   }
   assert.match(await Deno.readTextFile(new URL("outline_build_template.json", GOLDEN)), /<headings>\\n1\. The customer\\n2\. The problem\\n3\. The result/);
+});
+
+Deno.test("ai prompt: only a section with no content plan chooses its own form, and has no parts to group its points by (criteria 43 to 46)", async () => {
+  const golden = (n: string) => Deno.readTextFile(new URL(`${n}.json`, GOLDEN));
+  assert.match(await golden("section_draft"), /This section has no planned structure, so you choose its form/);
+  for (const n of ["section_draft_planned", "section_draft_parent", "section_draft_single", "section_draft_beats"]) assert.doesNotMatch(await golden(n), /you choose its form/, n);
+  const points = await golden("section_points");
+  assert.match(points, /NO PLANNED SUB-SECTIONS/);
+  assert.doesNotMatch(points, /"sub_section": \{|"extra_sub_sections": \{/);
+  for (const n of ["section_points_planned", "section_points_parent"]) {
+    assert.doesNotMatch(await golden(n), /NO PLANNED SUB-SECTIONS/, n);
+    assert.match(await golden(n), /"extra_sub_sections": \{/, n);
+  }
 });

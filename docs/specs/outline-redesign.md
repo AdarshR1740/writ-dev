@@ -134,7 +134,7 @@ Test files that do not exist yet: `AlignmentCheck.test.tsx`, `alignment.test.ts`
     Check: `AlignmentCheck.test.tsx`, `18_outline_alignment.test.sql`
 36. A change made while the check runs makes its result out of date at once. The text that was checked is identified before the AI starts.
     Check: `alignment.test.ts`
-37. While it runs: "Checking the outline against your idea…" with "Stop". Stop: "Stopped. The last result was not changed." A failure shows the error and keeps the last result.
+37. While it runs: "Checking the outline against your idea…" with "Stop". Stop: "Stopped. If the check had already finished, its result shows after a reload." (Stop ends only the browser's request, so the server may still save a result. User decision, 24 Dec 2026.) A failure shows the error and keeps the last result.
     Check: `AlignmentCheck.test.tsx`
 38. The check never changes the outline and offers no rewrite.
     Check: `alignment.test.ts` (it writes only its own column).
@@ -158,8 +158,8 @@ Test files that do not exist yet: `AlignmentCheck.test.tsx`, `alignment.test.ts`
     Check: golden test.
 46. The prompts for beats, for one-section formats, and for the opening of a section with sub-headings do not change.
     Check: their golden files do not change.
-47. Before release, sections 5 and 8 of SI-0011 are drafted both ways, with the same model and research: the old prompt with content plans, and the new prompt with no plans. The user reads both without being told which is which. The new prompt ships only if the user prefers it or finds it equal. If not, it is changed and compared again.
-    Check: by the user. The choice is written in the decision file.
+47. No comparison before release. The plan was to draft sections 5 and 8 of SI-0011 with the old and the new prompt, and let the user choose without knowing which was which. The user decided to skip it (24 Dec 2026). So nobody has read a draft from the new prompt made by a real model.
+    Check: none. The choice is written in the decision file.
 
 ### Claude connector
 48. These tools are removed: `writ_save_analysis`, `writ_mark_findings`, `writ_apply_alignment_fixes`, `writ_save_outline_checks`. A new tool, `writ_save_alignment_check`, saves the result in the same shape as the app and takes the outline lock.
@@ -216,8 +216,7 @@ One new migration, `20261225000000_outline_alignment.sql`:
 Kept and unused, to be dropped in a later release: `pieces.analysis`, `pieces.seo_geo_outline`, `apply_alignment_fixes`, `undo_alignment_fixes`, and the removed settings in `default_recipe()`. That function gives new pieces with no format their workflow. The old server functions refuse a step whose setting is missing, so removing the settings now would break those pieces after a rollback (user decision, 24 Dec 2026). Until then, the test that compares `default_recipe()` with the app's default leaves these settings out. `piece_sections.structure` and `depth` stay.
 
 ## Risks
-- **Drafts become flat again** (decision 23). Criterion 47 must pass before release. To undo: restore the previous draft note; no data is involved.
-- **The comparison needs the new AI functions, which are live only after a deploy.** It runs on the local stack, with a copy of SI-0011. The user adds their own provider key there. If the local stack cannot run it, stop and ask the user.
+- **Drafts become flat again** (decision 23). The user chose to release without comparing drafts (criterion 47), so read the first real drafts with this in mind. To undo: restore the previous draft note; no data is involved.
 - **The outline cannot ship without the new draft prompt**, because new sections have no plan. They are in one release.
 - **Connector users see tools disappear.** The rule in `COMPATIBILITY.md` is to keep a retired tool for one release. The user decided to remove them at once (24 Dec 2026). Writ has one user today. They reconnect the connector after the release.
 - **The check is wrong or too strict.** It only advises, and never blocks.
@@ -229,7 +228,7 @@ One commit per step, on `feat/ui-redesign`.
 2. `feat`: the alignment check in the AI function, with tests.
 3. `feat`: outline prompts (search background, direction only, template headings kept).
 4. `feat`: talking points and draft prompts for sections with no plan.
-5. The comparison in criterion 47. Stop for the user's choice.
+5. Skipped: the comparison in criterion 47 (user decision, 24 Dec 2026).
 6. `feat`: the new Outline page: rows, menu, drag, coverage bar, first screen.
 7. `feat`: title and keyword in the page header.
 8. `feat`: the alignment strip on the page.

@@ -140,14 +140,17 @@ function itemsText(items: Awaited<ReturnType<typeof approvedItems>>): string {
   return items.map((i) => `[${i.n}] (${i.source_type}${i.source ? `; ${i.source}` : ""}) ${i.statement}${i.url ? `\n    url: ${i.url}` : ""}`).join("\n");
 }
 
+/** The piece's format by name, with its description when it has one. Empty when the piece has no format. */
+export async function formatName(piece: Piece): Promise<string> {
+  if (!piece.format_id) return "";
+  const { data } = await admin.from("formats").select("name, description").eq("id", piece.format_id).maybeSingle();
+  return data ? `${data.name}${data.description ? ` (${data.description})` : ""}` : "";
+}
+
 export async function contextFor(piece: Piece, blocks: Block[], section?: SectionRow): Promise<string> {
   const parts: string[] = [];
   if (blocks.includes("brief")) {
-    let format = "";
-    if (piece.format_id) {
-      const { data } = await admin.from("formats").select("name, description").eq("id", piece.format_id).maybeSingle();
-      if (data) format = `${data.name}${data.description ? ` (${data.description})` : ""}`;
-    }
+    const format = await formatName(piece);
     parts.push(`<brief>
 Working title: ${piece.title}
 Topic: ${piece.topic || "(same as title)"}
