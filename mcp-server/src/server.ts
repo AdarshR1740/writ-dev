@@ -4,9 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DRAFT_RULES, DRAFT_RULES_SHORT, IMAGE_PROMPT_RULES, IMAGE_PROMPTS_TASK, NEW_PIECE_FINISH, NEW_PIECE_RULES, ONBOARDING } from "./prompts.js";
 import {
   WritError, addExpertAnswer, checkPiece as checkPieceFor, lockedOutline as lockedOutlineFor, lockedSection as lockedSectionFor,
-  lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addResearch, applyAlignmentFixes, completeResearch, confirmOutline, confirmScope, createCompany,
-  getContextDocuments, getImagePromptInput, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, markFindings, reviewResearch,
-  saveAnalysis, saveContextDocument, saveFinalChecks, saveOutline, saveOutlineChecks, saveScope, saveSectionChecks, saveSectionDraft,
+  lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addResearch, completeResearch, confirmOutline, confirmScope, createCompany,
+  getContextDocuments, getImagePromptInput, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, reviewResearch,
+  saveAlignmentCheck, saveContextDocument, saveFinalChecks, saveOutline, saveScope, saveSectionChecks, saveSectionDraft,
   saveImagePrompts, saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
 } from "./writ.js";
 
@@ -35,7 +35,7 @@ export function buildServer(ctx: Ctx): McpServer {
 async function run(fn: (c: SupabaseClient) => Promise<unknown>): Promise<Result> {
   try { return ok(await fn(await ctx.db())); } catch (e) { return fail(e); }
 }
-const lockedOutline = <T,>(c: SupabaseClient, ref: string, fn: () => Promise<T>) => lockedOutlineFor(c, ref, fn, ctx.clientId);
+const lockedOutline = <T,>(c: SupabaseClient, ref: string, fn: () => Promise<T>, opts?: { append?: boolean }) => lockedOutlineFor(c, ref, fn, ctx.clientId, opts);
 const lockedSection = <T,>(c: SupabaseClient, id: string, fn: () => Promise<T>) => lockedSectionFor(c, id, fn, ctx.clientId);
 const lockedPiece = <T,>(c: SupabaseClient, ref: string, scope: "scope" | "research" | "final", fn: () => Promise<T>, opts?: { append?: boolean }) => lockedPieceFor(c, ref, scope, fn, ctx.clientId, opts);
 const lockedResearchOf = <T,>(c: SupabaseClient, by: { item?: string; items?: string[]; section?: string }, fn: () => Promise<T>, opts?: { append?: boolean }) => lockedResearchOfFor(c, by, fn, ctx.clientId, opts);
@@ -44,7 +44,7 @@ const withNotice = (value: unknown, notice: string | null) =>
   notice && value && typeof value === "object" && !Array.isArray(value) ? { notice, ...(value as Record<string, unknown>) } : value;
 const checkPiece = (c: SupabaseClient, ref: string) => checkPieceFor(c, ref, ctx.clientId);
 
-const server = new McpServer({ name: "writ", version: "0.2.0" });
+const server = new McpServer({ name: "writ", version: "0.3.0" });
 
 /** Tools that change something in Writ take this: a prompt for the model to set it only after the writer's yes. */
 const approved = (what: string) => z.literal(true).describe(`Must be true, and only after the writer has said yes to ${what} in this conversation`);
@@ -235,7 +235,7 @@ server.registerTool("writ_add_research", {
     })).describe("1 to 20 findings"),
     section_id: z.string().optional().describe("Add the findings to this section's research instead of the piece's"),
     auto: z.boolean().optional().describe("True when preparing a section whose brief step is open"),
-    gap: z.string().optional().describe("The gap this search is aimed at (gap-0, gap-1), for research that answers a gap found by the gap analysis; allowed while the outline is open"),
+    gap: z.string().optional().describe("No longer used: gap searches were removed. Leave it out"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 }, ({ piece, findings, section_id, auto, gap }) => run((c) => lockedPiece(c, piece, "research", () => addResearch(c, piece, findings, section_id, auto, gap), { append: true })));
@@ -263,16 +263,16 @@ server.registerTool("writ_complete_research", {
 
 server.registerTool("writ_save_outline", {
   title: "Save a piece's outline draft",
-  description: "Saves the outline: the sections in order, each with a specific heading, a one-line purpose, and the numbers of the scope points it serves. Replaces the sections already saved (keep a section's id to keep its work). A post (workflow.outline is beats) has no sections: send beats instead, which replaces its beats and never touches its text. Works only while the outline step is open. It does not confirm the outline, and it reports any scope point no section serves.",
+  description: "Saves the outline: the sections in order, each with a specific heading, a line of direction, and the numbers of the scope points it serves. Replaces the sections already saved (keep a section's id to keep its work). A post (workflow.outline is beats) has no sections: send beats instead, which replaces its beats and never touches its text. Works only while the outline step is open. It does not confirm the outline, and it reports any scope point no section serves.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     sections: z.array(z.object({
       heading: z.string().describe("A specific heading, by default not Introduction, Overview or Conclusion"),
-      purpose: z.string().optional().describe("One line: what this section tells the reader"),
+      purpose: z.string().optional().describe("The line of direction: what this section does for the reader. Not its layout, its length or finished wording"),
       covers: z.array(z.number().int()).optional().describe("Numbers of the scope points (1, 2, ...) this section serves. Omit it on a section you keep (id) to leave what it covers as it is; send [] to clear it"),
       id: z.string().optional().describe("The section id, when keeping an existing section"),
       level: z.number().int().min(2).max(3).optional().describe("2 for a main heading (H2), 3 for a sub-heading (H3) under the main heading above it. Omit to keep a section's level (a new one is a main heading). Sub-headings are only for formats with a free outline, and a sub-heading has no scope points"),
-      depth: z.enum(["short", "standard", "deep"]).optional().describe("How much a sub-heading should say. Omit to keep it"),
+      depth: z.enum(["short", "standard", "deep"]).optional().describe("No longer used, and ignored"),
     })).optional().describe("1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats"),
     beats: z.array(z.object({
       name: z.string().max(60).describe("One to three words, such as Hook or Proof. A label for the writer: it never appears in the post"),
@@ -329,84 +329,52 @@ const seoGeoCheck = z.object({
 
 server.registerTool("writ_get_check_input", {
   title: "Read what a check needs",
-  description: "Everything needed to run one of the checks, with the numbering the save tools expect. scope \"analysis\": the gap analysis (brief, scope points, approved research). scope \"outline\": the outline's SEO and GEO check. scope \"section\" (with section_id): the grammar, fact, prose and contract checks on one section's saved text, with its content_rev. scope \"piece\": the final contract and SEO/GEO checks on the whole piece. It also says which checks this piece's format uses.",
+  description: "Everything needed to run one of the checks, with the numbering the save tools expect. scope \"outline\": the alignment check (does the outline still fit the idea, and does it answer the core question?), with its rules. scope \"section\" (with section_id): the grammar, fact, prose and contract checks on one section's saved text, with its content_rev. scope \"piece\": the final contract and SEO/GEO checks on the whole piece. For a section and the whole piece it also says which checks this piece's format uses.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
-    scope: z.enum(["analysis", "outline", "section", "piece"]),
+    scope: z.enum(["outline", "section", "piece"]),
     section_id: z.string().optional().describe("Needed for scope section"),
   },
   annotations: { readOnlyHint: true },
 }, ({ piece, scope, section_id }) => run(async (c) => {
   // The input a check works from, and the steps its save tool will write: remember what was read, and hold the step briefly.
   if (scope === "section" && section_id) await noteReadSection(c, ctx.clientId, section_id);
-  else await noteReadPiece(c, ctx.clientId, piece, scope === "analysis" ? ["scope", "research", "outline"] : scope === "outline" ? ["outline"] : ["final"]);
+  else await noteReadPiece(c, ctx.clientId, piece, scope === "outline" ? ["outline"] : ["final"]);
   const input = await getReviewInput(c, piece, scope, section_id);
   const notice = scope === "section" && section_id ? await readNotice(c, ctx.clientId, { section: section_id })
     : await readNotice(c, ctx.clientId, { piece, scope: scope === "piece" ? "final" : "outline" });
   return withNotice(input, notice);
 }));
 
-server.registerTool("writ_save_analysis", {
-  title: "Save the gap analysis",
-  description: "Saves the gap analysis (does the scope and research still answer the original topic?) in the piece's own field, so Writ shows it. Use the numbers from writ_get_check_input. At most 4 gaps, each with one question the company's expert could answer. Replaces an earlier analysis.",
+server.registerTool("writ_save_alignment_check", {
+  title: "Save the outline's alignment check",
+  description: "Saves the result of the alignment check of the outline (does it still fit the idea, and does it answer the core question?), so Writ shows it above the outline. Read the input and its rules first with writ_get_check_input, scope \"outline\", and send back its basis. Refused when the outline, scope or brief has changed since. It only advises: it never changes the outline and blocks nothing.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
-    verdict: z.enum(["aligned", "partly", "drifted"]),
-    summary: z.string().describe("One or two sentences"),
-    drift: z.array(z.object({ text: z.string(), items: z.array(z.number().int()).optional(), points: z.array(z.number().int()).optional() })).optional()
-      .describe("What has moved away from the topic, by theme; items are research numbers, points are scope point numbers"),
-    gaps: z.array(z.object({ text: z.string(), expert_question: z.string(), points: z.array(z.number().int()).optional() })).max(4).optional(),
-    contract_suggestions: z.array(z.object({ change: z.string(), why: z.string() })).optional().describe("Suggested changes to the scope; the writer decides"),
+    basis: z.object({ outline: z.string(), scope: z.string() }).describe("The basis from writ_get_check_input, copied exactly"),
+    verdict: z.enum(["matches", "mostly", "pulls_away"]).describe("matches: nothing pulls the piece away from its idea. mostly: a few things do. pulls_away: the outline has become a different piece"),
+    core_question: z.object({ status: z.enum(["answered", "partly", "not_answered"]), text: z.string().max(1000).describe("One sentence that names the sections that answer it, or says what is missing") }).optional()
+      .describe("Needed when the input has a core_question. Leave it out when it has none"),
+    problems: z.array(z.object({
+      section: z.number().int().describe("The number of the main section it is about, from the input's outline"),
+      title: z.string().max(300).describe("A few words that name the section by its heading, and the problem"),
+      text: z.string().max(1000).describe("One sentence that explains it"),
+    })).max(6).describe("At most 6, the most important first. Empty when there is nothing to look at"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ piece, ...a }) => run((c) => lockedOutline(c, piece, () => saveAnalysis(c, piece, a))));
-
-server.registerTool("writ_mark_findings", {
-  title: "Record decisions on analysis findings",
-  description: "Marks findings of the saved gap analysis as ignored, resolved, or open again, as the writer decides. Findings are addressed by position: gap-0, drift-1, suggestion-0.",
-  inputSchema: {
-    piece: z.string().describe("The piece code (SI-0012) or id"),
-    marks: z.array(z.object({ finding: z.string(), state: z.enum(["ignored", "resolved", "open"]) })),
-    writer_approved: approved("these decisions"),
-  },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ piece, marks }) => run((c) => lockedOutline(c, piece, () => markFindings(c, piece, marks))));
-
-server.registerTool("writ_apply_alignment_fixes", {
-  title: "Apply fixes from the gap analysis",
-  description: "Applies the writer's chosen fixes through Writ: reject research items, edit, remove or add scope points, and add sections. Numbers are the ones from writ_get_check_input. Works only while the outline is open. Numbers change afterwards, so read the input again. Reversing a fix is done in Writ.",
-  inputSchema: {
-    piece: z.string().describe("The piece code (SI-0012) or id"),
-    fixes: z.object({
-      reject_items: z.array(z.number().int()).optional().describe("Research numbers to reject"),
-      edit_points: z.array(z.object({ point: z.number().int(), text: z.string() })).optional(),
-      remove_points: z.array(z.number().int()).optional(),
-      add_points: z.array(z.string()).optional(),
-      add_sections: z.array(z.object({ heading: z.string(), purpose: z.string().optional(), covers: z.array(z.number().int()).optional().describe("Existing scope point numbers only; to cover a new point, add the point in one call and the section in the next") })).optional(),
-    }),
-    resolves: z.array(z.string()).optional().describe("Findings these fixes close (gap-0, drift-1, suggestion-0)"),
-    writer_approved: approved("these fixes"),
-  },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-}, ({ piece, fixes, resolves }) => run((c) => lockedOutline(c, piece, () => lockedPiece(c, piece, "scope", () => lockedPiece(c, piece, "research", () => applyAlignmentFixes(c, piece, fixes, resolves))))));
+  // The check compares what it read by itself, scope and brief included, so the lock does not need Claude to have read the step.
+}, ({ piece, ...a }) => run((c) => lockedOutline(c, piece, () => saveAlignmentCheck(c, piece, a), { append: true })));
 
 server.registerTool("writ_add_expert_answer", {
-  title: "Add the writer's own answer to the research",
-  description: "Records the writer's own answer to a gap's expert question as an insight card and adds it to the piece's approved research, through Writ. Use the writer's words, not a paraphrase.",
+  title: "Add the writer's own knowledge to the research",
+  description: "Records something the writer knows from their own work as an insight card, and adds it to the piece's approved research, through Writ. Use the writer's words, not a paraphrase.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
-    answer: z.string().describe("The writer's answer, in their own words"),
-    writer_approved: approved("adding this answer to the research"),
+    answer: z.string().describe("What the writer said, in their own words"),
+    writer_approved: approved("adding this to the research"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-}, ({ piece, answer }) => run((c) => lockedOutline(c, piece, () => lockedPiece(c, piece, "research", () => addExpertAnswer(c, piece, answer), { append: true }))));
-
-server.registerTool("writ_save_outline_checks", {
-  title: "Save the outline's SEO and GEO check",
-  description: "Saves the outline's SEO and GEO check results in the piece's own field, so Writ shows them. One entry per check; use the check keys from writ_get_check_input.",
-  inputSchema: { piece: z.string().describe("The piece code (SI-0012) or id"), checks: z.array(seoGeoCheck) },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ piece, checks }) => run((c) => lockedOutline(c, piece, () => saveOutlineChecks(c, piece, checks))));
+}, ({ piece, answer }) => run((c) => lockedPiece(c, piece, "research", () => addExpertAnswer(c, piece, answer), { append: true })));
 
 server.registerTool("writ_save_section_checks", {
   title: "Save a section's check results",

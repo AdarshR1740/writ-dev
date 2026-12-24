@@ -24,7 +24,6 @@ export const GROUPS = [
   "Set up the company",
   "Start a piece and its scope",
   "Research",
-  "Gap analysis (benchmark)",
   "Outline",
   "Sections",
   "Image prompts",
@@ -40,7 +39,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_get_setup: { group: "Look things up", effect: "reads", summary: "Where you stand: your companies, their formats, how much of the house file is filled in, and how many pieces each has.", when: "At the start of onboarding or a new piece." },
   writ_get_context_documents: { group: "Look things up", effect: "reads", summary: "The text of the house-file documents: ideal customer, core voice, positioning and strategy notes.", when: "To read or improve the house file." },
   writ_get_research: { group: "Look things up", effect: "reads", summary: "A piece's (or one section's) research items with their status, sources and whether the quote was checked.", when: "When reviewing or reusing research." },
-  writ_get_check_input: { group: "Look things up", effect: "reads", summary: "Everything one check needs, numbered the way the save tools expect: the gap analysis, the outline's SEO/GEO check, a section's checks, or the final checks.", when: "Right before running a check." },
+  writ_get_check_input: { group: "Look things up", effect: "reads", summary: "Everything one check needs, numbered the way the save tools expect: the outline's alignment check, a section's checks, or the final checks.", when: "Right before running a check." },
   writ_get_image_prompt_input: { group: "Look things up", effect: "reads", summary: "Everything needed to write a piece's image prompts: the caption, the idea, your Visual style document, and any prompts already saved.", when: "Before writing image prompts." },
   writ_check_piece: { group: "Look things up", effect: "reads", summary: "A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.", when: "After saving an outline, reopening something or finishing a step. Claude tells you about every problem it reports." },
 
@@ -57,18 +56,13 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   // --- Research
   writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found as unreviewed research items with their sources. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
   writ_review_research: { group: "Research", effect: "saves", summary: "Records your approve or reject decision on each research item.", when: "When you have reviewed the findings." },
+  writ_add_expert_answer: { group: "Research", effect: "saves", summary: "Saves something you know from your own work as an insight card, and adds it to the piece's approved research. Refused, with a clear message, while someone is editing the research in Writ.", when: "When you tell Claude something only you or your company can know." },
   writ_complete_research: { group: "Research", effect: "moves the piece on", summary: "Finishes the research step, which moves the piece on to the outline.", when: "Only after you approve." },
 
-  // --- Gap analysis (benchmark)
-  writ_save_analysis: { group: "Gap analysis (benchmark)", effect: "saves", summary: "Saves the gap analysis: whether the scope and research still match the topic, the gaps, and suggestions for the scope. Refused, with a clear message, while the writer is editing it in Writ.", when: "After Claude runs the analysis." },
-  writ_mark_findings: { group: "Gap analysis (benchmark)", effect: "saves", summary: "Records your decisions on the analysis findings: ignored, resolved or open again. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you go through the findings." },
-  writ_apply_alignment_fixes: { group: "Gap analysis (benchmark)", effect: "saves", summary: "Applies the fixes you chose: reject research, edit, remove or add scope points, and add sections. Works only while the outline is open, and Writ can undo the fixes afterwards. Refused, with a clear message, while the writer is editing it in Writ.", when: "After you pick which fixes to apply." },
-  writ_add_expert_answer: { group: "Gap analysis (benchmark)", effect: "saves", summary: "Saves your own answer to a gap's expert question as an insight card and approved research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you answer a question only you can answer." },
-
   // --- Outline
-  writ_save_outline: { group: "Outline", effect: "saves", summary: "Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you have agreed the outline." },
+  writ_save_outline: { group: "Outline", effect: "saves", summary: "Saves the outline: sections in order, each with a heading, a line of direction and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you have agreed the outline." },
   writ_confirm_outline: { group: "Outline", effect: "moves the piece on", summary: "Confirms the outline, which moves the piece on to writing. Refused, with a clear message, while the writer is editing it in Writ.", when: "Only after you approve the outline." },
-  writ_save_outline_checks: { group: "Outline", effect: "saves", summary: "Saves the outline's SEO and GEO check results.", when: "After Claude checks the outline." },
+  writ_save_alignment_check: { group: "Outline", effect: "saves", summary: "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.", when: "After Claude checks the outline, if you want that check." },
 
   // --- Sections
   writ_use_research: { group: "Sections", effect: "saves", summary: "Copies approved piece research into a section so its talking points can cite it.", when: "Before preparing a section." },

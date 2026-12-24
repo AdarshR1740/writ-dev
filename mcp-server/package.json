@@ -1,6 +1,6 @@
 {
   "name": "writ-mcp-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Writ's method for briefs, sections and drafting, as an MCP server for Claude.",
   "type": "module",
   "bin": {

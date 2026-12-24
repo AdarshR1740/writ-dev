@@ -108,7 +108,7 @@ export function notReadMessage(scope: LockScope): string {
 /**
  * Runs a write while holding the lock on a step, and keeps holding it for the lease afterwards. If someone else holds it, nothing is
  * written and Claude is told who and what to do. The write also needs Claude to have read the step first, and refuses when the step
- * changed since (even if the other writer's lock has long expired). An append (new research) needs neither the read nor the match.
+ * changed since (even if the other writer's lock has long expired). An append (new research, or a check that compares what it read by itself) needs neither the read nor the match.
  * A Writ database without the lock functions, or without step versions, behaves as before.
  */
 export async function withLock<T>(db: SupabaseClient, pieceId: string, scope: LockScope, sectionId: string | null, fn: () => Promise<T>, clientId: string = CLIENT_ID, opts: { append?: boolean } = {}): Promise<T> {
@@ -210,9 +210,9 @@ export async function readNotice(db: SupabaseClient, clientId: string, target: {
   }
 }
 
-export async function lockedOutline<T>(db: SupabaseClient, ref: string, fn: () => Promise<T>, clientId: string = CLIENT_ID): Promise<T> {
+export async function lockedOutline<T>(db: SupabaseClient, ref: string, fn: () => Promise<T>, clientId: string = CLIENT_ID, opts: { append?: boolean } = {}): Promise<T> {
   const piece = await findPiece(db, ref);
-  return withLock(db, piece.id, "outline", null, fn, clientId);
+  return withLock(db, piece.id, "outline", null, fn, clientId, opts);
 }
 
 /** A write on one of the piece-wide steps (scope, research, final checks), by piece code or id. */

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FORMAT_PRESETS } from "./format-presets.js";
 import {
-  addExpertAnswer, applyAlignmentFixes, getImagePromptInput, saveImagePrompts, getCheckInput, getAnalysisInput, getOutlineCheckInput, getReviewInput, markFindings, saveAnalysis, getPiece, getSection,
-  saveFinalChecks, saveOutlineChecks, saveSectionChecks,
+  addExpertAnswer, getAlignmentInput, getImagePromptInput, saveImagePrompts, getCheckInput, getReviewInput, saveAlignmentCheck, getPiece, getSection,
+  saveFinalChecks, saveSectionChecks,
   addFormats, addResearch, completeResearch, confirmOutline, confirmScope, createCompany, getContextDocuments, getResearch, getSetup, reviewResearch,
   saveContextDocument, saveOutline, saveScope, saveSectionDraft, saveSectionPoints, startPiece, useResearch, workflowOf, WritError,
 } from "./writ.js";
@@ -215,7 +215,7 @@ function fakeWrite(opts: WriteOpts = {}) {
         then: (res: (v: unknown) => void) => res({ data: table === "piece_sections" ? (opts.sections ?? [{ id: SEC, position: 1, heading: "H", purpose: "" }]) : research, error: null }),
         update: (patch: Record<string, unknown>) => {
           updates.push({ table, patch });
-          const u: Record<string, unknown> = { eq: () => u, select: async () => ({ data: opts.updateMiss ? [] : [{ id: SEC }], error: null }) };
+          const u: Record<string, unknown> = { eq: () => u, is: () => u, select: async () => ({ data: opts.updateMiss ? [] : [{ id: SEC }], error: null }) };
           return u;
         },
         insert: (row: Record<string, unknown>) => {
@@ -595,12 +595,10 @@ describe("FORMAT_PRESETS (generated from the app)", () => {
   });
   it("gives every format the full blog workflow: every step the blog has on is on", () => {
     const blogOn = flat(blog.recipe).filter(([k, v]) => v === true && !FORMAT_OWN.test(k)).map(([k]) => k);
-    expect(blogOn).toEqual(expect.arrayContaining(["research.web_search", "research.serp", "analysis.enabled", "analysis.gaps", "outline.seo_geo_check", "sections.research", "checks.grammar", "checks.fact", "checks.contract", "checks.seo", "checks.geo"]));
+    expect(blogOn).toEqual(expect.arrayContaining(["research.web_search", "research.serp", "contract.ai_thread", "sections.research", "checks.grammar", "checks.fact", "checks.contract", "checks.seo", "checks.geo"]));
     for (const p of FORMAT_PRESETS) {
       const mine = Object.fromEntries(flat(p.recipe));
-      const fixed = (p.recipe as { outline: { mode: string } }).outline.mode === "fixed";
-      // the app's own rule: outline suggestions need a free outline, so a fixed outline cannot have them
-      const off = blogOn.filter((k) => mine[k] !== true && !(fixed && k === "outline.ai_thread"));
+      const off = blogOn.filter((k) => mine[k] !== true);
       expect(off, p.key + " has blog steps switched off").toEqual([]);
       expect((p.recipe as { contract: { mode: string } }).contract.mode, p.key + " scope").toBe("full");
     }
@@ -611,9 +609,9 @@ describe("FORMAT_PRESETS (generated from the app)", () => {
   });
   it("keeps a fixed outline's sections for the formats that have them, and a free outline for the rest", () => {
     for (const p of FORMAT_PRESETS) {
-      const o = (p.recipe as { outline: { mode: string; template: string[]; ai_thread: boolean } }).outline;
+      const o = (p.recipe as { outline: { mode: string; template: string[] } }).outline;
       expect(["fixed", "free"], p.key).toContain(o.mode);
-      if (o.mode === "fixed") { expect(o.template.length, p.key).toBeGreaterThan(0); expect(o.ai_thread, p.key).toBe(false); }
+      if (o.mode === "fixed") expect(o.template.length, p.key).toBeGreaterThan(0);
       else expect(o.template, p.key).toEqual([]);
     }
     expect(FORMAT_PRESETS.filter((p) => (p.recipe as { outline: { mode: string } }).outline.mode === "fixed").map((p) => p.key).sort())
@@ -623,7 +621,10 @@ describe("FORMAT_PRESETS (generated from the app)", () => {
 
 describe("workflowOf", () => {
   it("summarises scope size, outline kind, research and what the brief asks for", () => {
-    expect(workflowOf(null)).toMatchObject({ scope: "full", research: { web_search: true, review: true, serp: false }, outline: "free", brief_asks_for: [], ai_drafts: true, gap_analysis: { on: false }, checks: { grammar: false } });
+    expect(workflowOf(null)).toMatchObject({ scope: "full", research: { web_search: true, review: true, serp: false }, outline: "free", brief_asks_for: [], ai_drafts: true, checks: { grammar: false } });
+    // The settings of the removed steps, which old formats still have, say nothing here.
+    const old = workflowOf({ analysis: { enabled: true, gaps: true }, outline: { mode: "free", seo_geo_check: true } } as never);
+    expect(Object.keys(old).filter((k) => /gap|seo_geo/.test(k))).toEqual([]);
     const w = workflowOf({
       brief: { goal: true, customer: true, offer: false }, contract: { mode: "lite" }, research: { web_search: false, review: false },
       outline: { mode: "fixed", template: ["Hook", "Point"] }, writing: { ai_draft: false },
@@ -735,88 +736,87 @@ describe("review fixes", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Gap analysis, expert answers, outline check, section and final checks
+// Alignment check, the writer's own knowledge, section and final checks
 // ---------------------------------------------------------------------------------------------------------------------
 
 const FULL = FORMAT_PRESETS.find((p) => p.key === "longform_blog")!.recipe;
-const OFF = { ...FULL, analysis: { enabled: false, gaps: false, contract_suggestions: false }, checks: { grammar: false, fact: false, contract: false, seo: false, geo: false }, outline: { ...(FULL as { outline: object }).outline, seo_geo_check: false } };
+const OFF = { ...FULL, checks: { grammar: false, fact: false, contract: false, seo: false, geo: false } };
 const CONTRACT = { core_question: "Why?", expectations: [{ id: "e1", text: "First" }, { id: "e2", text: "Second" }] };
 const ITEMS = [
   { id: R1, statement: "Fact one", source_type: "web", sources: { title: "T1", url: "https://a.example" } },
   { id: R2, statement: "Fact two", source_type: "data", sources: { title: "T2", url: "https://b.example" } },
 ];
 
-describe("gap analysis", () => {
-  it("reads the scope points and approved research, numbered, and says what the format uses", async () => {
-    const { db } = fakeWrite({ piece: { stage: "outline", recipe: FULL, goal: "g" }, contract: CONTRACT, research: ITEMS });
-    const r = await getAnalysisInput(db, "SI-0099");
-    expect(r.scope_points).toEqual([{ n: 1, text: "First" }, { n: 2, text: "Second" }]);
-    expect(r.approved_research).toEqual([{ n: 1, statement: "Fact one" }, { n: 2, statement: "Fact two" }]);
-    expect(r.this_format_uses).toEqual({ gaps: true, scope_suggestions: true });
+describe("the alignment check of the outline", () => {
+  const BASIS = { outline: "o1", scope: "s1" };
+  const S2 = "66666666-6666-4666-8666-666666666666";
+  const ROWS = [
+    { id: SEC, position: 1, level: 2, heading: "Why X", purpose: " Shows the cost ", expectation_ids: ["e2", "gone"] },
+    { id: R1, position: 2, level: 3, heading: "A closer look", purpose: "", expectation_ids: [] },
+    { id: S2, position: 3, level: 2, heading: "What to do", purpose: "", expectation_ids: [] },
+  ];
+  const mk = (over: Partial<WriteOpts> = {}, basis: unknown = BASIS) => fakeWrite({
+    contract: CONTRACT, sections: ROWS, rpc: (fn) => (fn === "outline_basis" ? { data: basis } : undefined), ...over,
+    piece: { stage: "outline", recipe: FULL, title: "T", topic: "planning", primary_keyword: "", goal: "Book demos", audience_notes: "", outline_confirmed_at: null, ...over.piece },
   });
-  it("is refused when the format does not use it or the research is not finished", async () => {
-    await expect(getAnalysisInput(fakeWrite({ piece: { stage: "outline", recipe: OFF } }).db, "SI-0099")).rejects.toThrow(/switched off/);
-    await expect(getAnalysisInput(fakeWrite({ piece: { stage: "research", recipe: FULL } }).db, "SI-0099")).rejects.toThrow(/once the research is finished/);
-  });
-  it("saves the analysis with the ids it was run on, and drops what the format does not use", async () => {
-    const { db, updates } = fakeWrite({ piece: { stage: "outline", recipe: FULL }, contract: CONTRACT, research: ITEMS });
-    const r = await saveAnalysis(db, "SI-0099", {
-      verdict: "partly", summary: " Drifted a little. ", drift: [{ text: "Moved to X", items: [2], points: [1] }],
-      gaps: [{ text: "No data on Y", expert_question: "What did you see?", points: [2] }], contract_suggestions: [{ change: "Narrow it", why: "Too broad" }],
+  const good = { basis: BASIS, verdict: "matches" as const, core_question: { status: "answered" as const, text: "\"Why X\" answers it." }, problems: [] };
+  const saved = (u: { patch: Record<string, unknown> }[]) => u[0].patch.outline_alignment as Record<string, unknown>;
+
+  it("gives only what the piece has, with the main sections and points numbered, and the rules", async () => {
+    const r = await getReviewInput(mk().db, "SI-0099", "outline");
+    expect(r).toMatchObject({
+      scope: "outline", basis: BASIS, idea: { title: "T", topic: "planning", goal: "Book demos" }, core_question: "Why?",
+      scope_points: [{ n: 1, text: "First" }, { n: 2, text: "Second" }], not_given: [],
+      outline: [{ n: 1, heading: "Why X", direction: "Shows the cost", covers: [2], sub_headings: [{ heading: "A closer look" }] }, { n: 2, heading: "What to do" }],
     });
-    expect(r).toMatchObject({ saved: true, verdict: "partly", drift: 1, gaps: 1, scope_suggestions: 1 });
-    const a = updates[0].patch.analysis as Record<string, unknown>;
-    expect(a).toMatchObject({ alignment: { verdict: "partly", summary: "Drifted a little." }, item_ids: [R1, R2], point_ids: ["e1", "e2"] });
-    const noGaps = fakeWrite({ piece: { stage: "outline", recipe: { ...FULL, analysis: { enabled: true, gaps: false, contract_suggestions: false } } }, contract: CONTRACT, research: ITEMS });
-    await saveAnalysis(noGaps.db, "SI-0099", { verdict: "aligned", summary: "ok", gaps: [{ text: "g", expert_question: "q" }], contract_suggestions: [{ change: "c", why: "w" }] });
-    expect(noGaps.updates[0].patch.analysis).toMatchObject({ gaps: [], contract_suggestions: [] });
+    expect((r as { idea: object }).idea).not.toHaveProperty("audience");
+    expect((r as { how_to_check: string }).how_to_check).toMatch(/Do not rewrite it/);
+    // No research, and nothing about search.
+    expect(JSON.stringify(r)).not.toMatch(/Fact one|landscape/);
+    const bare = await getAlignmentInput(mk({ contract: { core_question: "", expectations: [] }, piece: { goal: " " } }).db, "SI-0099");
+    expect(bare).not.toHaveProperty("core_question");
+    expect(bare.not_given).toEqual(["goal", "core_question", "points"]);
   });
-  it("rejects more than 4 gaps, numbers out of range, an empty summary and gaps without a question", async () => {
-    const mk = () => fakeWrite({ piece: { stage: "outline", recipe: FULL }, contract: CONTRACT, research: ITEMS }).db;
-    const g = { text: "g", expert_question: "q" };
-    await expect(saveAnalysis(mk(), "SI-0099", { verdict: "partly", summary: "s", gaps: [g, g, g, g, g] })).rejects.toThrow(/at most 4/);
-    await expect(saveAnalysis(mk(), "SI-0099", { verdict: "partly", summary: "s", drift: [{ text: "d", items: [3] }] })).rejects.toThrow(/between 1 and 2/);
-    await expect(saveAnalysis(mk(), "SI-0099", { verdict: "partly", summary: "  " })).rejects.toThrow(/summary/);
-    await expect(saveAnalysis(mk(), "SI-0099", { verdict: "partly", summary: "s", gaps: [{ text: "g", expert_question: " " }] })).rejects.toThrow(/expert could answer/);
+  it("is refused for a confirmed outline, a format with no sections, an empty outline, and a database without the function", async () => {
+    await expect(getAlignmentInput(mk({ piece: { outline_confirmed_at: "2026-12-24" } }).db, "SI-0099")).rejects.toThrow(/outline is confirmed/);
+    await expect(getAlignmentInput(mk({ piece: { recipe: { outline: { mode: "beats" } } } }).db, "SI-0099")).rejects.toThrow(/no sections/);
+    await expect(getAlignmentInput(mk({ sections: [] }).db, "SI-0099")).rejects.toThrow(/Save an outline first/);
+    await expect(getAlignmentInput(mk({ rpc: () => ({ error: { code: "PGRST202", message: "Could not find the function" } }) }).db, "SI-0099")).rejects.toThrow(/20261225000000_outline_alignment/);
   });
-  it("records ignore and resolve decisions on findings, and reopens them", async () => {
-    const analysis = { alignment: { verdict: "partly", summary: "s" }, drift: [{ text: "d", items: [], points: [] }], gaps: [{ text: "g", expert_question: "q", resolved: true }], contract_suggestions: [{ change: "c", why: "w" }] };
-    const { db, updates } = fakeWrite({ piece: { analysis } });
-    await markFindings(db, "SI-0099", [{ finding: "gap-0", state: "open" }, { finding: "drift-0", state: "ignored" }, { finding: "suggestion-0", state: "resolved" }]);
-    const a = updates[0].patch.analysis as { gaps: Record<string, unknown>[]; drift: Record<string, unknown>[]; contract_suggestions: Record<string, unknown>[] };
-    expect(a.gaps[0]).not.toHaveProperty("resolved");
-    expect(a.drift[0].ignored).toBe(true);
-    expect(a.contract_suggestions[0].resolved).toBe(true);
-    await expect(markFindings(fakeWrite({ piece: { analysis } }).db, "SI-0099", [{ finding: "gap-5", state: "ignored" }])).rejects.toThrow(/no gap-5/);
-    await expect(markFindings(fakeWrite({ piece: { analysis } }).db, "SI-0099", [{ finding: "nope", state: "ignored" }])).rejects.toThrow(/not a finding id/);
-    await expect(markFindings(fakeWrite({ piece: { analysis: null } }).db, "SI-0099", [{ finding: "gap-0", state: "ignored" }])).rejects.toThrow(/no gap analysis/);
+  it("saves the result in the app's shape, with section ids for the numbers of the main sections", async () => {
+    const { db, updates } = mk();
+    const r = await saveAlignmentCheck(db, "SI-0099", { ...good, verdict: "mostly", problems: [
+      { section: 2, title: " \"What to do\" pulls away ", text: "It is about trust." }, { section: 3, title: "No such section", text: "x" },
+    ] });
+    expect(r).toMatchObject({ saved: true, verdict: "mostly", problems: 1, dropped: 1 });
+    expect(updates).toHaveLength(1);
+    expect(Object.keys(updates[0].patch)).toEqual(["outline_alignment"]);
+    expect(saved(updates)).toEqual({
+      checked_at: expect.any(String), verdict: "mostly", core_question: good.core_question, skipped: [], basis: BASIS,
+      problems: [{ section_id: S2, title: "\"What to do\" pulls away", text: "It is about trust." }],
+    });
   });
-  it("applies fixes through apply_alignment_fixes with ids, and marks the findings they close", async () => {
-    const analysis = { alignment: { verdict: "partly", summary: "s" }, drift: [], gaps: [{ text: "g", expert_question: "q" }], contract_suggestions: [] };
-    const { db, rpcs, updates } = fakeWrite({ piece: { stage: "outline", analysis }, contract: CONTRACT, research: ITEMS });
-    const r = await applyAlignmentFixes(db, "SI-0099", {
-      reject_items: [2], edit_points: [{ point: 1, text: " Better " }], remove_points: [2], add_points: [" New point "], add_sections: [{ heading: "Extra", covers: [1] }],
-    }, ["gap-0"]);
-    expect(rpcs[0].fn).toBe("apply_alignment_fixes");
-    const f = rpcs[0].args.fixes as Record<string, unknown[]>;
-    expect(f.reject_items).toEqual([R2]);
-    expect(f.edit_points).toEqual([{ id: "e1", text: "Better" }]);
-    expect(f.remove_points).toEqual(["e2"]);
-    expect((f.add_points[0] as { text: string }).text).toBe("New point");
-    expect(f.add_sections).toEqual([{ heading: "Extra", purpose: "", expectation_ids: ["e1"] }]);
-    expect(r.applied).toMatchObject({ rejected_research: 1, added_points: 1, added_sections: 1 });
-    const saved = updates[0].patch.analysis as { gaps: Record<string, unknown>[]; fixes_applied: boolean };
-    expect(saved.gaps[0].resolved).toBe(true);
-    expect(saved.fixes_applied).toBe(true);
+  it("makes the verdict agree with the list", async () => {
+    const verdict = async (a: Partial<Parameters<typeof saveAlignmentCheck>[2]>) => { const m = mk(); await saveAlignmentCheck(m.db, "SI-0099", { ...good, ...a }); return saved(m.updates).verdict; };
+    const problems = [{ section: 1, title: "t", text: "x" }];
+    expect(await verdict({ verdict: "pulls_away" })).toBe("matches");
+    expect(await verdict({ problems })).toBe("mostly");
+    expect(await verdict({ verdict: "pulls_away", problems })).toBe("pulls_away");
+    expect(await verdict({ core_question: { status: "partly", text: "Half." } })).toBe("mostly");
   });
-  it("refuses fixes outside the outline step, with nothing to apply, with unknown numbers, and passes on Writ's refusal", async () => {
-    await expect(applyAlignmentFixes(fakeWrite({ piece: { stage: "writing" }, contract: CONTRACT, research: ITEMS }).db, "SI-0099", { remove_points: [1] })).rejects.toThrow(/outline is open/);
-    const ok = () => fakeWrite({ piece: { stage: "outline" }, contract: CONTRACT, research: ITEMS });
-    await expect(applyAlignmentFixes(ok().db, "SI-0099", {})).rejects.toThrow(/no fixes/);
-    await expect(applyAlignmentFixes(ok().db, "SI-0099", { remove_points: [9] })).rejects.toThrow(/does not exist/);
-    await expect(applyAlignmentFixes(ok().db, "SI-0099", { reject_items: [9] })).rejects.toThrow(/does not exist/);
-    const refused = fakeWrite({ piece: { stage: "outline" }, contract: CONTRACT, research: ITEMS, rpc: () => ({ error: { message: "the outline is confirmed" } }) });
-    await expect(applyAlignmentFixes(refused.db, "SI-0099", { remove_points: [1] })).rejects.toThrow(/outline is confirmed/);
+  it("is refused when the outline, scope or brief changed after it was read, and saves nothing", async () => {
+    for (const now of [{ outline: "o2", scope: "s1" }, { outline: "o1", scope: "s2" }]) {
+      const { db, updates } = mk({}, now);
+      await expect(saveAlignmentCheck(db, "SI-0099", good)).rejects.toThrow("The outline, scope or brief changed after you read it. Read it again with writ_get_check_input, then check again.");
+      expect(updates).toHaveLength(0);
+    }
+  });
+  it("needs an answer on the core question when the piece has one, and ignores one when it has none", async () => {
+    await expect(saveAlignmentCheck(mk().db, "SI-0099", { ...good, core_question: undefined })).rejects.toThrow(/core_question/);
+    const none = mk({ contract: { core_question: null, expectations: CONTRACT.expectations } });
+    await saveAlignmentCheck(none.db, "SI-0099", good);
+    expect(saved(none.updates)).toMatchObject({ core_question: null, skipped: ["core_question"] });
+    await expect(saveAlignmentCheck(mk({ updateMiss: true }).db, "SI-0099", good)).rejects.toThrow(/was confirmed/);
   });
 });
 
@@ -839,52 +839,19 @@ describe("addExpertAnswer", () => {
   });
 });
 
-describe("gap research and the benchmark flag", () => {
-  it("passes gap_search to Writ and counts the added items toward the gap", async () => {
-    const analysis = { alignment: { verdict: "partly", summary: "s" }, drift: [], gaps: [{ text: "g", expert_question: "q" }], contract_suggestions: [] };
-    const { db, rpcs, updates } = fakeWrite({ piece: { stage: "outline", analysis }, rpc: () => ({ data: { added: 2, item_ids: [R1, R2] } }) });
-    await addResearch(db, "SI-0099", [finding, finding], undefined, false, "gap-0");
-    expect(rpcs[0].args).toMatchObject({ gap_search: true, target_section: null });
-    expect((updates[0].patch.analysis as { gaps: { researched: number }[] }).gaps[0].researched).toBe(2);
+describe("what older saved prompts may still send", () => {
+  it("refuses a gap search with a clear message, and saves nothing", async () => {
+    const { db, rpcs } = fakeWrite({ piece: { stage: "outline" } });
+    await expect(addResearch(db, "SI-0099", [finding], undefined, false, "gap-0")).rejects.toThrow("Gap searches were removed. Add research at the Research step, or to a section.");
+    expect(rpcs).toHaveLength(0);
     const plain = fakeWrite({ rpc: () => ({ data: { added: 1, item_ids: [R1] } }) });
     await addResearch(plain.db, "SI-0099", [finding]);
     expect(plain.rpcs[0].args.gap_search).toBe(false);
-    await expect(addResearch(fakeWrite().db, "SI-0099", [finding], undefined, false, "gap-x")).rejects.toThrow(/not a gap id/);
-    await expect(addResearch(fakeWrite().db, "SI-0099", [finding], SEC, false, "gap-0")).rejects.toThrow(/leave out section_id/);
   });
-  it("marks the benchmark done when an outline is saved after an analysis, as the web app does", async () => {
-    const analysis = { alignment: { verdict: "aligned", summary: "s" }, drift: [], gaps: [], contract_suggestions: [] };
-    const { db, updates } = fakeWrite({ piece: { stage: "outline", analysis } });
+  it("leaves an old benchmark result alone when an outline is saved", async () => {
+    const { db, updates } = fakeWrite({ piece: { stage: "outline", analysis: { alignment: { verdict: "aligned", summary: "s" }, gaps: [] } } });
     await saveOutline(db, "SI-0099", [{ heading: "A" }]);
-    expect((updates.find((u) => u.patch.analysis)!.patch.analysis as { benchmark_done: boolean }).benchmark_done).toBe(true);
-    const none = fakeWrite({ piece: { stage: "outline" } });
-    await saveOutline(none.db, "SI-0099", [{ heading: "A" }]);
-    expect(none.updates.some((u) => u.patch.analysis)).toBe(false);
-  });
-});
-
-describe("outline SEO and GEO check", () => {
-  it("reads the outline as plain lines with the check keys", async () => {
-    const { db } = fakeWrite({ piece: { stage: "outline", recipe: FULL, primary_keyword: "kw" }, contract: CONTRACT, sections: [{ id: SEC, position: 1, heading: "Why X", purpose: "p" }], research: [{ statement: "serp fact" }] });
-    const r = await getOutlineCheckInput(db, "SI-0099");
-    expect(r.outline).toEqual(["1. Why X (p)"]);
-    expect(r.checks.seo).toContain("coverage_gap");
-    expect(r.search_landscape).toEqual(["serp fact"]);
-    await expect(getOutlineCheckInput(fakeWrite({ piece: { recipe: OFF } }).db, "SI-0099")).rejects.toThrow(/switched off/);
-    await expect(getOutlineCheckInput(fakeWrite({ piece: { recipe: FULL }, sections: [] }).db, "SI-0099")).rejects.toThrow(/Save an outline/);
-  });
-  it("saves the check in the app's shape, and only with outline check keys", async () => {
-    const { db, updates } = fakeWrite({ piece: { recipe: FULL } });
-    const r = await saveOutlineChecks(db, "SI-0099", [
-      { area: "seo", check: "answer_first", status: "improve", evidence: "Starts with history", fix: " Lead with the answer " },
-      { area: "geo", check: "structure", status: "fine", evidence: "ok", fix: "ignored when fine" },
-    ]);
-    expect(r).toMatchObject({ saved: true, checks: 2, to_improve: 1 });
-    const saved = updates[0].patch.seo_geo_outline as { checked_at: string; checks: Record<string, unknown>[] };
-    expect(saved.checks[0]).toMatchObject({ area: "seo", check: "answer_first", label: "Answer first", status: "improve", fix: "Lead with the answer" });
-    expect(saved.checks[1].fix).toBe("");
-    await expect(saveOutlineChecks(db, "SI-0099", [{ area: "seo", check: "internal_links", status: "fine" }])).rejects.toThrow(/not an outline SEO check/);
-    await expect(saveOutlineChecks(db, "SI-0099", [])).rejects.toThrow(/at least one/);
+    expect(updates).toEqual([]);
   });
 });
 
@@ -1002,32 +969,6 @@ describe("final checks", () => {
 });
 
 describe("second review fixes", () => {
-  const ANALYSIS = { alignment: { verdict: "partly", summary: "s" }, drift: [], gaps: [{ text: "g", expert_question: "q" }], contract_suggestions: [] };
-
-  it("flags the analysis as acted on after any apply, even when no finding is closed", async () => {
-    const { db, updates } = fakeWrite({ piece: { stage: "outline", analysis: ANALYSIS }, contract: CONTRACT, research: ITEMS });
-    await applyAlignmentFixes(db, "SI-0099", { remove_points: [1] });
-    expect((updates[0].patch.analysis as { fixes_applied: boolean }).fixes_applied).toBe(true);
-  });
-  it("marks a gap that got its own section, and checks the findings before anything is applied", async () => {
-    const { db, updates } = fakeWrite({ piece: { stage: "outline", analysis: ANALYSIS }, contract: CONTRACT, research: ITEMS });
-    await applyAlignmentFixes(db, "SI-0099", { add_sections: [{ heading: "New" }] }, ["gap-0"]);
-    expect((updates[0].patch.analysis as { gaps: Record<string, unknown>[] }).gaps[0]).toMatchObject({ resolved: true, sectioned: true });
-    const noAnalysis = fakeWrite({ piece: { stage: "outline" }, contract: CONTRACT, research: ITEMS });
-    await expect(applyAlignmentFixes(noAnalysis.db, "SI-0099", { remove_points: [1] }, ["gap-0"])).rejects.toThrow(/no gap analysis/);
-    expect(noAnalysis.rpcs).toHaveLength(0);
-    const badId = fakeWrite({ piece: { stage: "outline", analysis: ANALYSIS }, contract: CONTRACT, research: ITEMS });
-    await expect(applyAlignmentFixes(badId.db, "SI-0099", { remove_points: [1] }, ["gap-9"])).rejects.toThrow(/no gap-9/);
-    expect(badId.rpcs).toHaveLength(0);
-  });
-  it("saves no research for a gap search the analysis cannot record", async () => {
-    const none = fakeWrite({ piece: { stage: "outline" }, rpc: () => ({ data: { added: 1, item_ids: [R1] } }) });
-    await expect(addResearch(none.db, "SI-0099", [finding], undefined, false, "gap-0")).rejects.toThrow(/no gap analysis/);
-    expect(none.rpcs).toHaveLength(0);
-    const wrongGap = fakeWrite({ piece: { stage: "outline", analysis: ANALYSIS } });
-    await expect(addResearch(wrongGap.db, "SI-0099", [finding], undefined, false, "gap-3")).rejects.toThrow(/no gap-3/);
-    expect(wrongGap.rpcs).toHaveLength(0);
-  });
   it("keeps the whole of a long expert answer in the research item", async () => {
     const long = "y".repeat(450);
     const { db, rpcs } = fakeWrite();

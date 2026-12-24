@@ -14,7 +14,7 @@ export interface McpPrompt { name: string; command: string; summary: string; how
 export interface McpReference { version: string; groups: { name: string; tools: McpTool[] }[]; prompts: McpPrompt[] }
 
 export const MCP_REFERENCE: McpReference = {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "groups": [
     {
       "name": "Look things up",
@@ -131,7 +131,7 @@ export const MCP_REFERENCE: McpReference = {
         },
         {
           "name": "writ_get_check_input",
-          "summary": "Everything one check needs, numbered the way the save tools expect: the gap analysis, the outline's SEO/GEO check, a section's checks, or the final checks.",
+          "summary": "Everything one check needs, numbered the way the save tools expect: the outline's alignment check, a section's checks, or the final checks.",
           "when": "Right before running a check.",
           "effect": "reads",
           "needsApproval": false,
@@ -144,7 +144,7 @@ export const MCP_REFERENCE: McpReference = {
             },
             {
               "name": "scope",
-              "type": "one of \"analysis\", \"outline\", \"section\", \"piece\"",
+              "type": "one of \"outline\", \"section\", \"piece\"",
               "required": true,
               "description": ""
             },
@@ -428,7 +428,7 @@ export const MCP_REFERENCE: McpReference = {
               "name": "gap",
               "type": "string",
               "required": false,
-              "description": "The gap this search is aimed at (gap-0, gap-1), for research that answers a gap found by the gap analysis; allowed while the outline is open"
+              "description": "No longer used: gap searches were removed. Leave it out"
             }
           ]
         },
@@ -444,6 +444,27 @@ export const MCP_REFERENCE: McpReference = {
               "type": "list of { item: string, decision: one of \"approved\", \"rejected\", \"unreviewed\", statement?: string }",
               "required": true,
               "description": ""
+            }
+          ]
+        },
+        {
+          "name": "writ_add_expert_answer",
+          "summary": "Saves something you know from your own work as an insight card, and adds it to the piece's approved research. Refused, with a clear message, while someone is editing the research in Writ.",
+          "when": "When you tell Claude something only you or your company can know.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "answer",
+              "type": "string",
+              "required": true,
+              "description": "What the writer said, in their own words"
             }
           ]
         },
@@ -465,130 +486,11 @@ export const MCP_REFERENCE: McpReference = {
       ]
     },
     {
-      "name": "Gap analysis (benchmark)",
-      "tools": [
-        {
-          "name": "writ_save_analysis",
-          "summary": "Saves the gap analysis: whether the scope and research still match the topic, the gaps, and suggestions for the scope. Refused, with a clear message, while the writer is editing it in Writ.",
-          "when": "After Claude runs the analysis.",
-          "effect": "saves",
-          "needsApproval": false,
-          "params": [
-            {
-              "name": "piece",
-              "type": "string",
-              "required": true,
-              "description": "The piece code (SI-0012) or id"
-            },
-            {
-              "name": "verdict",
-              "type": "one of \"aligned\", \"partly\", \"drifted\"",
-              "required": true,
-              "description": ""
-            },
-            {
-              "name": "summary",
-              "type": "string",
-              "required": true,
-              "description": "One or two sentences"
-            },
-            {
-              "name": "drift",
-              "type": "list of { text: string, items?: list of whole number, points?: list of whole number }",
-              "required": false,
-              "description": "What has moved away from the topic, by theme; items are research numbers, points are scope point numbers"
-            },
-            {
-              "name": "gaps",
-              "type": "list of { text: string, expert_question: string, points?: list of whole number }",
-              "required": false,
-              "description": ""
-            },
-            {
-              "name": "contract_suggestions",
-              "type": "list of { change: string, why: string }",
-              "required": false,
-              "description": "Suggested changes to the scope; the writer decides"
-            }
-          ]
-        },
-        {
-          "name": "writ_mark_findings",
-          "summary": "Records your decisions on the analysis findings: ignored, resolved or open again. Refused, with a clear message, while the writer is editing it in Writ.",
-          "when": "When you go through the findings.",
-          "effect": "saves",
-          "needsApproval": true,
-          "params": [
-            {
-              "name": "piece",
-              "type": "string",
-              "required": true,
-              "description": "The piece code (SI-0012) or id"
-            },
-            {
-              "name": "marks",
-              "type": "list of { finding: string, state: one of \"ignored\", \"resolved\", \"open\" }",
-              "required": true,
-              "description": ""
-            }
-          ]
-        },
-        {
-          "name": "writ_apply_alignment_fixes",
-          "summary": "Applies the fixes you chose: reject research, edit, remove or add scope points, and add sections. Works only while the outline is open, and Writ can undo the fixes afterwards. Refused, with a clear message, while the writer is editing it in Writ.",
-          "when": "After you pick which fixes to apply.",
-          "effect": "saves",
-          "needsApproval": true,
-          "params": [
-            {
-              "name": "piece",
-              "type": "string",
-              "required": true,
-              "description": "The piece code (SI-0012) or id"
-            },
-            {
-              "name": "fixes",
-              "type": "{ reject_items?: list of whole number, edit_points?: list of { point: whole number, text: string }, remove_points?: list of whole number, add_points?: list of string, add_sections?: list of { heading: string, purpose?: string, covers?: list of whole number } }",
-              "required": true,
-              "description": ""
-            },
-            {
-              "name": "resolves",
-              "type": "list of string",
-              "required": false,
-              "description": "Findings these fixes close (gap-0, drift-1, suggestion-0)"
-            }
-          ]
-        },
-        {
-          "name": "writ_add_expert_answer",
-          "summary": "Saves your own answer to a gap's expert question as an insight card and approved research. Refused, with a clear message, while the writer is editing it in Writ.",
-          "when": "When you answer a question only you can answer.",
-          "effect": "saves",
-          "needsApproval": true,
-          "params": [
-            {
-              "name": "piece",
-              "type": "string",
-              "required": true,
-              "description": "The piece code (SI-0012) or id"
-            },
-            {
-              "name": "answer",
-              "type": "string",
-              "required": true,
-              "description": "The writer's answer, in their own words"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "name": "Outline",
       "tools": [
         {
           "name": "writ_save_outline",
-          "summary": "Saves the outline: sections in order, each with a heading, a one-line purpose and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.",
+          "summary": "Saves the outline: sections in order, each with a heading, a line of direction and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.",
           "when": "When you have agreed the outline.",
           "effect": "saves",
           "needsApproval": false,
@@ -629,9 +531,9 @@ export const MCP_REFERENCE: McpReference = {
           ]
         },
         {
-          "name": "writ_save_outline_checks",
-          "summary": "Saves the outline's SEO and GEO check results.",
-          "when": "After Claude checks the outline.",
+          "name": "writ_save_alignment_check",
+          "summary": "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.",
+          "when": "After Claude checks the outline, if you want that check.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -642,10 +544,28 @@ export const MCP_REFERENCE: McpReference = {
               "description": "The piece code (SI-0012) or id"
             },
             {
-              "name": "checks",
-              "type": "list of { area: one of \"seo\", \"geo\", check: string, label?: string, status: one of \"fine\", \"improve\", \"n/a\", evidence?: string, fix?: string }",
+              "name": "basis",
+              "type": "{ outline: string, scope: string }",
               "required": true,
-              "description": ""
+              "description": "The basis from writ_get_check_input, copied exactly"
+            },
+            {
+              "name": "verdict",
+              "type": "one of \"matches\", \"mostly\", \"pulls_away\"",
+              "required": true,
+              "description": "matches: nothing pulls the piece away from its idea. mostly: a few things do. pulls_away: the outline has become a different piece"
+            },
+            {
+              "name": "core_question",
+              "type": "{ status: one of \"answered\", \"partly\", \"not_answered\", text: string }",
+              "required": false,
+              "description": "Needed when the input has a core_question. Leave it out when it has none"
+            },
+            {
+              "name": "problems",
+              "type": "list of { section: whole number, title: string, text: string }",
+              "required": true,
+              "description": "At most 6, the most important first. Empty when there is nothing to look at"
             }
           ]
         }

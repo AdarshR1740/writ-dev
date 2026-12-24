@@ -67,6 +67,18 @@ describe("breaks (the rules)", () => {
   });
 });
 
+/**
+ * What version 0.3.0 removed on purpose (COMPATIBILITY.md, "Deliberate breaks"). Anything else that goes missing still fails the test.
+ * Empty this list when the snapshot is refreshed after the release.
+ */
+const REMOVED_IN_0_3_0 = [
+  "tool writ_save_analysis: removed",
+  "tool writ_mark_findings: removed",
+  "tool writ_apply_alignment_fixes: removed",
+  "tool writ_save_outline_checks: removed",
+  "writ_get_check_input.scope: value \"analysis\" no longer accepted",
+];
+
 describe("the released surface still works", () => {
   const snapshot = JSON.parse(readFileSync("contract/mcp-contract.json", "utf8")) as Contract;
   it("keeps every tool, prompt and parameter", async () => {
@@ -84,6 +96,6 @@ describe("the released surface still works", () => {
       for (const a of old.arguments) if (!p.arguments.some((x) => x.name === a.name)) problems.push(`prompt ${old.name}.${a.name}: removed`);
       for (const a of p.arguments) if (a.required && !old.arguments.some((x) => x.name === a.name)) problems.push(`prompt ${old.name}.${a.name}: became required`);
     }
-    expect(problems).toEqual([]);
+    expect(problems.sort()).toEqual([...REMOVED_IN_0_3_0].sort());
   }, 30000);
 });

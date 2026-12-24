@@ -132,7 +132,7 @@ describe("saveOutline with sub-headings (additive)", () => {
     ]);
   });
 
-  it("passes level and depth through, and gives a sub-heading no scope points", async () => {
+  it("passes the level through, gives a sub-heading no scope points, and ignores a depth that an older prompt sends", async () => {
     const { db, rpcs } = outlineDb();
     await saveOutline(db, "SI-0001", [
       { heading: "Emerging technologies", level: 2, covers: [1] },
@@ -140,15 +140,14 @@ describe("saveOutline with sub-headings (additive)", () => {
     ]);
     expect(rpcs[0].args.sections).toEqual([
       { heading: "Emerging technologies", purpose: "", expectation_ids: ["e1"], level: 2 },
-      { heading: "Quantum", purpose: "", expectation_ids: [], level: 3, depth: "deep" },
+      { heading: "Quantum", purpose: "", expectation_ids: [], level: 3 },
     ]);
   });
 
-  it("refuses a first sub-heading, a bad level or depth, and raises the cap only when sub-headings are used", async () => {
+  it("refuses a first sub-heading, a bad level, and raises the cap only when sub-headings are used", async () => {
     const { db } = outlineDb();
     await expect(saveOutline(db, "SI-0001", [{ heading: "A", level: 3 }])).rejects.toThrow(/start with a main heading/);
     await expect(saveOutline(db, "SI-0001", [{ heading: "A", level: 4 }])).rejects.toThrow(/level is 2/);
-    await expect(saveOutline(db, "SI-0001", [{ heading: "A", depth: "huge" }])).rejects.toThrow(/depth is short/);
     await expect(saveOutline(db, "SI-0001", Array.from({ length: 13 }, (_, i) => ({ heading: `S${i}` })))).rejects.toThrow(/1 to 12/);
     const many = [{ heading: "Main", level: 2 }, ...Array.from({ length: 20 }, (_, i) => ({ heading: `Sub ${i}`, level: 3 }))];
     await expect(saveOutline(db, "SI-0001", many)).resolves.toBeTruthy();

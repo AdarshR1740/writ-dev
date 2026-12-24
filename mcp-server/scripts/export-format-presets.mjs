@@ -4,8 +4,8 @@
 //
 // It bundles the app's own web/src/lib/sections.ts (FORMAT_TEMPLATES) and web/src/lib/recipes.ts (presetFor, validate),
 // then gives EVERY format the full blog workflow (the "longform_blog" recipe, with every step switched on): scope with its
-// AI thread, research with web search and the SERP landscape, the gap analysis, the outline with its AI thread and SEO/GEO
-// check, section research and briefs, writing, and the grammar, fact, contract, SEO and GEO checks. The writer decides
+// AI thread, research with web search and the SERP landscape, the outline,
+// section research and briefs, writing, and the grammar, fact, contract, SEO and GEO checks. The writer decides
 // which steps to follow in each piece. Only what makes a format that format is kept from its own preset: its name and
 // description, its brief fields (a case study's customer, a promotion's offer), a fixed outline's sections, the customer
 // approval check, and its sign-off settings. Each recipe is checked with the app's own validate() and the script stops
@@ -51,8 +51,6 @@ const fullBlogWorkflow = (key) => {
   if (own.outline.mode === "fixed") {
     r.outline.mode = "fixed";
     r.outline.template = own.outline.template;
-    // The app's own rule (validate): outline suggestions need a free outline, so a fixed outline cannot have them.
-    r.outline.ai_thread = false;
   }
   // Slides, threads and scripts use short lines on purpose, so the "Reads well" check stays as the format has it.
   r.checks.prose = own.checks.prose;

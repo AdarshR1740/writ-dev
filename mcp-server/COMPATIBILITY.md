@@ -20,6 +20,16 @@ Snapshot of the released surface: `contract/mcp-contract.json` (29 tools, 3 prom
 - **Prompt text.** Changing wording is fine, but `new_piece` and `onboarding` name tools and steps. Rename nothing they refer to.
 - **Safe replacement:** to retire a tool, keep the old name working (same parameters) and mark it deprecated in its description for at least one release.
 
+**Deliberate breaks.** Normally a retired tool stays for one release. These were removed at once, by the owner's decision (24 Dec 2026), while Writ had one user. `src/contract.test.ts` lists them, so any other removal still fails.
+
+| Version | Removed | What to use |
+|---|---|---|
+| 0.3.0 | `writ_save_analysis`, `writ_mark_findings`, `writ_apply_alignment_fixes` (the gap analysis) | Nothing: the step is gone. The outline has an alignment check instead |
+| 0.3.0 | `writ_save_outline_checks` (the outline's SEO and GEO check) | `writ_save_alignment_check` for the outline; `writ_save_final_checks` for the SEO and GEO of the finished piece |
+| 0.3.0 | `scope: "analysis"` of `writ_get_check_input` | `scope: "outline"`, which now returns the input of the alignment check |
+
+Still accepted in 0.3.0, so that old saved prompts do not fail: `depth` in `writ_save_outline` is ignored, and `gap` in `writ_add_research` is refused with a message that says what to do. After an update that removes tools, people disconnect and connect the connector again to see the new list.
+
 After a release, refresh the snapshot: `npm run contract:update`, review the diff, commit it. Never refresh it to make a failing test pass.
 
 ## 2. What the server needs from Writ's database
@@ -39,14 +49,14 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `use_piece_item` | `item, target_section` |
 | `complete_section_research` | `target_section` |
 | `confirm_brief` | `target_section, bullets` |
-| `apply_alignment_fixes` | `target_piece, fixes` |
+| `outline_basis` | `target_piece` |
 | `add_answer_to_research` | `target_piece, card, item_quote` |
 
 It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`.
 
-**Migration dependency:** `writ_add_research` needs `20261127000000_add_research_findings.sql` in the Writ app repo (it is not committed there yet). Anyone whose Writ project lacks it gets a clear message, but nothing else is affected.
+**Migration dependency:** `writ_add_research` needs `20261127000000_add_research_findings.sql` in the Writ app repo (it is not committed there yet). Anyone whose Writ project lacks it gets a clear message, but nothing else is affected. `writ_save_alignment_check` needs `20261225000000_outline_alignment.sql` in the same way.
 
-**Fields the server writes in the app's own shapes** (analysis, `seo_geo_outline`, `seo_geo_final`, section checks, talking points): if the app changes one of these shapes, change the server in the same release, and keep reading the old shape.
+**Fields the server writes in the app's own shapes** (`outline_alignment`, `seo_geo_final`, section checks, talking points): if the app changes one of these shapes, change the server in the same release, and keep reading the old shape.
 
 ## 3. Settings and install
 
@@ -65,18 +75,17 @@ The app's screens change things in the database directly from the browser, outsi
 
 | What the app writes | From | The MCP server |
 |---|---|---|
-| `pieces.analysis.benchmark_done` (the benchmark was finished) | "Create outline" | Sets it on save when a gap analysis exists. **The screens no longer depend on it**: an outline that exists is always shown (`outlineView`). |
-| `pieces.analysis` flags: ignored, resolved, researched, sectioned, fixes_applied, verify_note | The benchmark panel | `writ_mark_findings`, `writ_apply_alignment_fixes`, `writ_add_expert_answer` |
-| `pieces.title`, `primary_keyword` | The outline's title fields | Plain data; `writ_start_piece` sets them at creation |
-| `piece_contracts` (core question, points) | The scope editor and the benchmark's scope modals | `writ_save_scope`, `writ_confirm_scope` |
+| `pieces.outline_alignment` (the last alignment check of the outline) | The alignment strip, through the server function | `writ_save_alignment_check`, in the same shape. Both compare with `outline_basis()` to say whether it is out of date |
+| `pieces.title`, `primary_keyword` | The page header, at the Outline step | Plain data; `writ_start_piece` sets them at creation |
+| `piece_contracts` (core question, points) | The scope editor | `writ_save_scope`, `writ_confirm_scope` |
 | `research_items` insert (a card or manual finding) | The research step | `writ_add_research`, `writ_add_expert_answer` |
 | `piece_sections.content`, `heading` | The Writing step | `writ_save_section_draft` (never overwrites the writer's text); headings through `writ_save_outline` |
 | `piece_sections.status` back to `writing` on reopening a written section | The Writing step | Not offered: the writer reopens in Writ |
-| Checks (`seo_geo_outline`, `seo_geo_final`, section checks) | The check panels | `writ_save_outline_checks`, `writ_save_section_checks`, `writ_save_final_checks`, in the app's own shapes |
+| Checks (`seo_geo_final`, section checks) | The check panels | `writ_save_section_checks`, `writ_save_final_checks`, in the app's own shapes |
 
 ### The rule for screens
 
-A screen shows or hides something only as a function of the data underneath, never of a flag the app sets as a side effect of its own buttons. A piece with the data but without the flag must still show the data. The rules live in `web/src/lib/stepViews.ts` in the app (`outlineView`, `writingState`, `researchLocked`, `describePiece`) and are tested there against pieces built the way this server builds them.
+A screen shows or hides something only as a function of the data underneath, never of a flag the app sets as a side effect of its own buttons. A piece with the data but without the flag must still show the data. The rules live in `web/src/lib/stepViews.ts` in the app (`writingState`, `researchLocked`, `describePiece`) and are tested there against pieces built the way this server builds them.
 
 ### The health check
 
@@ -94,14 +103,14 @@ One person (or one Claude) at a time works on each step of a piece. A lock is ta
 
 | Lock | What it covers | Tools that take it |
 |---|---|---|
-| `scope` | the scope (core question, points, confirming), the piece's setup (topic, goal, audience, format, recipe, brief) | `writ_save_scope`, `writ_confirm_scope`, `writ_apply_alignment_fixes` |
+| `scope` | the scope (core question, points, confirming), the piece's setup (topic, goal, audience, format, recipe, brief) | `writ_save_scope`, `writ_confirm_scope` |
 | `research` | a piece's research items: adding, reviewing, finishing | `writ_add_research`, `writ_review_research`, `writ_complete_research`, `writ_use_research`, `writ_add_expert_answer` |
-| `outline` | sections' structure, title, keyword, benchmark, the outline's SEO/GEO check, confirming | `writ_save_outline`, `writ_confirm_outline`, `writ_save_analysis`, `writ_mark_findings`, `writ_apply_alignment_fixes`, `writ_add_expert_answer`, `writ_save_outline_checks` |
+| `outline` | sections' structure, title, keyword, the outline's alignment check, confirming | `writ_save_outline`, `writ_confirm_outline`, `writ_save_alignment_check` |
 | `section` | one section's text, heading, brief, points, and its grammar/fact/contract check results | `writ_save_section_draft`, `writ_save_section_points`, `writ_save_section_checks` |
 | `final` | the final check, the final SEO/GEO check, customer approval, final text, sign-off | `writ_save_final_checks` |
 
 **What changes for this server**
-- Those write tools can be **refused** while someone else holds the lock. The message says who is editing and what to do; nothing is saved. Their parameters and results are unchanged. A tool that touches two kinds (for example `writ_add_expert_answer`: outline and research) needs both to be free.
+- Those write tools can be **refused** while someone else holds the lock. The message says who is editing and what to do; nothing is saved. Their parameters and results are unchanged.
 - Each Claude connection sends `x-writ-client` (a per-process id) with every request. After a write it **keeps the lock for 60 seconds** (renewed by each further write on that step), so a writer cannot start typing in the middle of Claude's work; it expires by itself once Claude stops.
 - `writ_get_section` and `writ_get_check_input` also take the lock for 2 minutes (Claude reads them in order to write). When someone else already holds it, the read still works and the result carries a `notice` saying who is editing and not to start drafting.
 - `writ_check_piece` reports who is editing (a note, never a problem).
