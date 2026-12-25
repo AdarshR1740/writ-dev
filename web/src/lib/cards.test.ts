@@ -64,6 +64,20 @@ describe("cardDetail", () => {
   it("keeps an unrelated detail as it is", () => {
     expect(cardDetail(claim, "Seen in 14 of 40 calls.")).toBe("Seen in 14 of 40 calls.");
   });
+  it("never cuts a number or a word", () => {
+    expect(cardDetail("Growth was 4", "Growth was 4.5 percent")).toBe("Growth was 4.5 percent");
+    expect(cardDetail("Growth was 4", "Growth was 4,000 units")).toBe("Growth was 4,000 units");
+    expect(cardDetail("Growth was 4", "Growth was 40 percent")).toBe("Growth was 40 percent");
+    expect(cardDetail("Growth was 4", "Growth was 4 000 units")).toBe("Growth was 4 000 units");
+    expect(cardDetail("We can", "We can't ship")).toBe("We can't ship");
+    expect(cardDetail("We test", "We tested it twice")).toBe("We tested it twice");
+    expect(cardDetail("Growth was 4", "Growth was 4. Then it fell.")).toBe("Then it fell.");
+  });
+  it("keeps a minus sign, and drops a dash", () => {
+    expect(cardDetail("The change in margin", "The change in margin: -4 points")).toBe("-4 points");
+    expect(cardDetail("Growth was 4", "Growth was -4")).toBe("Growth was -4");
+    expect(cardDetail("Teams stall", "Teams stall — mostly at data prep")).toBe("mostly at data prep");
+  });
   it("returns nothing for an empty detail", () => {
     expect(cardDetail(claim, "  ")).toBe("");
   });

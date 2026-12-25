@@ -141,21 +141,17 @@ export function cardsToCsv(cards: CardFields[]): string {
   );
 }
 
-const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
 /**
  * What a card adds beyond its claim. Extracted and imported cards often open their detail by repeating the
  * claim; showing both makes the same sentence appear twice, so only the part that isn't the claim is kept.
+ * The same rule as card_words() in the database: whole words and whole numbers ("4" is not repeated in "4.5" or "4 000"),
+ * and a dash goes only when it is not a minus sign.
  */
 export function cardDetail(claim: string, detail: string): string {
   const d = detail.trim();
-  if (!d) return "";
-  const c = squash(claim);
-  if (squash(d) === c) return "";
-  if (c && squash(d).startsWith(c)) {
-    const cut = d.slice(claim.trim().length).replace(/^[\s.:;,–—-]+/, "").trim();
-    // The claim's text may differ slightly in punctuation; fall back to the whole detail if the cut looks wrong.
-    if (squash(d.slice(0, claim.trim().length)) === c) return cut;
-  }
-  return d;
+  const c = claim.trim().replace(/[\s.:;,]+$/, "");
+  if (!c || d.slice(0, c.length).toLowerCase() !== c.toLowerCase()) return d;
+  const rest = d.slice(c.length);
+  if (/^(?:[\p{L}\p{N}_]|[.,:]\d|['’]\p{L})/u.test(rest) || (/\d$/.test(c) && /^\s\d{3}(?!\d)/.test(rest))) return d;
+  return rest.replace(/^(?:[\s.:;,]|[–—-](?=\s))+/, "");
 }
