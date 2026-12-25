@@ -93,9 +93,11 @@ type Setup = Awaited<ReturnType<typeof getSetup>>;
 export function pickCompany(setup: Setup, want?: string) {
   if (!setup.length) throw new WritError("You are not a member of any company in Writ yet. Create one first.");
   const w = want?.trim().toLowerCase();
-  const co = w ? setup.find((c) => c.company_id === w || c.company.toLowerCase() === w) : setup.length === 1 ? setup[0] : undefined;
-  if (!co) throw new WritError(`Say which company this is for: ${setup.map((c) => c.company).join(", ")}.`);
-  return co;
+  const fits = w ? setup.filter((c) => c.company_id === w || c.company.toLowerCase() === w) : setup;
+  if (fits.length === 1) return fits[0];
+  // Two companies can have the same name. Only the id tells them apart, so it is shown for those.
+  const twice = (c: Setup[number]) => setup.some((x) => x !== c && x.company.toLowerCase() === c.company.toLowerCase());
+  throw new WritError(`Say which company this is for: ${(fits.length ? fits : setup).map((c) => (twice(c) ? `${c.company} (id ${c.company_id}, ${c.pieces} pieces)` : c.company)).join(", ")}.`);
 }
 
 /** Creates the writer's company through Writ's create_company (they become its owner, and its empty house-file documents are made; only a client owner, or an owner or editor of a company, may add one). */
