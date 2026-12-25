@@ -19,7 +19,7 @@ describe("MCP server over stdio", () => {
     expect(tools).toEqual([
       "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_check_piece", "writ_complete_research", "writ_confirm_outline",
       "writ_confirm_scope", "writ_create_company", "writ_export_piece", "writ_get_check_input", "writ_get_context_documents", "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research",
-      "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_voice", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_review_research", "writ_save_alignment_check",
+      "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_voice", "writ_get_workflow", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_review_research", "writ_save_alignment_check",
       "writ_save_context_document", "writ_save_final_checks", "writ_save_image_prompts", "writ_save_outline", "writ_save_scope",
       "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_send_to_wordpress", "writ_sign_off", "writ_start_piece", "writ_use_research",
     ]);
@@ -41,7 +41,7 @@ describe("MCP server over stdio", () => {
       expect(mentioned.filter((m) => !tools.has(m))).toEqual([]);
     }
     expect(new Set(newPiece.match(/writ_[a-z_]+/g) ?? []).size).toBeGreaterThan(10);
-    expect(newPiece).toContain("The writer's idea: x");
+    expect(newPiece).toMatch(/The writer's idea, as they gave it .*: "x"$/);
     for (const step of ["STEP 4. OUTLINE", "STEP 1. THE BRIEF, WITH THE SCOPE", "STEP 6. CHECK AND REVIEW THE WHOLE PIECE", "STEP 7. SIGN OFF", "writ_save_alignment_check", "writ_save_section_checks", "writ_save_final_checks", "workflow.checks.fact"]) {
       expect(newPiece).toContain(step);
     }
@@ -49,7 +49,7 @@ describe("MCP server over stdio", () => {
     for (const rule of [
       "One message and one question per step", "One yes covers everything you showed in that message, and nothing that you did not show", "Create the piece with this scope?",
       "Which should I drop? The rest is approved.", "Never approve an item that you did not list", "Go ahead with this outline?", "Happy with this section?", "do 1 to 4 without asking, then show it once",
-      "Ask before you draft only when", "The writer sets the pace", "save it with writ_add_research (section_id, approved_by_writer true)", "it is written from what the company knows", "Do not draft over it", "do 4 without changing the text, show what the checks found with your suggested fixes", "became_section_text false", "leave out 2, draft from the beats", "AI drafts are switched off for this piece (ai_drafts_allowed is false)", "When you have to write anything new for the change, show it again", "Do not change a section that the writer approved", "run the final checks again without asking",
+      "Ask before you draft only when", "The writer sets the pace", "you always propose: never ask for them first", "save it with writ_add_research (section_id, approved_by_writer true)", "it is written from what the company knows", "Do not draft over it", "do 4 without changing the text, show what the checks found with your suggested fixes", "became_section_text false", "leave out 2, draft from the beats", "AI drafts are switched off for this piece (ai_drafts_allowed is false)", "When you have to write anything new for the change, show it again", "Do not change a section that the writer approved", "run the final checks again without asking",
     ]) expect(newPiece).toContain(rule);
     expect(newPiece).not.toMatch(/or skip( it| them)?\?"|Confirm this scope\?|Ask whether to carry on|Offer the alignment check/);
     // Both walkthroughs end with the writer's own yes to signing off, after the review.
@@ -87,8 +87,8 @@ describe("MCP server over stdio", () => {
   it("onboarding shows the guide first, then branches on where the writer stands", async () => {
     const client = await connect();
     const text = await promptText(client, "onboarding");
-    expect(text.indexOf("# Welcome to Writ in Claude")).toBeGreaterThan(-1);
-    expect(text.indexOf("# Welcome to Writ in Claude")).toBeLessThan(text.indexOf("AFTER THE GUIDE"));
+    expect(text.indexOf("# Welcome to Writ")).toBeGreaterThan(-1);
+    expect(text.indexOf("# Welcome to Writ")).toBeLessThan(text.indexOf("AFTER THE GUIDE"));
     for (const must of ["writ_get_setup", "writ_create_company", "writ_save_context_document", "NO COMPANY", "Ask an owner or editor of your team to add a company, or ask Writ for an invite.", "house_file_ready", "Open questions", "/writ:new_piece"]) {
       expect(text).toContain(must);
     }

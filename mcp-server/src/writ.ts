@@ -1,4 +1,4 @@
-export { WritError } from "./writ/core.js";
+export { UUID, WritError } from "./writ/core.js";
 export { listPieces, findPiece, getPiece, getVoice, getSection, saveSectionDraft } from "./writ/read.js";
 export { workflowOf, HOUSE_KINDS, REQUIRED_HOUSE_KINDS, getSetup, createCompany, addFormats, getContextDocuments, saveContextDocument } from "./writ/setup.js";
 export type { HouseKind } from "./writ/setup.js";

@@ -81,6 +81,9 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_get_sign_off: { group: "Final checks", effect: "reads", summary: "The whole text, what still blocks sign-off, what is worth a look, and the record of how the piece was made.", when: "Before you sign a piece off." },
   writ_sign_off: { group: "Final checks", effect: "moves the piece on", summary: "Signs the piece off in your name. The text is final after it; a later change makes a new version. Refused when anything still blocks it, or when the text changed after Claude showed it to you. The history says that it was done through the app.", when: "Only after you say yes to signing off this piece." },
 
+  // --- Workflows
+  writ_get_workflow: { group: "Look things up", effect: "reads", summary: "The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.", when: "Before a piece is started, written, finished or exported, in an app without commands." },
+
   // --- Export
   writ_export_piece: { group: "Export", effect: "saves", summary: "Gives the finished text of a signed-off piece as Markdown or HTML, the same text as the export in Writ. The export is noted in the piece's history.", when: "When you want the text of a finished piece." },
   writ_send_to_wordpress: { group: "Export", effect: "creates", summary: "Sends a signed-off piece to your company's connected WordPress site as a draft. It never publishes, and it goes only to the site that you agreed to.", when: "Only after you say yes to sending it to that site." },

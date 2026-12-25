@@ -21,7 +21,7 @@ Why this comes before the UI: [mcp-and-backend-first](../decisions/mcp-and-backe
 ## The workflows at a glance
 | # | Workflow | Starts when | Ends with | State |
 |---|---|---|---|---|
-| 0 | Connect an AI app | A writer adds Writ to their app | The app knows Writ's workflows | Claude and Antigravity only |
+| 0 | Connect an AI app | A writer adds Writ to their app | The app knows Writ's workflows | Built for ChatGPT, not tried; Gemini app not open. See [mcp-any-app](mcp-any-app.md) |
 | 1 | Set up a company | No company, or a thin house file | House file and formats in place | Mostly exists |
 | 2 | Feed the knowledge | The writer has a fact, a transcript, a source or a voice rule | It is saved and can be found | Almost all missing |
 | 3 | Ask the material | A question about past work | An answer with its sources | Missing, backend exists |
@@ -41,13 +41,13 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 
 **Exists:** hosted server, sign-in, a list of allowed apps, labels with the app's name, 4 MCP prompts.
 
-**Missing**
+**Built since then** ([mcp-any-app](mcp-any-app.md)), except the sign-in of the Gemini app:
 - **Guidance through a tool.** The steps of a workflow exist only as MCP prompts, and the server sends no general instructions. An app that does not show MCP prompts gets 29 tools and no method. New tool: `writ_get_workflow`. The prompts then return the same text.
 - **Sign-in for ChatGPT and Gemini.** The consent page trusts only the addresses of Claude and Antigravity. Each new app needs an OAuth app in Supabase, its address in `web/src/lib/oauthConsent.ts`, and its id in `WRIT_OAUTH_CLIENT_IDS`.
 - **Neutral words.** Tool texts, prompts and messages say "Claude".
 
 **Risks, to test with a real account before any promise**
-- ChatGPT uses one fixed return address only when the sign-in server supports a certain standard (RFC 9207). Otherwise each connection gets its own address ([OpenAI](https://developers.openai.com/plugins/build/auth)). Whether Supabase supports it is not checked.
+- ChatGPT uses one fixed return address only when the sign-in server supports a certain standard (RFC 9207). Supabase does not announce it, so each connection gets its own address ([OpenAI](https://developers.openai.com/plugins/build/auth)).
 - Gemini lets a person add a custom app only in its web app, with limits on age and country ([Google](https://support.google.com/gemini/answer/17209137)). A developer reports that its sign-in fails at the last step ([forum](https://discuss.ai.google.dev/t/gemini-app-spark-custom-apps-mcp-oauth-never-exchanges-the-code-cannot-complete-request-on-oauth-redirect-googleusercontent-com/186405)).
 - These come from search results on 25 Dec 2026, not from a test.
 

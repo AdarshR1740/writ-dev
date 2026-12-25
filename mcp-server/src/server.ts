@@ -1,14 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DRAFT_RULES, DRAFT_RULES_SHORT, IMAGE_PROMPT_RULES, IMAGE_PROMPTS_TASK, FINISH_PIECE_TASK, NEW_PIECE_FINISH, NEW_PIECE_RULES, ONBOARDING } from "./prompts.js";
+import { DRAFT_RULES_SHORT, IMAGE_PROMPT_RULES, SERVER_INSTRUCTIONS, withoutCommands, WORKFLOWS, type WorkflowName } from "./prompts.js";
 import {
   WritError, addExpertAnswer, checkPiece as checkPieceFor, lockedOutline as lockedOutlineFor, lockedSection as lockedSectionFor,
   lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addResearch, completeResearch, confirmOutline, confirmScope, createCompany,
   getContextDocuments, getImagePromptInput, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, reviewResearch,
   saveAlignmentCheck, saveContextDocument, saveFinalChecks, saveOutline, saveScope, saveSectionChecks, saveSectionDraft,
   saveImagePrompts, saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
-  markSections, getSignOff, signOff, recordCustomerApproval, exportPiece, sendToWordpress,
+  UUID, markSections, getSignOff, signOff, recordCustomerApproval, exportPiece, sendToWordpress,
 } from "./writ.js";
 
 // stdout carries the protocol, so anything for a human goes to stderr.
@@ -20,6 +20,9 @@ export const log = (event: string, fields: Record<string, unknown> = {}) =>
 export const errorFields = (e: unknown) => ({
   error: { name: e instanceof Error ? e.name : "Error", message: (e instanceof Error ? e.message : String(e)).slice(0, 200) },
 });
+
+/** A piece as people and tools name it: its code, or its id. */
+const PIECE_REF = /^([A-Za-z0-9]{1,12}-\d{1,8}|[0-9a-f-]{36})$/i;
 
 /** Who is calling: a way to reach Writ's database as that person, and the id this connection uses for edit locks. */
 export type Ctx = { db: () => Promise<SupabaseClient>; clientId: string };
@@ -45,7 +48,7 @@ const withNotice = (value: unknown, notice: string | null) =>
   notice && value && typeof value === "object" && !Array.isArray(value) ? { notice, ...(value as Record<string, unknown>) } : value;
 const checkPiece = (c: SupabaseClient, ref: string) => checkPieceFor(c, ref, ctx.clientId);
 
-const server = new McpServer({ name: "writ", version: "0.4.0" });
+const server = new McpServer({ name: "writ", version: "0.4.0" }, { instructions: SERVER_INSTRUCTIONS });
 
 /** Tools that change something in Writ take this: a prompt for the model to set it only after the writer's yes. */
 const approved = (what: string) => z.literal(true).describe(`Must be true, and only after the writer has said yes to ${what} in this conversation`);
@@ -109,7 +112,7 @@ server.registerTool("writ_get_image_prompt_input", {
 
 server.registerTool("writ_save_image_prompts", {
   title: "Save a piece's image prompts",
-  description: "Saves the image prompts Claude wrote, for the writer to review, edit and copy on the Image prompts step in Writ. The first time, send all three kinds (literal, metaphor, graphic). Later you can send one or two to redo only those; the rest are kept. They are always recorded as AI-written. Works only while the Image prompts step is switched on for the piece and the piece is not signed off.",
+  description: "Saves the image prompts you wrote, for the writer to review, edit and copy on the Image prompts step in Writ. The first time, send all three kinds (literal, metaphor, graphic). Later you can send one or two to redo only those; the rest are kept. They are always recorded as AI-written. Works only while the Image prompts step is switched on for the piece and the piece is not signed off.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     format: z.enum(["4:5", "1:1"]).optional().describe("The aspect ratio the prompts were written for: 4:5 feed (the default) or 1:1 square"),
@@ -224,7 +227,7 @@ server.registerTool("writ_get_research", {
 }, ({ piece, section_id }) => run(async (c) => { await noteReadPiece(c, ctx.clientId, piece, ["research"]); return getResearch(c, piece, section_id); }));
 
 server.registerTool("writ_add_research", {
-  title: "Save research Claude found",
+  title: "Save research you found",
   description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). A source that the writer has seen and agreed to is saved as approved with approved_by_writer: that also works while a section is being written, and for a link the writer gives in a format without web search. Quotes are NOT checked against the pages, so they must be copied exactly from the source. The writer decides which items to approve.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
@@ -485,48 +488,57 @@ server.registerTool("writ_send_to_wordpress", {
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
 }, ({ piece, site, sources, disclosure }) => run((c) => sendToWordpress(c, piece, site, { sources, disclosure })));
 
+server.registerTool("writ_get_workflow", {
+  title: "Get the steps of a workflow",
+  description: "The steps to follow, the writing rules, and when to ask the writer. Call it first, before you start, write, finish or export a piece or set up a company, and follow what it returns to the end. Call it without a workflow for the list and when to use each. Skip it when the writer already started one with a command.",
+  inputSchema: {
+    workflow: z.enum(Object.keys(WORKFLOWS) as [WorkflowName, ...WorkflowName[]]).optional().describe("Leave it out for the list"),
+    piece: z.string().optional().describe("The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts"),
+    section_id: z.string().optional().describe("The section id from writ_get_piece. Needed for write_section"),
+    format: z.enum(["4:5", "1:1"]).optional().describe("For write_image_prompts: 4:5 (feed, the default) or 1:1 (square)"),
+    idea: z.string().max(600).optional().describe("For new_piece: the writer's idea, in a few words"),
+  },
+  annotations: { readOnlyHint: true },
+}, async ({ workflow, ...args }) => {
+  if (!workflow) return ok({ workflows: Object.entries(WORKFLOWS).map(([name, w]) => ({ workflow: name, when: w.when, ...(w.needs ? { needs: w.needs } : {}) })) });
+  const missing = (WORKFLOWS[workflow].needs ?? []).filter((k) => !args[k]?.trim());
+  if (missing.length) return fail(new WritError(`Give ${missing.join(" and ")} for this workflow. writ_list_pieces and writ_get_piece show them.`));
+  // These two go into text that the app follows, so they can be nothing but a name.
+  if (args.piece && !PIECE_REF.test(args.piece.trim())) return fail(new WritError("piece must be a piece code such as SI-0012, or an id."));
+  if (args.section_id && !UUID.test(args.section_id.trim())) return fail(new WritError("section_id must be the id shown by writ_get_piece."));
+  return ok(withoutCommands(WORKFLOWS[workflow].text(args)));
+});
+
+const say = (text: string) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
+
 server.registerPrompt("onboarding", {
   title: "Get started with Writ",
-  description: "A step-by-step guide to what you can do with Writ in Claude and how to do it.",
-}, () => ({
-  messages: [{ role: "user", content: { type: "text", text: ONBOARDING } }],
-}));
+  description: "A step-by-step guide to what you can do with Writ here and how to do it.",
+}, () => say(WORKFLOWS.onboarding.text({})));
 
 server.registerPrompt("new_piece", {
   title: "Start a new piece",
   description: "Takes you from idea to a finished piece: the brief, scope, research, outline, each section's talking points and draft, the final checks and sign-off, with one question per step.",
   argsSchema: { idea: z.string().optional().describe("Your idea for the piece, in a few words") },
-}, ({ idea }) => {
-  const rules = `${NEW_PIECE_RULES}${DRAFT_RULES}\n${NEW_PIECE_FINISH}`;
-  return { messages: [{ role: "user", content: { type: "text", text: idea ? `${rules}\n\nThe writer's idea: ${idea}` : rules } }] };
-});
+}, (a) => say(WORKFLOWS.new_piece.text(a)));
 
 server.registerPrompt("finish_piece", {
   title: "Finish a piece",
   description: "Takes a piece that has its text to sign-off: a review of the whole piece, the final checks, and the sign-off itself, each with your yes.",
   argsSchema: { piece: z.string().describe("The piece code, for example SI-0012") },
-}, ({ piece }) => ({
-  messages: [{ role: "user", content: { type: "text", text: `${FINISH_PIECE_TASK}${NEW_PIECE_FINISH}\n\n${DRAFT_RULES}\n\nPiece: ${piece}` } }],
-}));
+}, (a) => say(WORKFLOWS.finish_piece.text(a)));
 
 server.registerPrompt("write_section", {
   title: "Write a section the Writ way",
   description: "Drafts one prepared section from its talking points and approved research, in the company's voice, and saves it to Writ.",
   argsSchema: { section_id: z.string().describe("The section id from writ_get_piece"), piece: z.string().describe("The piece code, for example SI-0012") },
-}, ({ section_id, piece }) => ({
-  messages: [{ role: "user", content: { type: "text", text: `${DRAFT_RULES}\n\nSection id: ${section_id}\nPiece: ${piece}` } }],
-}));
+}, (a) => say(WORKFLOWS.write_section.text(a)));
 
 server.registerPrompt("write_image_prompts", {
   title: "Write a piece's image prompts",
   description: "Writes three tool-neutral image prompts (literal, metaphor, graphic) for a piece's caption, against the company's visual style, and saves them to Writ.",
   argsSchema: { piece: z.string().describe("The piece code, for example SI-0012"), format: z.string().optional().describe("4:5 (feed, the default) or 1:1 (square)") },
-}, ({ piece, format }) => ({
-  messages: [{ role: "user", content: { type: "text", text: `${IMAGE_PROMPTS_TASK}
-
-Piece: ${piece}${format ? `
-Aspect ratio: ${format}` : ""}` } }],
-}));
+}, (a) => say(WORKFLOWS.write_image_prompts.text(a)));
 
 return server;
 }

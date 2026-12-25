@@ -116,6 +116,21 @@ A health check: what you will see on each step of the piece in Writ right now, a
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
 
+### `writ_get_workflow`
+
+The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.
+
+- **Used:** Before a piece is started, written, finished or exported, in an app without commands.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `workflow` | one of "onboarding", "new_piece", "finish_piece", "write_section", "write_image_prompts" | no | Leave it out for the list |
+| `piece` | string | no | The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts |
+| `section_id` | string | no | The section id from writ_get_piece. Needed for write_section |
+| `format` | one of "4:5", "1:1" | no | For write_image_prompts: 4:5 (feed, the default) or 1:1 (square) |
+| `idea` | string | no | For new_piece: the writer's idea, in a few words |
+
 ## Set up the company
 
 ### `writ_create_company`

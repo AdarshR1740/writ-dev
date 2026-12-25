@@ -185,6 +185,45 @@ export const MCP_REFERENCE: McpReference = {
               "description": "The piece code (SI-0012) or id"
             }
           ]
+        },
+        {
+          "name": "writ_get_workflow",
+          "summary": "The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.",
+          "when": "Before a piece is started, written, finished or exported, in an app without commands.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "workflow",
+              "type": "one of \"onboarding\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
+              "required": false,
+              "description": "Leave it out for the list"
+            },
+            {
+              "name": "piece",
+              "type": "string",
+              "required": false,
+              "description": "The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts"
+            },
+            {
+              "name": "section_id",
+              "type": "string",
+              "required": false,
+              "description": "The section id from writ_get_piece. Needed for write_section"
+            },
+            {
+              "name": "format",
+              "type": "one of \"4:5\", \"1:1\"",
+              "required": false,
+              "description": "For write_image_prompts: 4:5 (feed, the default) or 1:1 (square)"
+            },
+            {
+              "name": "idea",
+              "type": "string",
+              "required": false,
+              "description": "For new_piece: the writer's idea, in a few words"
+            }
+          ]
         }
       ]
     },

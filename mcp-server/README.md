@@ -39,6 +39,7 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_record_customer_approval` | Records who at the customer approved the piece, for formats that ask for it |
 | `writ_get_sign_off` | The whole text, what still blocks sign-off, and the record of how the piece was made |
 | `writ_sign_off` | Signs the piece off in the writer's name, after their clear yes. Only for exactly the text that was shown |
+| `writ_get_workflow` | The steps and rules of a workflow, for an AI app that shows no prompts. The same text as the prompts below |
 | `writ_export_piece` | The finished text as Markdown or HTML, the same as the web app's export |
 | `writ_send_to_wordpress` | Sends a finished piece to the company's WordPress site as a draft, after the writer's yes to that site |
 
