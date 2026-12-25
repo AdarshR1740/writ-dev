@@ -33,7 +33,7 @@ function Host({ s = section(), prose = true }: { s?: Section; prose?: boolean })
       <output>{text}</output>
       <SectionChecks section={s} recipe={{ ...LONG_FORM, checks: { ...LONG_FORM.checks, prose } }} allSections={[s]} text={text} setText={setText}
         unsaved={false} unchanged={text === s.content} lockedOut={false} fixes={null} setFixes={() => {}} proseFlags={openProseFlags(s, text, ignored)}
-        ignoreProse={(f) => setIgnored((all) => [...all, proseKey(s, f)])} setNote={() => {}} onChanged={() => {}} number={() => 0} />
+        ignoreProse={(f) => setIgnored((all) => [...all, proseKey(s, f)])} setNote={() => {}} onChanged={() => {}} number={() => 0} onSource={() => {}} />
     </>
   );
 }

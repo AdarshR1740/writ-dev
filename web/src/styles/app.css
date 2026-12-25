@@ -792,14 +792,11 @@ ul.brief-edit input { flex: 1; }
 .refs { display: flex; gap: 3px; }
 ul.brief-view { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 ul.brief-view li { display: flex; gap: 4px; flex-wrap: wrap; align-items: baseline; padding: 6px 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
-ul.brief-view a.tag { text-decoration: none; }
-.brief-rail { position: static; }
-@media (max-width: 1100px) { .brief-rail { position: static; max-height: none; } }
 ol.item-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: item; }
 ol.item-list li { counter-increment: item; display: grid; grid-template-columns: 26px 1fr; column-gap: 6px; row-gap: 2px; }
 ol.item-list li::before { content: "[" counter(item) "]"; font: 500 12px var(--font-mono); color: var(--faint); padding-top: 2px; }
 ol.item-list li > * { grid-column: 2; }
-ol.item-list li:target { background: var(--pencil-soft); border-radius: 4px; }
+ol.item-list li:focus { background: var(--pencil-soft); border-radius: 4px; outline: none; }
 
 textarea.writer { min-height: 460px; }
 .checks { display: grid; gap: 12px; }
@@ -1029,15 +1026,15 @@ button.card.pick.picked { border-color: var(--pencil); box-shadow: inset 0 0 0 1
 .check-state.stale { color: var(--flag); }
 .notice.ok-notice { background: var(--ins-bg); color: var(--ins-ink); border-color: transparent; align-items: center; }
 
-/* Writing: a section's talking points beside the editor (a wider rail), and the run that prepares the sections. */
-.workbench:has(.points-list) { grid-template-columns: minmax(0, 1fr) 400px; }
-@media (max-width: 1100px) { .workbench:has(.points-list) { grid-template-columns: 1fr; } }
+/* Writing: a section's talking points, and the run that prepares the sections. */
 ol.points-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: pt; }
 ol.points-list > li { counter-increment: pt; display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
 ol.points-list > li > strong::before { content: counter(pt) ". "; color: var(--faint); font-weight: 500; }
 ol.points-list p { margin: 0; }
 .points-evidence { padding-left: 10px; border-left: 2px solid var(--rule-strong); color: var(--ink); }
-.points-evidence .tag { margin-left: 4px; text-decoration: none; }
+.source-ref { padding: 0 2px; border: 0; background: none; color: var(--pencil); font: 500 12px var(--font-mono); cursor: pointer; }
+.source-ref:hover { text-decoration: underline; }
+@media (pointer: coarse) { .source-ref { min-width: 32px; min-height: 32px; } }
 .points-titles { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .points-titles li { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .points-extra { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -1452,4 +1449,26 @@ button.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
 /* The whole toolbar on one line beside the section list. */
 .writer .rich-sep { margin: 0 2px; }
 .writer .rich-style-button { min-width: 106px; }
-@media (max-width: 900px) { .writing, .writing.folded { grid-template-columns: minmax(0, 1fr); } .writing .sections { position: static; max-height: 320px; } }
+/* The points and sources: beside the text, or under it when both do not fit (see lib/useSize.ts). */
+.writer-page { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.writer-page.beside { grid-template-columns: minmax(0, 1fr) clamp(280px, 36%, 360px); grid-template-rows: auto 1fr; }
+.writer-page.beside > .panel { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; max-height: calc(100vh - 32px); }
+.writer-under { display: grid; gap: 12px; min-width: 0; }
+.writer-under:empty { display: none; }
+.panel { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.panel-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; border-bottom: 1px solid var(--rule); }
+.panel-head .tabs { flex: 1; border: 0; }
+.panel-head .btn { margin-bottom: 6px; }
+.panel-body { display: grid; align-content: start; gap: 14px; min-height: 0; padding: 14px; overflow-y: auto; font-size: 14px; }
+.panel-body:focus-visible { outline: 2px solid var(--pencil); outline-offset: -2px; border-radius: 0 0 8px 8px; }
+.panel-body h3 { font: 600 13px var(--font-ui); color: var(--muted); }
+.panel-body ol.points-list > li { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.panel-body ol.points-list > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.panel-owed { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+/* Too narrow for the list and the text side by side: the list goes above it. */
+.writing.narrow { grid-template-columns: minmax(0, 1fr); }
+.writing.narrow .sections { position: static; max-height: 320px; }
+.writing.narrow .sections.folded { flex-direction: row; align-items: center; padding: 0 8px; }
+.writing.narrow .sections.folded .sections-head { border: 0; }
+.writing.narrow .sections.folded .sections-rows { display: flex; flex-wrap: wrap; }
+.writing.narrow .sections.folded .sections-rows button { width: 32px; }

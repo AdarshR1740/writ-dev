@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { callFunction, errorMessage } from "../lib/supabase";
 import { countWords } from "../lib/wordCount";
-import { CopyButton } from "./ui";
+import { CopyButton, SourceRef } from "./ui";
 import { MarkdownView } from "./Links";
 import type { Section, SectionPoints } from "../lib/types";
 import { headingLine } from "../lib/assemble";
@@ -18,8 +18,8 @@ export function hasSubHeadings(sections: Section[], s: Section): boolean {
   return !!next && next.level === 3;
 }
 
-/** The talking points for a section, in the order to make them. `number` turns a source id into its [n] in the research list. */
-export function PointsList({ points, number }: { points: SectionPoints; number?: (id: string) => number }) {
+/** The talking points for a section, in the order to make them. `number` turns a source id into its [n] in the research list, and `onSource` shows that source. */
+export function PointsList({ points, number, onSource }: { points: SectionPoints; number?: (id: string) => number; onSource?: (id: string) => void }) {
   return (
     <div className="stack" style={{ gap: 14 }}>
       {points.titles.length > 0 && (
@@ -44,7 +44,7 @@ export function PointsList({ points, number }: { points: SectionPoints; number?:
                   {p.evidence}
                   {number && p.refs.map((r) => {
                     const n = number(r);
-                    return n > 0 ? <a key={r} href={`#ref-${r}`} className="tag">[{n}]</a> : null;
+                    return n > 0 ? <SourceRef key={r} n={n} onClick={() => onSource?.(r)} /> : null;
                   })}
                 </p>
               )}

@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type Answer, type Asked } from "../test/fakeDb";
 import { markDeleting, unmarkDeleting } from "../lib/deleting";
-import type { Contract, Piece, Section } from "../lib/types";
+import type { Contract, Piece, ResearchItem, Section } from "../lib/types";
 
 // The editor, the panels and the AI buttons have their own tests; here they are plain stand-ins.
 vi.mock("./RichEditor", () => ({
@@ -26,7 +26,7 @@ vi.mock("./SectionPrep", async (orig) => {
     AiWritePanel: ({ onFinished }: { onFinished: () => void }) => <button type="button" onClick={onFinished}>finish AI run</button>,
     DraftOverview: () => <div data-testid="overview" />,
     FullDraft: () => <div data-testid="full-draft" />,
-    PointsList: () => null,
+    PointsList: ({ number, onSource }: { number?: (id: string) => number; onSource?: (id: string) => void }) => <button type="button" onClick={() => onSource?.("r2")}>evidence {number?.("r2")}</button>,
     PreparePanel: ({ onRunningChange }: { onRunningChange: (running: boolean) => void }) => <div data-testid="prepare"><button type="button" onClick={() => onRunningChange(true)}>start preparing</button></div>,
     StartChoice: ({ onAi }: { onAi: () => void }) => <div data-testid="start-choice"><button type="button" onClick={onAi}>use AI</button></div>,
   };
@@ -68,7 +68,7 @@ const piece = (over: Partial<Piece> = {}): Piece => ({
 });
 
 /** `serverText` is what a read of one section's content returns; `rows` are the sections of the piece. */
-function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updateError?: string; rpc?: (n: string) => Answer | undefined } = {}, scope: Contract = contract) {
+function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updateError?: string; items?: Partial<ResearchItem>[]; rpc?: (n: string) => Answer | undefined } = {}, scope: Contract = contract) {
   const db = fakeDb((q) => {
     if (q.table === "piece_sections") {
       const names = q.calls.map((c) => c.name);
@@ -78,6 +78,7 @@ function setup(rows: Section[], opts: { serverText?: (q: Asked) => string; updat
     }
     if (q.table === "pieces") return { data: [{ id: "p1" }] };
     if (q.table === "piece_contracts") return { data: scope };
+    if (q.table === "research_items") return { data: opts.items ?? [] };
     return { data: [] };
   }, (n) => opts.rpc?.(n));
   return db;
@@ -688,6 +689,8 @@ describe("WritingStep", () => {
       setup(rows, {}, { ...contract, expectations: [{ id: "e1", text: "Explain the cause" }, { id: "e2", text: "Name the fix" }] });
       render(<WritingStep piece={free()} onChanged={() => {}} />);
       expect(await screen.findByText("Shows the cause")).toBeTruthy();
+      expect(screen.queryByText(/Covers 2/)).toBeNull(); // the open panel has them
+      fireEvent.click(button("Points and sources"));
       expect(screen.queryByText("Name the fix")).toBeNull();
       fireEvent.click(button(/Covers 2 points/));
       expect(screen.getByText("Name the fix")).toBeTruthy();
@@ -775,6 +778,120 @@ describe("WritingStep", () => {
       render(<WritingStep piece={piece()} onChanged={() => {}} />);
       expect(await screen.findByText("3 words")).toBeTruthy();
       expect(screen.getByText("Started from an AI draft")).toBeTruthy();
+    });
+  });
+
+  describe("points and sources", () => {
+    const points = { titles: [], points: [{ point: "A" }, { point: "B" }], extra_sub_sections: [], thin: [] } as unknown as Section["points"];
+    const items = [{ id: "r1", statement: "First source", sources: null }, { id: "r2", statement: "Second source", sources: null }];
+    const rows = (over: Partial<Section> = {}) => [section({ id: "a", heading: "First", content: "one", points, ...over }), section({ id: "b", position: 2, heading: "Second", content: "two" })];
+    const panel = () => screen.queryByRole("complementary", { name: "Points and sources" });
+    const listOpen = () => list().getByRole("button", { name: "Section list" }).getAttribute("aria-expanded") === "true";
+    const tab = (name: RegExp) => screen.getByRole("tab", { name });
+    const start = async () => {
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      await act(async () => {});
+    };
+
+    it("folds the list while the panel is open beside the text, and closing it brings the list back", async () => {
+      setup(rows(), { items });
+      await start();
+      expect(panel()).toBeTruthy();
+      expect(listOpen()).toBe(false);
+      fireEvent.click(button("Close points and sources"));
+      expect(panel()).toBeNull();
+      expect(listOpen()).toBe(true);
+      expect(document.activeElement).toBe(button("Points and sources"));
+      fireEvent.click(list().getByRole("button", { name: "Section list" })); // folded by choice
+      fireEvent.click(button("Points and sources"));
+      fireEvent.click(button("Points and sources"));
+      expect(listOpen()).toBe(false);
+    });
+
+    it("closes the panel when the list is unfolded, and remembers that", async () => {
+      setup(rows(), { items });
+      await start();
+      fireEvent.click(list().getByRole("button", { name: "Section list" }));
+      expect(listOpen()).toBe(true);
+      expect(panel()).toBeNull();
+      cleanup();
+      await start();
+      expect(panel()).toBeNull();
+      expect(listOpen()).toBe(true);
+    });
+
+    it("is closed at first for a section that started from an AI draft, until the writer chooses", async () => {
+      setup(rows({ ai_draft: "one" }), { items });
+      await start();
+      expect(panel()).toBeNull();
+      fireEvent.click(button("Points and sources"));
+      cleanup();
+      await start();
+      expect(panel()).toBeTruthy();
+    });
+
+    it("has two tabs with their numbers, and the arrow keys move between them", async () => {
+      setup(rows(), { items });
+      await start();
+      expect(tab(/Points/).textContent).toBe("Points 2");
+      expect(tab(/Points/).getAttribute("aria-selected")).toBe("true");
+      fireEvent.keyDown(tab(/Points/), { key: "ArrowRight" });
+      expect(tab(/Research/).textContent).toBe("Research 2");
+      expect(tab(/Research/).getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(tab(/Research/));
+      expect(screen.getByText("First source")).toBeTruthy();
+    });
+
+    it("opens on Research when there is nothing else, and shows the points of the scope at the end of Points", async () => {
+      setup(rows({ points: null }), { items });
+      await start();
+      expect(tab(/Research/).getAttribute("aria-selected")).toBe("true");
+      cleanup();
+      setup(rows({ points: null, expectation_ids: ["e1"] }), { items }, { ...contract, expectations: [{ id: "e1", text: "Explain the cause" }] });
+      await start();
+      expect(tab(/Points/).getAttribute("aria-selected")).toBe("true");
+      expect(within(panel()!).getByRole("heading", { name: "Covers from your scope" })).toBeTruthy();
+      expect(within(panel()!).getByText("Explain the cause")).toBeTruthy();
+    });
+
+    it("shows a source from its number, in the panel and in a fact flag", async () => {
+      const facts = { checked_at: "t", rev: 1, flags: [{ sentence: "one", kind: "mismatch" as const, issue: "Off by one.", item_id: "r1" }] };
+      setup(rows({ fact_check: facts }), { items });
+      await start();
+      fireEvent.click(button("evidence 2"));
+      await waitFor(() => expect(document.activeElement!.textContent).toBe("Second source"));
+      fireEvent.click(button("Close points and sources"));
+      fireEvent.click(button("Source 1"));
+      await waitFor(() => expect(document.activeElement!.textContent).toBe("First source"));
+      expect(tab(/Research/).getAttribute("aria-selected")).toBe("true");
+      expect(localStorage.getItem("writ.rail.p1")).toBe("closed"); // a look at one source is not a choice
+      // Coming back to the tab later does not move the focus to that source again.
+      fireEvent.click(tab(/Points/));
+      tab(/Points/).focus();
+      fireEvent.keyDown(tab(/Points/), { key: "ArrowRight" });
+      expect(document.activeElement).toBe(tab(/Research/));
+      // Opened again by hand, it starts at the points.
+      fireEvent.click(button("Points and sources"));
+      fireEvent.click(button("Points and sources"));
+      expect(tab(/Points/).getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("has no button when there is nothing to show", async () => {
+      setup(rows({ points: null }));
+      await start();
+      expect(screen.queryByRole("button", { name: "Points and sources" })).toBeNull();
+      expect(listOpen()).toBe(true);
+    });
+
+    it("goes under the text, and leaves the list alone, when the page is too narrow for both", async () => {
+      vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: 700 } as DOMRect);
+      setup(rows(), { items });
+      await start();
+      expect(panel()!.parentElement!.className).toBe("writer-page below");
+      expect(listOpen()).toBe(true);
+      vi.unstubAllGlobals();
     });
   });
 

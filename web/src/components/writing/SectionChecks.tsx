@@ -1,7 +1,7 @@
 import { formatCost } from "../../lib/format";
 import { useShowCosts } from "../../lib/showCosts";
 import { type FactFlag, type ProseFlag, type Section } from "../../lib/types";
-import { AiAction } from "../ui";
+import { AiAction, SourceRef } from "../ui";
 import { type GrammarFix } from "../../lib/checkFlags";
 import { type Recipe } from "../../lib/recipes";
 import { WriteLikeRow } from "../WriteLike";
@@ -18,7 +18,7 @@ const PROSE_LABEL: Record<ProseFlag["kind"], string> = {
 };
 
 /** The advisory checks under the text (grammar, facts, reads well, scope) and the "write like" row. */
-export function SectionChecks({ section, recipe, allSections, text, setText, unsaved, unchanged, lockedOut, fixes, setFixes, proseFlags, ignoreProse, setNote, onChanged, number }: {
+export function SectionChecks({ section, recipe, allSections, text, setText, unsaved, unchanged, lockedOut, fixes, setFixes, proseFlags, ignoreProse, setNote, onChanged, number, onSource }: {
   section: Section;
   recipe: Recipe;
   allSections: Section[];
@@ -36,6 +36,8 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
   setNote: (note: string | null) => void;
   onChanged: () => void;
   number: (id: string | null) => number;
+  /** Shows a source of the research, by its id. */
+  onSource: (id: string) => void;
 }) {
   const showCosts = useShowCosts();
   const stateOf = (ran: boolean, rev: number | null | undefined): CheckState =>
@@ -99,7 +101,7 @@ export function SectionChecks({ section, recipe, allSections, text, setText, uns
                     <li key={i}>
                       <span className={`tag ${f.kind === "mismatch" ? "flag" : ""}`}>{f.kind}</span>
                       <q>{f.sentence}</q>
-                      <span className="small muted">{f.issue}{f.item_id ? ` See item [${number(f.item_id)}].` : ""}</span>
+                      <span className="small muted">{f.issue}{f.item_id && number(f.item_id) > 0 && <> <SourceRef n={number(f.item_id)} onClick={() => onSource(f.item_id!)} /></>}</span>
                     </li>
                   ))}
                 </ul>

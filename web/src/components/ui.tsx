@@ -66,6 +66,11 @@ export function CopyButton({ text, label = "Copy", disabled = false, title }: { 
   );
 }
 
+/** The number of a source, "[2]". A click shows that source. */
+export function SourceRef({ n, onClick }: { n: number; onClick: () => void }) {
+  return <button type="button" className="source-ref" aria-label={`Source ${n}`} onClick={onClick}>[{n}]</button>;
+}
+
 /** Open modals, oldest first. Escape closes only the newest. */
 const openModals: object[] = [];
 

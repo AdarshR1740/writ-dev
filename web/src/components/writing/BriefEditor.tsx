@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { type BriefBullet, type Section } from "../../lib/types";
+import { type BriefBullet, type ResearchItem, type Section } from "../../lib/types";
 import { AiAction, ErrorText } from "../ui";
 import { ItemList } from "./ItemList";
-import { useItems } from "./useItems";
 
-export function BriefEditor({ section, scope, blocked, onConfirmed }: { section: Section; scope: string | null; blocked: string | null; onConfirmed: () => void }) {
+export function BriefEditor({ section, items, blocked, onConfirmed }: { section: Section; items: ResearchItem[] | null; blocked: string | null; onConfirmed: () => void }) {
   const [bullets, setBullets] = useState<BriefBullet[]>(section.brief ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { data: items } = useItems(section.piece_id, scope);
   const number = (id: string) => (items ?? []).findIndex((i) => i.id === id) + 1;
 
   return (

@@ -3,6 +3,7 @@ import { errorMessage } from "../../lib/supabase";
 import { toLookAt } from "../../lib/checkFlags";
 import { normalise } from "../../lib/recipes";
 import { remember, remembered } from "../../lib/remember";
+import { useSize } from "../../lib/useSize";
 import { nextUnwritten, sectionMark, sectionName } from "../../lib/sectionList";
 import { subHeadingsOf } from "../../lib/sectionTree";
 import { hasOutlineStep, writingState } from "../../lib/stepViews";
@@ -11,7 +12,9 @@ import { AiWritePanel, DraftOverview, FullDraft, PreparePanel, StartChoice, isUn
 import { Modal } from "../ui";
 import { type SectionPlace } from "./SectionHead";
 import { SectionList } from "./SectionList";
-import { owedBy, SectionCard, SectionWork } from "./SectionWork";
+import { hasPanel } from "./SectionPanel";
+import { SectionCard, SectionWork } from "./SectionWork";
+import { itemScope, useItems } from "./useItems";
 import { type SavedText } from "./useSectionText";
 
 /** The Writing step of a piece with its sections loaded: the list, and the section or the screen that is open. */
@@ -47,6 +50,15 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
   const listKey = `writ.list.${piece.id}`;
   const [folded, setFoldedState] = useState(() => remembered(listKey) === "folded");
   const setFolded = (fold: boolean) => { setFoldedState(fold); remember(listKey, fold ? "folded" : "open"); };
+
+  // "Points and sources". Until the writer chooses, it is open for a section with no AI draft.
+  const panelKey = `writ.rail.${piece.id}`;
+  const [panelChoice, setPanelChoice] = useState(() => remembered(panelKey));
+  // The section whose panel was opened to show one source. That is not a choice for the whole piece.
+  const [peek, setPeek] = useState<string | null>(null);
+  const setPanel = (open: boolean) => { setPeek(null); setPanelChoice(open ? "open" : "closed"); remember(panelKey, open ? "open" : "closed"); };
+  const boardRef = useRef<HTMLDivElement>(null);
+  const size = useSize(boardRef);
 
   // Texts saved here since the sections were loaded. The newest one wins, also over a load that was already under way.
   const [saved, setSaved] = useState<Record<string, SavedText>>({});
@@ -161,6 +173,15 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
   const hasPoints = sections.some((s) => s.points);
 
   const otherScreen = aiWriting || showDraft || showAll || showStart;
+  // The points of the scope that the open section covers.
+  const owed = contract.expectations.filter((e) => current.expectation_ids.includes(e.id));
+  const items = useItems(piece.id, itemScope(recipe, current.id), current.status);
+  const panel = !hasPanel(current, owed, items) ? "none"
+    : peek !== current.id && (panelChoice ?? (current.ai_draft ? "closed" : "open")) !== "open" ? "closed"
+    : size === "wide" ? "beside" : "below";
+  // The panel needs the room of the list, so the list shows as a strip for as long as both are there.
+  const besideNow = panel === "beside" && !isUnprepared(current) && !otherScreen && !preparing;
+  const listFolded = folded || besideNow;
 
   return (
     <>
@@ -183,9 +204,10 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
           <button type="button" className="btn btn-primary btn-small" disabled={busyRun} onClick={() => void leave(onContinue)}>Send to {targetLabel.toLowerCase()} →</button>
         </div>
       )}
-      <div className={`writing${single ? " single" : folded ? " folded" : ""}`}>
+      <div ref={boardRef} className={`writing ${size}${single ? " single" : listFolded ? " folded" : ""}`}>
         {!single && (
-          <SectionList sections={sections} marks={marks} openId={otherScreen && !preparing ? null : current.id} folded={folded} onFold={setFolded} disabled={busyRun} onOpen={open}>
+          <SectionList sections={sections} marks={marks} openId={otherScreen && !preparing ? null : current.id} folded={listFolded} disabled={busyRun} onOpen={open}
+            onFold={(fold) => { setFolded(fold); if (besideNow) setPanel(false); }}>
             {toPrepare.length > 0 && (
               <div className="sections-foot">
                 <span className="muted">{toPrepare.length} not prepared</span>
@@ -236,7 +258,7 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
             />
           ) : preparing || byAi(current) ? (
             <div className="stack-lg">
-              {!preparing && <SectionCard key={current.id} piece={piece} section={current} place={place} owed={owedBy(contract, current)} allSections={sections} onDeleted={deleted} />}
+              {!preparing && <SectionCard key={current.id} piece={piece} section={current} place={place} owed={owed} allSections={sections} onDeleted={deleted} />}
               <PreparePanel
                 key="prepare"
                 pieceId={piece.id}
@@ -264,9 +286,13 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
                 key={current.id}
                 piece={piece}
                 section={current}
-                contract={contract}
                 recipe={recipe}
                 place={place}
+                owed={owed}
+                items={items}
+                panel={panel}
+                onPanel={setPanel}
+                onPeek={() => setPeek(current.id)}
                 blockedResearch={blockedResearch}
                 blockedBrief={blockedBrief}
                 onChanged={refresh}

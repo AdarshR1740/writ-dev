@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { errorMessage, supabase } from "../../lib/supabase";
 import { must } from "../../lib/useLoad";
 import { countWords } from "../../lib/wordCount";
-import { type Expectation, type Piece, type Section } from "../../lib/types";
+import { type Expectation, type Piece, type ResearchItem, type Section } from "../../lib/types";
 import { ClearButton, ErrorText, useCopy } from "../ui";
 import { GrowTextarea } from "../GrowTextarea";
 import { type MenuItem } from "../MoreMenu";
@@ -15,22 +15,27 @@ import { useEditLock, withShortLock } from "../../lib/locks";
 import { headingRule } from "../../lib/headingRule";
 import { LockBanner } from "../LockBanner";
 import { ContractResults } from "./ContractResults";
-import { SectionRail } from "./SectionRail";
+import { SectionPanel } from "./SectionPanel";
 import { SectionAim, SectionHead, type SectionPlace } from "./SectionHead";
 import { SectionChecks } from "./SectionChecks";
 import { useDeleteSection } from "./useDeleteSection";
 import { openProseFlags, proseKey, toLookAt, type GrammarFix } from "../../lib/checkFlags";
-import { remember, remembered } from "../../lib/remember";
-import { itemScope, useItems } from "./useItems";
 import { useSectionText, type SavedText } from "./useSectionText";
 
-export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved, onWritten, onReopened, onDeleted, onLookAt, onBusyChange, flushRef, allSections }: {
+export function Writer({ piece, section, recipe, place, owed, items, panel, onPanel, onPeek, onChanged, onSaved, onWritten, onReopened, onDeleted, onLookAt, onBusyChange, flushRef, allSections }: {
   piece: Piece;
   section: Section;
   recipe: Recipe;
   place: SectionPlace;
   /** The points of the scope this section covers. */
   owed: Expectation[];
+  /** The approved research, or null while it loads. */
+  items: ResearchItem[] | null;
+  /** "Points and sources": not there when it has nothing to show, and beside the text or under it when it is open. */
+  panel: "none" | "closed" | "beside" | "below";
+  onPanel: (open: boolean) => void;
+  /** Opens the panel in this section only, to show a source. */
+  onPeek: () => void;
   onChanged: () => void;
   onSaved: (saved: SavedText) => void;
   /** The section was marked written, or reopened. */
@@ -51,15 +56,12 @@ export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  // The talking points and sources beside the editor. Once the AI has written the section they are tucked away by default,
-  // so the text has the whole width; they are one click away.
-  // The choice is remembered per piece (in this browser) once the writer makes it.
-  const railKey = `writ.rail.${piece.id}`;
-  const [railOpen, setRailOpenState] = useState(() => (remembered(railKey) ?? (section.ai_draft ? "closed" : "open")) === "open");
-  const setRailOpen = (open: boolean) => {
-    setRailOpenState(open);
-    remember(railKey, open ? "open" : "closed");
-  };
+  const panelOpen = panel === "beside" || panel === "below";
+  const panelButton = useRef<HTMLButtonElement>(null);
+  // The source asked for by its number. The panel then opens on it.
+  const [source, setSource] = useState<{ id: string } | null>(null);
+  const showSource = (id: string) => { setSource({ id }); if (!panelOpen) onPeek(); };
+  const togglePanel = (open: boolean) => { setSource(null); onPanel(open); };
   const [clearOpen, setClearOpen] = useState(false);
   // Revising from feedback: the panel, and the editor's handle (to read the selection or the part the cursor is in).
   const [reviseOpen, setReviseOpen] = useState(false);
@@ -76,7 +78,6 @@ export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved
   useEffect(() => setHeading(savedHeading), [savedHeading]);
   // A one-section piece whose section was headed differently from its title: the export would print both.
   const twoTitles = isTitle && section.heading.trim().toLowerCase() !== piece.title.trim().toLowerCase();
-  const { data: items } = useItems(piece.id, itemScope(recipe, section.id));
   const written = section.status === "written";
   // One person (or one Claude) at a time writes a section. The lock is taken on the first edit.
   const lock = useEditLock(piece.id, "section", section.id, !written);
@@ -133,8 +134,6 @@ export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
   const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${isTitle && !twoTitles ? "" : `${headingLine(s)}\n\n`}${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
 
-  const hasSide = Boolean(section.points) || (section.brief ?? []).length > 0 || (section.structure ?? []).length > 0 || (items ?? []).length > 0;
-
   const nothingToClear = !text.trim() && !section.content.trim() && !section.ai_draft;
   const clearOff = lockedOut ? "Someone else is editing this section" : nothingToClear ? "The section is already empty" : null;
   const menu: MenuItem[] = [
@@ -145,13 +144,13 @@ export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved
   ];
 
   return (
-    <div className="stack-lg">
+    <div className={`writer-page${panelOpen ? ` ${panel}` : ""}`}>
       <section className="doc-surface fit writer" aria-label="Your writing">
         <SectionHead place={place} toLookAt={toLook} onLook={() => checksRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} menu={menu}>
           {!written && !lockedOut && recipe.writing.ai_draft && text.trim() && (
             <button type="button" className="btn btn-small" aria-expanded={reviseOpen} onClick={() => setReviseOpen((o) => !o)}>Revise</button>
           )}
-          {hasSide && <button type="button" className={`btn btn-small${railOpen ? " on" : ""}`} aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}>Points and sources</button>}
+          {panel !== "none" && <button ref={panelButton} type="button" className={`btn btn-small${panelOpen ? " on" : ""}`} aria-expanded={panelOpen} onClick={() => togglePanel(!panelOpen)}>Points and sources</button>}
         </SectionHead>
         {deletion.dialog}
         {!written && (
@@ -206,7 +205,7 @@ export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved
             onBlur={() => { if (heading.trim() !== savedHeading) void saveHeading(heading); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
             placeholder={isTitle ? "Title" : "Section heading"} aria-label={isTitle ? "Title (H1)" : `Section heading (${rule.title})`} />
-          <SectionAim section={section} owed={owed} />
+          <SectionAim section={section} owed={owed} showPoints={!panelOpen} />
         </div>
         {/* Paused while it is being marked written: letters typed then could not be saved any more. */}
         <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} paused={busy} label="Section text" status={saveStatus} headings={rule.inside} handleRef={editorRef}
@@ -234,18 +233,22 @@ export function Writer({ piece, section, recipe, place, owed, onChanged, onSaved
           </div>
         </div>
       </section>
+      {panelOpen && (
+        <SectionPanel section={section} owed={owed} items={items} source={source} onSource={showSource}
+          onClose={() => { togglePanel(false); panelButton.current?.focus(); }} />
+      )}
+      <div className="writer-under">
       <SourceLinks text={text} items={items} disabled={written || lockedOut} onChange={setText} />
-      {railOpen && hasSide && <SectionRail section={section} items={items} number={number} />}
-
       {note && <p className="notice small">{note}</p>}
 
       {!written && (
         <div ref={checksRef} className="scroll-stop">
           <SectionChecks section={section} recipe={recipe} allSections={allSections} text={text} setText={setText} unsaved={unsaved} unchanged={unchanged}
-            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])} setNote={setNote} onChanged={onChanged} number={number} />
+            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])} setNote={setNote} onChanged={onChanged} number={number} onSource={showSource} />
         </div>
       )}
       {written && section.contract_check && <ContractResults results={section.contract_check.results} />}
+      </div>
     </div>
   );
 }
