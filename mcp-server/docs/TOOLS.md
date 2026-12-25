@@ -318,7 +318,7 @@ Saves findings Claude found with their sources, for you to review. A source that
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
-| `findings` | list of { url: string, title?: string, statement: string, quote?: string, source_type: one of "original_research", "official", "practitioner", "critical", "data", "web", "serp", secondary?: boolean, published?: string } | yes | 1 to 20 findings |
+| `findings` | list of { url?: string, card_id?: string, source_id?: string, title?: string, statement?: string, quote?: string, source_type?: one of "original_research", "official", "practitioner", "critical", "data", "web", "serp", secondary?: boolean, published?: string } | yes | 1 to 20 findings |
 | `section_id` | string | no | Add the findings to this section's research instead of the piece's |
 | `auto` | boolean | no | True when preparing a section whose brief step is open |
 | `gap` | string | no | No longer used: gap searches were removed. Leave it out |

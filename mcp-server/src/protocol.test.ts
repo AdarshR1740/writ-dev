@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { DRAFT_RULES_SHORT } from "./prompts.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 async function connect() {
@@ -69,6 +70,8 @@ describe("MCP server over stdio", () => {
     expect(newPiece).not.toMatch(/gap analysis|the benchmark|gap-0|outline_seo_geo|SEO and GEO check of the outline/i);
     for (const rule of ["Never plan the layout", "never sections to copy", "Check it yourself before the writer sees it", "If there is no planned structure and the piece has several sections", "Never add one only for variety"]) expect(newPiece).toContain(rule);
     expect(newPiece).toContain("DRAFTING RULES");
+    // An internal card is used, never named (docs/specs/mcp-knowledge.md, 25). An app that sees only the tools is told too.
+    for (const text of [newPiece, DRAFT_RULES_SHORT]) expect(text).toContain("Never name the person, the customer or the source, never quote it");
     expect(newPiece).toContain("You are drafting ONE section");
     // The drafting rules develop the notes, the points carry a reason, and the prose check runs.
     for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "Speak to the writer directly", "A heading is not a link", "it wins over this rule", "THE COMPANY'S RULES COME FIRST", "follow it over these rules", "workflow.checks.prose"]) expect(newPiece).toContain(rule);

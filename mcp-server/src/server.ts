@@ -70,7 +70,7 @@ server.registerTool("writ_get_piece", {
 
 server.registerTool("writ_get_section", {
   title: "Get everything needed to write a section",
-  description: "One section's brief: its heading and purpose, the outline around it, the reader's question, the talking points with their evidence, the approved research (numbered, with URLs to link), the planned structure and the current text. It also gives the rules for drafting it. Use the section id from writ_get_piece.",
+  description: "One section's brief: its heading and purpose, the outline around it, the reader's question, the talking points with their evidence, the approved research (numbered, with URLs to link), the planned structure and the current text. It also gives the rules for drafting it. Research with internal true is never named or quoted in the text. Use the section id from writ_get_piece.",
   inputSchema: { section_id: z.string().describe("The section id") },
   annotations: { readOnlyHint: true },
 }, ({ section_id }) => run(async (c) => {
@@ -311,22 +311,24 @@ server.registerTool("writ_confirm_scope", {
 
 server.registerTool("writ_get_research", {
   title: "List a piece's research",
-  description: "The research items of a piece (or of one section when section_id is given): numbered, with statement, quote, source title and URL, type, status (unreviewed, approved, rejected) and whether the quote was checked. Item ids are what writ_review_research and writ_use_research need.",
+  description: "The research items of a piece (or of one section when section_id is given): numbered, with statement, quote, source title and URL, type, status (unreviewed, approved, rejected) and whether the quote was checked. An item from one of the company's cards says whether it is internal: internal ones are never named or quoted in the text of a piece. Item ids are what writ_review_research and writ_use_research need.",
   inputSchema: { piece: z.string().describe("The piece code (SI-0012) or id"), section_id: z.string().optional().describe("Give it to list that section's own research") },
   annotations: { readOnlyHint: true },
 }, ({ piece, section_id }) => run(async (c) => { await noteReadPiece(c, ctx.clientId, piece, ["research"]); return getResearch(c, piece, section_id); }));
 
 server.registerTool("writ_add_research", {
   title: "Save research you found",
-  description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). A source that the writer has seen and agreed to is saved as approved with approved_by_writer: that also works while a section is being written, and for a link the writer gives in a format without web search. Quotes are NOT checked against the pages, so they must be copied exactly from the source. The writer decides which items to approve.",
+  description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. A finding comes from a page (url), from one of the company's cards (card_id: Writ takes the words from the card itself) or from a library source (source_id: Writ looks for the quote in the saved text). Give exactly one of the three. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). A source that the writer has seen and agreed to is saved as approved with approved_by_writer: that also works while a section is being written, and for a link the writer gives in a format without web search. Quotes from pages are NOT checked, so they must be copied exactly from the source. The writer decides which items to approve.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     findings: z.array(z.object({
-      url: z.string().describe("The page the fact comes from (http or https)"),
+      url: z.string().optional().describe("The page the fact comes from (http or https)"),
+      card_id: z.string().optional().describe("One of the company's cards, in place of a url. Nothing else is needed with it"),
+      source_id: z.string().optional().describe("A source in the company's library, in place of a url"),
       title: z.string().optional().describe("The page title"),
-      statement: z.string().describe("The finding in one plain sentence, with the figure, date and name it concerns (at most 1200 characters)"),
-      quote: z.string().optional().describe("A short passage copied word for word from the page that supports the statement"),
-      source_type: z.enum(["original_research", "official", "practitioner", "critical", "data", "web", "serp"]),
+      statement: z.string().optional().describe("Needed with a url or a source_id: the finding in one plain sentence, with the figure, date and name it concerns (at most 1200 characters)"),
+      quote: z.string().optional().describe("A short passage copied word for word from the page or the saved text that supports the statement"),
+      source_type: z.enum(["original_research", "official", "practitioner", "critical", "data", "web", "serp"]).optional().describe("Needed with a url or a source_id"),
       secondary: z.boolean().optional().describe("True if the page reports someone else's figure or claim"),
       published: z.string().optional().describe("The publication date, if known"),
     })).describe("1 to 20 findings"),

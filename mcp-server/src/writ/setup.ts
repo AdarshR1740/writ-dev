@@ -12,7 +12,7 @@ import { WritError, must } from "./core.js";
 export type Recipe = {
   brief?: Record<string, boolean>;
   contract?: { mode?: string };
-  research?: { web_search?: boolean; max_searches?: number; review?: boolean; serp?: boolean };
+  research?: { web_search?: boolean; cards?: boolean; library?: boolean; max_searches?: number; review?: boolean; serp?: boolean };
   outline?: { mode?: string; template?: string[] };
   sections?: { timing?: string; research?: boolean };
   writing?: { ai_draft?: boolean };
@@ -29,7 +29,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
   const askFor = Object.entries(r.brief ?? {}).filter(([, on]) => on).map(([k]) => k);
   return {
     scope: r.contract?.mode ?? "full",
-    research: { web_search: r.research?.web_search ?? true, review: r.research?.review ?? true, serp: r.research?.serp === true, max_searches: r.research?.max_searches ?? 6 },
+    research: { web_search: r.research?.web_search ?? true, cards: r.research?.cards ?? !recipe, library: r.research?.library ?? !recipe, review: r.research?.review ?? true, serp: r.research?.serp === true, max_searches: r.research?.max_searches ?? 6 },
     outline: r.outline?.mode ?? "free",
     section_research: r.sections?.research === true,
     checks: {

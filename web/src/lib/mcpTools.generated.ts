@@ -662,7 +662,7 @@ export const MCP_REFERENCE: McpReference = {
             },
             {
               "name": "findings",
-              "type": "list of { url: string, title?: string, statement: string, quote?: string, source_type: one of \"original_research\", \"official\", \"practitioner\", \"critical\", \"data\", \"web\", \"serp\", secondary?: boolean, published?: string }",
+              "type": "list of { url?: string, card_id?: string, source_id?: string, title?: string, statement?: string, quote?: string, source_type?: one of \"original_research\", \"official\", \"practitioner\", \"critical\", \"data\", \"web\", \"serp\", secondary?: boolean, published?: string }",
               "required": true,
               "description": "1 to 20 findings"
             },

@@ -57,7 +57,7 @@ export async function getCheckInput(db: SupabaseClient, ref: string, sectionId?:
     return {
       code: piece.code, scope: "section", enabled: { grammar: enabled.grammar, fact: enabled.fact, prose: enabled.prose, contract: enabled.contract && owed.length > 0 },
       section: { id: s.id, heading: s.heading, purpose: s.purpose, text: s.content, content_rev: s.content_rev },
-      research: enabled.fact || enabled.prose ? (await researchForChecks(db, piece, s.id)).map(({ n, type, source, statement, url }) => ({ n, type, source, statement, url })) : [],
+      research: enabled.fact || enabled.prose ? (await researchForChecks(db, piece, s.id)).map(({ id: _id, ...item }) => item) : [],
       reader_question: c.core_question ?? "",
       // The notes the text was planned from, so the prose check can tell a sentence that only repeats one.
       ...(enabled.prose ? { notes: s.points?.points?.length ? s.points.points.map((p) => [p.point, p.direction].filter(Boolean).join(": ")) : (s.brief ?? []).map((b) => b.text) } : {}),
