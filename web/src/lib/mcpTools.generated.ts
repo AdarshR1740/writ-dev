@@ -187,6 +187,99 @@ export const MCP_REFERENCE: McpReference = {
           ]
         },
         {
+          "name": "writ_search_material",
+          "summary": "Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.",
+          "when": "When you ask what the company has said or knows about a subject.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "query",
+              "type": "string",
+              "required": true,
+              "description": "The words to look for. Give several, with other words for the same thing: any of them can match"
+            },
+            {
+              "name": "kinds",
+              "type": "list of one of \"piece\", \"card\", \"house\", \"research\", \"library\"",
+              "required": false,
+              "description": "Only these kinds: piece (finished pieces), card, house (the house file), research (approved research), library (saved sources). Leave out for all"
+            },
+            {
+              "name": "exclude_piece",
+              "type": "string",
+              "required": false,
+              "description": "Leave out this piece (its code or id), for example the one being written"
+            },
+            {
+              "name": "limit",
+              "type": "whole number",
+              "required": false,
+              "description": "How many results, 12 when left out"
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
+            }
+          ]
+        },
+        {
+          "name": "writ_list_knowledge",
+          "summary": "Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.",
+          "when": "Before correcting or removing one, or to see what is there already.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "kind",
+              "type": "one of \"cards\", \"voice_rules\", \"sources\"",
+              "required": true,
+              "description": ""
+            },
+            {
+              "name": "offset",
+              "type": "whole number",
+              "required": false,
+              "description": "Where to start: next_offset of the call before"
+            },
+            {
+              "name": "limit",
+              "type": "whole number",
+              "required": false,
+              "description": "How many, 50 when left out"
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
+            }
+          ]
+        },
+        {
+          "name": "writ_get_source",
+          "summary": "The saved text of one library source, in parts when it is long.",
+          "when": "When Claude needs the exact words of a source.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "source_id",
+              "type": "string",
+              "required": true,
+              "description": "The source id from writ_list_knowledge or writ_search_material"
+            },
+            {
+              "name": "offset",
+              "type": "whole number",
+              "required": false,
+              "description": "Where to start: next_offset of the call before"
+            }
+          ]
+        },
+        {
           "name": "writ_get_workflow",
           "summary": "The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.",
           "when": "Before a piece is started, written, finished or exported, in an app without commands.",
@@ -195,7 +288,7 @@ export const MCP_REFERENCE: McpReference = {
           "params": [
             {
               "name": "workflow",
-              "type": "one of \"onboarding\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
+              "type": "one of \"onboarding\", \"add_knowledge\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
               "required": false,
               "description": "Leave it out for the list"
             },
@@ -296,6 +389,128 @@ export const MCP_REFERENCE: McpReference = {
               "type": "boolean",
               "required": false,
               "description": "True only after the writer agreed to replace the existing text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "What the company knows",
+      "tools": [
+        {
+          "name": "writ_save_cards",
+          "summary": "Saves insight and data cards, up to 15 at a time, or corrects saved ones. A card is internal unless you say that it can be quoted. A card that is there already is skipped. Cards are deleted only in Writ.",
+          "when": "After you approve the cards that Claude made from a transcript, notes or your own words.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "cards",
+              "type": "list of { id?: string, type?: one of \"story\", \"opinion\", \"data_point\", \"technical_detail\", \"customer_quote\", \"lesson\", claim?: string, detail?: string, citation?: one of \"public\", \"internal\", source_who?: string, source_where?: string, source_date?: string, tags?: list of string, value?: string, unit?: string, period?: string, sample_size?: string }",
+              "required": true,
+              "description": "1 to 15 cards, the strongest first"
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
+            }
+          ]
+        },
+        {
+          "name": "writ_save_voice_rules",
+          "summary": "Adds, corrects or removes the rules that every draft follows, such as \"never say leverage\". A rule that somebody changed meanwhile is left alone.",
+          "when": "When you state a rule in the chat and approve its exact text.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "add",
+              "type": "list of string",
+              "required": false,
+              "description": "New rules, one instruction each, 3 to 500 characters"
+            },
+            {
+              "name": "correct",
+              "type": "list of { id: string, present_text: string, new_text: string }",
+              "required": false,
+              "description": ""
+            },
+            {
+              "name": "remove",
+              "type": "list of { id: string, present_text: string }",
+              "required": false,
+              "description": ""
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
+            }
+          ]
+        },
+        {
+          "name": "writ_save_source",
+          "summary": "Puts a link or a text in your source library. Writ reads the page of a link itself. It can also change a source's tags, or take it out of the library, which keeps the source.",
+          "when": "When you want to keep a report, an article or a text for later pieces.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "url",
+              "type": "string",
+              "required": false,
+              "description": "The page (http or https)"
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "required": false,
+              "description": "The text as the writer gave it, 200 to 300,000 characters. Needs a title"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "required": false,
+              "description": "Needed with a text. For a link, the page's own title is used when left out"
+            },
+            {
+              "name": "published",
+              "type": "string",
+              "required": false,
+              "description": "The publication date, if known"
+            },
+            {
+              "name": "tags",
+              "type": "list of string",
+              "required": false,
+              "description": "Up to 10 short topic words. With source_id, they take the place of the present ones"
+            },
+            {
+              "name": "replace_text",
+              "type": "boolean",
+              "required": false,
+              "description": "True only after the writer agreed to replace the text that Writ has saved for this link"
+            },
+            {
+              "name": "source_id",
+              "type": "string",
+              "required": false,
+              "description": "To change a saved source: its id from writ_list_knowledge"
+            },
+            {
+              "name": "in_library",
+              "type": "boolean",
+              "required": false,
+              "description": "With source_id: false takes it out of the library, true puts it back"
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
             }
           ]
         }
@@ -434,8 +649,8 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_add_research",
-          "summary": "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
-          "when": "After searching the web for the piece or for one section.",
+          "summary": "Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
+          "when": "After searching your company's material and the web, for the piece or for one section.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -447,7 +662,7 @@ export const MCP_REFERENCE: McpReference = {
             },
             {
               "name": "findings",
-              "type": "list of { url: string, title?: string, statement: string, quote?: string, source_type: one of \"original_research\", \"official\", \"practitioner\", \"critical\", \"data\", \"web\", \"serp\", secondary?: boolean, published?: string }",
+              "type": "list of { url?: string, card_id?: string, source_id?: string, title?: string, statement?: string, quote?: string, source_type?: one of \"original_research\", \"official\", \"practitioner\", \"critical\", \"data\", \"web\", \"serp\", secondary?: boolean, published?: string }",
               "required": true,
               "description": "1 to 20 findings"
             },
@@ -510,6 +725,12 @@ export const MCP_REFERENCE: McpReference = {
               "type": "string",
               "required": true,
               "description": "What the writer said, in their own words"
+            },
+            {
+              "name": "can_be_quoted",
+              "type": "boolean",
+              "required": false,
+              "description": "True only when the writer said that the piece may name and quote this, such as a customer's name, result or words. Leave it out otherwise"
             }
           ]
         },
@@ -973,6 +1194,13 @@ export const MCP_REFERENCE: McpReference = {
       "command": "/writ:onboarding",
       "summary": "A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.",
       "how": "Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.",
+      "args": []
+    },
+    {
+      "name": "add_knowledge",
+      "command": "/writ:add_knowledge",
+      "summary": "Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them to Writ.",
+      "how": "Paste the material or the link. Claude shows what it would save, with what is internal and what can be quoted, and saves only what you approve. The transcript itself is not kept.",
       "args": []
     },
     {

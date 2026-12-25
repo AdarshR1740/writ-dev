@@ -92,14 +92,27 @@ export const researchForChecks = (db: SupabaseClient, piece: Pick<PieceRow, "id"
 
 const oneSection = (piece: Pick<PieceRow, "recipe">) => isOneSection((piece.recipe?.outline?.mode ?? "free") as OutlineMode);
 
+export type CardOrigin = { citation: string; source_who?: string; source_where?: string } | null;
+/** An item that comes from a card is internal unless the card says public. One whose card cannot be read counts as internal. */
+export const fromCard = (row: { source_type: string; cards?: CardOrigin | CardOrigin[] }) => {
+  if (row.source_type !== "card") return null;
+  const card = (Array.isArray(row.cards) ? row.cards[0] : row.cards) ?? null;
+  return { internal: card?.citation !== "public", card };
+};
+
 /** The approved items of one section, or of the piece itself. */
 async function approvedResearch(db: SupabaseClient, pieceId: string, sectionId: string | null) {
-  const items = db.from("research_items").select("id, statement, source_type, sources(title, url)").eq("piece_id", pieceId).eq("status", "approved").eq("scope", sectionId ? "section" : "piece");
+  const items = db.from("research_items").select("id, statement, quote, source_type, sources(title, url), cards(citation, source_who, source_where)").eq("piece_id", pieceId).eq("status", "approved").eq("scope", sectionId ? "section" : "piece");
   const r = await (sectionId ? items.eq("section_key", sectionId) : items).order("created_at").order("id");
   return must(r, "Could not read the research").map((row, i) => {
     const src = Array.isArray(row.sources) ? row.sources[0] : row.sources;
+    const own = fromCard(row as unknown as Parameters<typeof fromCard>[0]);
+    // Who said it is given only for a public card: an internal one is never named in the text.
+    const said = own && !own.internal ? [own.card?.source_who, own.card?.source_where].filter(Boolean).join(", ") : "";
     return { n: i + 1, id: row.id as string, statement: row.statement as string, type: row.source_type as string,
-      source: (src?.title as string) || (src?.url as string) || "", url: (src?.url as string) || "" };
+      source: (src?.title as string) || (src?.url as string) || said, url: (src?.url as string) || "",
+      // A card's specifics are in its detail, not in the statement.
+      ...(own ? { ...(row.quote ? { detail: row.quote as string } : {}), internal: own.internal } : {}) };
   });
 }
 

@@ -22,6 +22,7 @@ export interface ToolDoc {
 export const GROUPS = [
   "Look things up",
   "Set up the company",
+  "What the company knows",
   "Start a piece and its scope",
   "Research",
   "Outline",
@@ -44,10 +45,19 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_get_image_prompt_input: { group: "Look things up", effect: "reads", summary: "Everything needed to write a piece's image prompts: the caption, the idea, your Visual style document, and any prompts already saved.", when: "Before writing image prompts." },
   writ_check_piece: { group: "Look things up", effect: "reads", summary: "A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.", when: "After saving an outline, reopening something or finishing a step. Claude tells you about every problem it reports." },
 
+  writ_search_material: { group: "Look things up", effect: "reads", summary: "Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.", when: "When you ask what the company has said or knows about a subject." },
+  writ_list_knowledge: { group: "Look things up", effect: "reads", summary: "Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.", when: "Before correcting or removing one, or to see what is there already." },
+  writ_get_source: { group: "Look things up", effect: "reads", summary: "The saved text of one library source, in parts when it is long.", when: "When Claude needs the exact words of a source." },
+
   // --- Set up the company
   writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
   writ_add_formats: { group: "Set up the company", effect: "saves", summary: "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.", when: "During onboarding, with the company." },
   writ_save_context_document: { group: "Set up the company", effect: "saves", summary: "Saves one house-file document (ideal customer, core voice, positioning, strategy notes). It will not replace existing text unless you agreed.", when: "When you approve a house-file document drafted in chat." },
+
+  // --- What the company knows
+  writ_save_cards: { group: "What the company knows", effect: "saves", summary: "Saves insight and data cards, up to 15 at a time, or corrects saved ones. A card is internal unless you say that it can be quoted. A card that is there already is skipped. Cards are deleted only in Writ.", when: "After you approve the cards that Claude made from a transcript, notes or your own words." },
+  writ_save_voice_rules: { group: "What the company knows", effect: "saves", summary: "Adds, corrects or removes the rules that every draft follows, such as \"never say leverage\". A rule that somebody changed meanwhile is left alone.", when: "When you state a rule in the chat and approve its exact text." },
+  writ_save_source: { group: "What the company knows", effect: "saves", summary: "Puts a link or a text in your source library. Writ reads the page of a link itself. It can also change a source's tags, or take it out of the library, which keeps the source.", when: "When you want to keep a report, an article or a text for later pieces." },
 
   // --- Start a piece and its scope
   writ_start_piece: { group: "Start a piece and its scope", effect: "creates", summary: "Creates a new piece from the brief; Writ assigns its code.", when: "After you confirm the brief." },
@@ -55,7 +65,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_confirm_scope: { group: "Start a piece and its scope", effect: "moves the piece on", summary: "Confirms the scope, which moves the piece on to research.", when: "Only after you approve the scope." },
 
   // --- Research
-  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
+  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.", when: "After searching your company's material and the web, for the piece or for one section." },
   writ_review_research: { group: "Research", effect: "saves", summary: "Records your approve or reject decision on each research item.", when: "When you have reviewed the findings." },
   writ_add_expert_answer: { group: "Research", effect: "saves", summary: "Saves something you know from your own work as an insight card, and adds it to the piece's approved research. Refused, with a clear message, while someone is editing the research in Writ.", when: "When you tell Claude something only you or your company can know." },
   writ_complete_research: { group: "Research", effect: "moves the piece on", summary: "Finishes the research step, which moves the piece on to the outline.", when: "Only after you approve." },
@@ -111,6 +121,11 @@ export const PROMPT_DOCS: Record<string, PromptDoc> = {
     command: "/writ:onboarding",
     summary: "A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.",
     how: "Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.",
+  },
+  add_knowledge: {
+    command: "/writ:add_knowledge",
+    summary: "Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them to Writ.",
+    how: "Paste the material or the link. Claude shows what it would save, with what is internal and what can be quoted, and saves only what you approve. The transcript itself is not kept.",
   },
   write_image_prompts: {
     command: "/writ:write_image_prompts",

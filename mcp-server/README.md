@@ -17,12 +17,18 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_create_company` | Creates the writer's company through Writ's `create_company` (they become its owner; only a client owner, or an owner or editor in the client, can add one). A company can't be deleted from here, so the name is confirmed first |
 | `writ_add_formats` | Switches on Writ's standard formats for a company (blog, LinkedIn, case study, carousels, scripts, newsletter and more), each with its workflow recipe. Skips formats it already has. Style profiles start empty |
 | `writ_get_context_documents` | The text of the house-file documents: ICP, core voice, positioning, strategy notes |
+| `writ_search_material` | Searches the company's own material by words: finished pieces, cards, the house file, approved research, the library. Marks what comes from an internal card |
+| `writ_list_knowledge` | Lists cards, voice rules or library sources with their ids |
+| `writ_get_source` | The saved text of one library source, in parts |
+| `writ_save_cards` | Adds 1 to 15 insight or data cards, or corrects cards by id. Internal unless told otherwise |
+| `writ_save_voice_rules` | Adds, corrects or removes voice rules, only from the writer's own words |
+| `writ_save_source` | Puts a link (Writ reads the page) or a text in the library, sets its tags, or takes it out. Needs the `knowledge` migration |
 | `writ_save_context_document` | Saves one house-file document as Markdown. Refuses to replace existing text unless the writer agreed |
 | `writ_start_piece` | Creates a new piece through Writ's `create_piece` (Writ assigns the code). A real change: only after the writer confirms the brief |
 | `writ_save_scope` | Saves the scope draft: the one reader question and the points. Only while the scope step is open |
 | `writ_confirm_scope` | Confirms the scope through Writ's `confirm_contract`, which moves the piece to research |
 | `writ_get_research` | A piece's (or one section's) research items, with ids, status, sources and whether the quote was checked |
-| `writ_add_research` | Saves findings Claude found as unreviewed items (quotes are **not** checked against the pages). Needs the `add_research_findings` migration in Writ |
+| `writ_add_research` | Saves findings from the web, from cards (`card_id`) or from the library (`source_id`) as unreviewed items (quotes are **not** checked against the pages). Needs the `add_research_findings` migration in Writ |
 | `writ_review_research` | Records the writer's approve / reject decisions, through Writ's `review_item` |
 | `writ_complete_research` | Finishes the research step through Writ's `complete_piece_research` (moves the piece to the outline) |
 | `writ_save_outline` | Saves the outline draft (headings, a line of direction, which scope points each serves). Open outlines only |
@@ -46,6 +52,7 @@ The full, always-current reference (every tool, what it does, when it is used, i
 Prompts:
 
 - `new_piece` (type `/writ:new_piece`, optionally followed by your idea): takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, a last review and the sign-off. Claude does each step first, shows it and asks once, and only confirms a step when you approve (`docs/specs/mcp-short-flow.md`). Saving research needs the `add_research_findings` migration (`supabase/migrations/20261127000000_add_research_findings.sql` in the Writ app repo) to be applied first.
+- `add_knowledge` (type `/writ:add_knowledge`): turns a transcript, notes, a link or a rule into cards, library sources or voice rules, and saves them after one yes (`docs/specs/mcp-knowledge.md`).
 - `finish_piece` (type `/writ:finish_piece` with the piece code): the last part of `new_piece`, for a piece that already has its text.
 - `onboarding` (type `/writ:onboarding`; older Claude Code versions list it as `/mcp__writ__onboarding`): start here if you're new. It shows a skimmable guide to what you can do with Writ in Claude, then checks where you stand and takes you through what is left: create your company, then build your house file (ICP, core voice, positioning, optional strategy notes) from material you share, a link to your website or blog, or a short interview, saving each document only when you approve it. It ends by pointing you to `new_piece`. It mirrors the four-step setup in the web app, minus the AI key, which drafting in Claude doesn't need.
 - `write_section` carries Writ's drafting rules (approved research only, sources linked in line, H3/H4 headings, the company's voice).

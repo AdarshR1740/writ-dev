@@ -12,7 +12,7 @@ import { WritError, must } from "./core.js";
 export type Recipe = {
   brief?: Record<string, boolean>;
   contract?: { mode?: string };
-  research?: { web_search?: boolean; max_searches?: number; review?: boolean; serp?: boolean };
+  research?: { web_search?: boolean; cards?: boolean; library?: boolean; max_searches?: number; review?: boolean; serp?: boolean };
   outline?: { mode?: string; template?: string[] };
   sections?: { timing?: string; research?: boolean };
   writing?: { ai_draft?: boolean };
@@ -29,7 +29,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
   const askFor = Object.entries(r.brief ?? {}).filter(([, on]) => on).map(([k]) => k);
   return {
     scope: r.contract?.mode ?? "full",
-    research: { web_search: r.research?.web_search ?? true, review: r.research?.review ?? true, serp: r.research?.serp === true, max_searches: r.research?.max_searches ?? 6 },
+    research: { web_search: r.research?.web_search ?? true, cards: r.research?.cards ?? !recipe, library: r.research?.library ?? !recipe, review: r.research?.review ?? true, serp: r.research?.serp === true, max_searches: r.research?.max_searches ?? 6 },
     outline: r.outline?.mode ?? "free",
     section_research: r.sections?.research === true,
     checks: {
@@ -93,9 +93,11 @@ type Setup = Awaited<ReturnType<typeof getSetup>>;
 export function pickCompany(setup: Setup, want?: string) {
   if (!setup.length) throw new WritError("You are not a member of any company in Writ yet. Create one first.");
   const w = want?.trim().toLowerCase();
-  const co = w ? setup.find((c) => c.company_id === w || c.company.toLowerCase() === w) : setup.length === 1 ? setup[0] : undefined;
-  if (!co) throw new WritError(`Say which company this is for: ${setup.map((c) => c.company).join(", ")}.`);
-  return co;
+  const fits = w ? setup.filter((c) => c.company_id === w || c.company.toLowerCase() === w) : setup;
+  if (fits.length === 1) return fits[0];
+  // Two companies can have the same name. Only the id tells them apart, so it is shown for those.
+  const twice = (c: Setup[number]) => setup.some((x) => x !== c && x.company.toLowerCase() === c.company.toLowerCase());
+  throw new WritError(`Say which company this is for: ${(fits.length ? fits : setup).map((c) => (twice(c) ? `${c.company} (id ${c.company_id}, ${c.pieces} pieces)` : c.company)).join(", ")}.`);
 }
 
 /** Creates the writer's company through Writ's create_company (they become its owner, and its empty house-file documents are made; only a client owner, or an owner or editor of a company, may add one). */

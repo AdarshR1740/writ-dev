@@ -116,6 +116,47 @@ A health check: what you will see on each step of the piece in Writ right now, a
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
 
+### `writ_search_material`
+
+Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.
+
+- **Used:** When you ask what the company has said or knows about a subject.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `query` | string | yes | The words to look for. Give several, with other words for the same thing: any of them can match |
+| `kinds` | list of one of "piece", "card", "house", "research", "library" | no | Only these kinds: piece (finished pieces), card, house (the house file), research (approved research), library (saved sources). Leave out for all |
+| `exclude_piece` | string | no | Leave out this piece (its code or id), for example the one being written |
+| `limit` | whole number | no | How many results, 12 when left out |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_list_knowledge`
+
+Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.
+
+- **Used:** Before correcting or removing one, or to see what is there already.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `kind` | one of "cards", "voice_rules", "sources" | yes |  |
+| `offset` | whole number | no | Where to start: next_offset of the call before |
+| `limit` | whole number | no | How many, 50 when left out |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_get_source`
+
+The saved text of one library source, in parts when it is long.
+
+- **Used:** When Claude needs the exact words of a source.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `source_id` | string | yes | The source id from writ_list_knowledge or writ_search_material |
+| `offset` | whole number | no | Where to start: next_offset of the call before |
+
 ### `writ_get_workflow`
 
 The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.
@@ -125,7 +166,7 @@ The steps, the writing rules and the questions of a workflow. The same text as t
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
-| `workflow` | one of "onboarding", "new_piece", "finish_piece", "write_section", "write_image_prompts" | no | Leave it out for the list |
+| `workflow` | one of "onboarding", "add_knowledge", "new_piece", "finish_piece", "write_section", "write_image_prompts" | no | Leave it out for the list |
 | `piece` | string | no | The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts |
 | `section_id` | string | no | The section id from writ_get_piece. Needed for write_section |
 | `format` | one of "4:5", "1:1" | no | For write_image_prompts: 4:5 (feed, the default) or 1:1 (square) |
@@ -169,6 +210,53 @@ Saves one house-file document (ideal customer, core voice, positioning, strategy
 | `content` | string | yes | The document as Markdown |
 | `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
 | `replace` | boolean | no | True only after the writer agreed to replace the existing text |
+
+## What the company knows
+
+### `writ_save_cards`
+
+Saves insight and data cards, up to 15 at a time, or corrects saved ones. A card is internal unless you say that it can be quoted. A card that is there already is skipped. Cards are deleted only in Writ.
+
+- **Used:** After you approve the cards that Claude made from a transcript, notes or your own words.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `cards` | list of { id?: string, type?: one of "story", "opinion", "data_point", "technical_detail", "customer_quote", "lesson", claim?: string, detail?: string, citation?: one of "public", "internal", source_who?: string, source_where?: string, source_date?: string, tags?: list of string, value?: string, unit?: string, period?: string, sample_size?: string } | yes | 1 to 15 cards, the strongest first |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_save_voice_rules`
+
+Adds, corrects or removes the rules that every draft follows, such as "never say leverage". A rule that somebody changed meanwhile is left alone.
+
+- **Used:** When you state a rule in the chat and approve its exact text.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `add` | list of string | no | New rules, one instruction each, 3 to 500 characters |
+| `correct` | list of { id: string, present_text: string, new_text: string } | no |  |
+| `remove` | list of { id: string, present_text: string } | no |  |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_save_source`
+
+Puts a link or a text in your source library. Writ reads the page of a link itself. It can also change a source's tags, or take it out of the library, which keeps the source.
+
+- **Used:** When you want to keep a report, an article or a text for later pieces.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `url` | string | no | The page (http or https) |
+| `text` | string | no | The text as the writer gave it, 200 to 300,000 characters. Needs a title |
+| `title` | string | no | Needed with a text. For a link, the page's own title is used when left out |
+| `published` | string | no | The publication date, if known |
+| `tags` | list of string | no | Up to 10 short topic words. With source_id, they take the place of the present ones |
+| `replace_text` | boolean | no | True only after the writer agreed to replace the text that Writ has saved for this link |
+| `source_id` | string | no | To change a saved source: its id from writ_list_knowledge |
+| `in_library` | boolean | no | With source_id: false takes it out of the library, true puts it back |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
 
 ## Start a piece and its scope
 
@@ -222,15 +310,15 @@ Confirms the scope, which moves the piece on to research.
 
 ### `writ_add_research`
 
-Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.
+Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.
 
-- **Used:** After searching the web for the piece or for one section.
+- **Used:** After searching your company's material and the web, for the piece or for one section.
 - **Effect:** Saves data you can still edit in Writ.
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
-| `findings` | list of { url: string, title?: string, statement: string, quote?: string, source_type: one of "original_research", "official", "practitioner", "critical", "data", "web", "serp", secondary?: boolean, published?: string } | yes | 1 to 20 findings |
+| `findings` | list of { url?: string, card_id?: string, source_id?: string, title?: string, statement?: string, quote?: string, source_type?: one of "original_research", "official", "practitioner", "critical", "data", "web", "serp", secondary?: boolean, published?: string } | yes | 1 to 20 findings |
 | `section_id` | string | no | Add the findings to this section's research instead of the piece's |
 | `auto` | boolean | no | True when preparing a section whose brief step is open |
 | `gap` | string | no | No longer used: gap searches were removed. Leave it out |
@@ -258,6 +346,7 @@ Saves something you know from your own work as an insight card, and adds it to t
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
 | `answer` | string | yes | What the writer said, in their own words |
+| `can_be_quoted` | boolean | no | True only when the writer said that the piece may name and quote this, such as a customer's name, result or words. Leave it out otherwise |
 
 ### `writ_complete_research`
 
@@ -485,6 +574,12 @@ Start these from Claude by typing the command.
 A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.
 
 Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.
+
+### `/writ:add_knowledge`
+
+Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them to Writ.
+
+Paste the material or the link. Claude shows what it would save, with what is internal and what can be quoted, and saves only what you approve. The transcript itself is not kept.
 
 ### `/writ:new_piece`
 

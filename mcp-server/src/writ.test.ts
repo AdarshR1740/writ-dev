@@ -279,6 +279,72 @@ describe("addResearch", () => {
   });
 });
 
+// docs/specs/mcp-knowledge.md, criteria 18 to 25.
+describe("the company's own material as research", () => {
+  const own = { source_id: R2, statement: "Setup time fell", quote: "fell by half in one quarter", source_type: "data" };
+
+  it("sends a card as its id only, and a library source with its words (18, 19)", async () => {
+    const { db, rpcs } = fakeWrite({ rpc: () => ({ data: { added: 3, item_ids: [] } }) });
+    await addResearch(db, "SI-0099", [{ card_id: ` ${R1} `, statement: "Other words", quote: "Other", source_type: "web" }, own, finding]);
+    expect(rpcs[0].args.findings).toEqual([{ card_id: R1 }, own, finding]);
+  });
+
+  it("names the finding that is wrong, and saves nothing (18)", async () => {
+    const { db, rpcs } = fakeWrite();
+    const bad = (f: Parameters<typeof addResearch>[2][number]) => addResearch(db, "SI-0099", [finding, f]);
+    await expect(bad({ ...finding, card_id: R1 })).rejects.toThrow("Nothing was saved. Finding 2: give exactly one of url, card_id or source_id.");
+    await expect(bad({ statement: "X", source_type: "web" })).rejects.toThrow(/exactly one of/);
+    await expect(bad({ card_id: "card 1" })).rejects.toThrow(/card_id must be the id/);
+    await expect(bad({ source_id: R2, source_type: "web" })).rejects.toThrow(/statement is missing/);
+    await expect(bad({ source_id: R2, statement: "X" })).rejects.toThrow(/source_type is missing/);
+    expect(rpcs).toHaveLength(0);
+  });
+
+  it("says which quotes are not in the saved text, and which cards were there (20, 23)", async () => {
+    const saved = { added: 2, item_ids: [R1, R2], already_there: [{ card_id: R1, status: "rejected" }] };
+    const items = [{ id: R1, statement: "Setup time fell", status: "unreviewed", quote_status: "verified" }, { id: R2, statement: "Costs fell", status: "unreviewed", quote_status: "unverified" }];
+    const { db } = fakeWrite({ research: items, rpc: () => ({ data: saved }) });
+    const r = await addResearch(db, "SI-0099", [{ card_id: R1 }, own, { ...own, statement: "Costs fell" }]) as unknown as Record<string, string>;
+    expect(r.library_quotes).toMatch(/^1 of 2 quotes were not found/);
+    expect(r.quotes_not_found).toEqual(["Costs fell"]);
+    expect(r.cards_there_already).toMatch(/1 card\(s\).*1 of them were rejected before/);
+    // No page was involved, so nothing is said about pages.
+    expect(r.note).not.toMatch(/pages/);
+  });
+
+  it("does not say that something was saved when every card was there (23)", async () => {
+    const { db } = fakeWrite({ rpc: () => ({ data: { added: 0, item_ids: [], already_there: [{ card_id: R1, status: "approved" }] } }) });
+    expect((await addResearch(db, "SI-0099", [{ card_id: R1 }])).note).toBe("Nothing new was saved.");
+  });
+
+  it("explains a missing database change, and a switch that is off (21)", async () => {
+    const refuse = (message: string, f: Parameters<typeof addResearch>[2]) => addResearch(fakeWrite({ rpc: () => ({ error: { message } }) }).db, "SI-0099", f);
+    // What a database without the change answers to a card.
+    await expect(refuse("each finding needs a valid http(s) url", [{ card_id: R1 }])).rejects.toThrow(/20261229000000_knowledge/);
+    await expect(refuse("research by search is switched off for this piece", [{ card_id: R1 }])).rejects.toThrow(/20261229000000_knowledge/);
+    await expect(refuse("research by search is switched off for this piece", [{ card_id: R1 }, finding])).rejects.toThrow(/by search is switched off/);
+    await expect(refuse("insight and data cards are switched off for this piece", [{ card_id: R1 }])).rejects.toThrow(/does not use them/);
+    await expect(refuse("card not found", [{ card_id: R1 }])).rejects.toThrow(/card not found/);
+  });
+
+  it("gives a card's detail, and marks what is internal, wherever research is read (19, 25)", async () => {
+    const row = (id: string, cards: unknown) => ({ id, statement: "S", quote: "42 percent", source_type: "card", secondary: false, status: "approved", quote_status: "cited", card_id: id, sources: null, cards });
+    const research = [
+      row(R1, { citation: "internal", source_who: "Priya", source_where: "Call" }), row(R2, { citation: "public", source_who: "Priya", source_where: "Call" }), row(SEC, null),
+      { id: ID, statement: "Web", quote: "Q", source_type: "web", secondary: false, status: "approved", quote_status: "unverified", sources: { title: "A", url: "https://a.example" }, cards: null },
+    ];
+    const recipe = { writing: { ai_draft: true }, sections: { research: true }, checks: { fact: true } };
+    const section = { id: SEC, piece_id: ID, heading: "H", purpose: "", status: "writing", content: "Text", expectation_ids: [], points: null, brief: null, structure: null };
+    const { db } = fakeWrite({ piece: { recipe }, section, research });
+    const read = (await getSection(db, SEC)).approved_research;
+    expect(read.map((r) => [r.internal, r.detail, r.source])).toEqual([
+      [true, "42 percent", ""], [false, "42 percent", "Priya, Call"], [true, "42 percent", ""], [undefined, undefined, "A"],
+    ]);
+    expect(((await getCheckInput(db, "SI-0099", SEC)) as unknown as { research: typeof read }).research.map((r) => [r.internal, r.detail])).toEqual(read.map((r) => [r.internal, r.detail]));
+    expect((await getResearch(db, "SI-0099")).items.map((r) => (r as { internal?: boolean }).internal)).toEqual([true, false, true, undefined]);
+  });
+});
+
 describe("reviewResearch, completeResearch and useResearch", () => {
   it("records each decision through review_item and stops at the first refusal", async () => {
     const ok = fakeWrite();
@@ -845,6 +911,12 @@ describe("addExpertAnswer", () => {
     expect(rpcs[0]).toEqual({ fn: "add_answer_to_research", args: { target_piece: ID, card: "card1", item_quote: "" } });
     expect(r.added).toBe(true);
     await expect(addExpertAnswer(fakeWrite().db, "SI-0099", "  ")).rejects.toThrow(/empty/);
+  });
+  it("is internal unless the writer says that the piece may quote it", async () => {
+    const { db, inserts } = fakeWrite();
+    expect(await addExpertAnswer(db, "SI-0099", "Acme saved 30 hours.", true)).toMatchObject({ internal: false, note: expect.stringMatching(/can be named and quoted/) });
+    expect(inserts[0].row.citation).toBe("public");
+    expect(await addExpertAnswer(db, "SI-0099", "Acme saved 30 hours.")).toMatchObject({ internal: true, note: expect.stringMatching(/never name or quote/) });
   });
   it("keeps a long answer whole in the card's detail", async () => {
     const long = "x".repeat(500);

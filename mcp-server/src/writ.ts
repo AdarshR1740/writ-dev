@@ -13,4 +13,6 @@ export { checkPiece, confirmOutline, useResearch, saveSectionPoints } from "./wr
 export { getCheckInput, saveSectionChecks, saveFinalChecks } from "./writ/checks.js";
 export { markSections, getSignOff, signOff, recordCustomerApproval } from "./writ/finish.js";
 export { exportPiece, sendToWordpress } from "./writ/export.js";
+export { MATERIAL_KINDS, KNOWLEDGE_KINDS, searchMaterial, listKnowledge, getSource } from "./writ/knowledge.js";
+export { CARD_TYPES, CARD_LEVELS, saveCards, saveVoiceRules, saveSource } from "./writ/save-knowledge.js";
 export { getAlignmentInput, saveAlignmentCheck, getReviewInput } from "./writ/alignment.js";
