@@ -799,16 +799,12 @@ ol.item-list li > * { grid-column: 2; }
 ol.item-list li:focus { background: var(--pencil-soft); border-radius: 4px; outline: none; }
 
 textarea.writer { min-height: 460px; }
-.checks { display: grid; gap: 12px; }
-.check { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; }
-ul.fixes, ul.flags { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.fixes li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; background: var(--sunken); border-radius: 6px; }
 ul.fixes li .faint { grid-column: 1; }
 ul.fixes li .row { grid-column: 2; grid-row: 1 / span 2; }
 ul.fixes del { background: var(--del-bg); color: var(--del-ink); }
 ul.fixes ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; }
-ul.flags li { display: grid; gap: 4px; padding: 8px 10px; border-left: 3px solid var(--flag); background: var(--flag-soft); border-radius: 0 6px 6px 0; }
-ul.flags q { font: 14px/1.5 var(--font-doc); }
 .ok-text { color: var(--ins-ink); }
 .check-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .check-head strong { font-size: 15px; }
@@ -1020,10 +1016,8 @@ ol.how-steps li.now::before { background: var(--pencil); border-color: var(--pen
 ol.how-steps li.done::before { content: "✓"; background: var(--ok-soft, #ddf3e6); border-color: transparent; color: var(--ok, #145c38); }
 button.card.pick.picked { border-color: var(--pencil); box-shadow: inset 0 0 0 1px var(--pencil); }
 
-/* A check's state against the text as it is now: a tick only while the text hasn't changed since. */
-.check-state { font-size: 13px; color: var(--faint, #6b6b6b); margin-left: auto; }
-.check-state.current { color: var(--ins-ink); font-weight: 600; }
-.check-state.stale { color: var(--flag); }
+/* Why a tool can't be used yet. */
+.check-state { font-size: 13px; color: var(--muted); }
 .notice.ok-notice { background: var(--ins-bg); color: var(--ins-ink); border-color: transparent; align-items: center; }
 
 /* Writing: a section's talking points, and the run that prepares the sections. */
@@ -1120,8 +1114,6 @@ ol.points-list p { margin: 0; }
 :is(.rich-body .ProseMirror, .linked-text) li > * + p { margin-top: 0.6em; }
 :is(.rich-body .ProseMirror, .linked-text) blockquote { margin: 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--rule-strong); color: var(--muted); }
 :is(.rich-body .ProseMirror, .linked-text) blockquote > :not(h2, h3, h4, h5) + :not(h2, h3, h4, h5) { margin-top: 0.9em; }
-.source-links { border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); padding: 12px 16px; display: grid; gap: 8px; }
-.source-links > summary { cursor: pointer; }
 .source-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .source-links li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--rule); }
 .start-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -1216,18 +1208,9 @@ ol.points-list p { margin: 0; }
 .rich p { margin: 0; }
 .chat-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 
-/* ---------- Writing page: editor sized to its text, action bar, compact checks ---------- */
+/* ---------- Writing page: editor sized to its text, action bar ---------- */
 .doc-surface.fit .rich-body .ProseMirror { min-height: 160px; }
 .writer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--sunken); border-radius: 0 0 8px 8px; }
-.check-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.check-rows > li { padding: 10px 0; min-height: 52px; display: grid; align-content: center; }
-.check-rows > li + li { border-top: 1px solid var(--rule); }
-.check-rows > li:first-child { padding-top: 0; }
-.check-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
-@media (max-width: 560px) { .check-row { grid-template-columns: 1fr auto; } .check-row .check-state { grid-column: 1 / -1; grid-row: 2; } }
-.check-row strong { font-size: 15px; }
-.check-row .check-state { margin-left: 0; flex: 1; min-width: 0; }
-.check-rows ul.fixes, .check-rows ul.flags, .check-rows ul.contract-results { margin-top: 8px; }
 .write-like-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
 .write-like-controls select { width: 100%; max-width: 20rem; height: 28px; min-height: 0; padding: 0 28px 0 10px; font-size: 13px; }
 .write-like-run { justify-self: end; }
@@ -1236,9 +1219,6 @@ ol.points-list p { margin: 0; }
 .check-note { margin: 6px 0 0; }
 .voice-proposal { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; background: var(--sunken); border-radius: 6px; }
 .voice-proposal ul.fixes li { background: var(--surface); }
-.check-row.write-like { grid-template-columns: 11rem minmax(0, 1fr); }
-.check-row.write-like .check-state { grid-column: 2; }
-.check-intro { margin: 0 0 10px; }
 @media (pointer: coarse) { .write-like-controls select { height: 44px; } }
 
 /* ---------- menus ---------- */
@@ -1472,3 +1452,36 @@ button.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
 .writing.narrow .sections.folded .sections-head { border: 0; }
 .writing.narrow .sections.folded .sections-rows { display: flex; flex-wrap: wrap; }
 .writing.narrow .sections.folded .sections-rows button { width: 32px; }
+
+/* The checks, and the closed cards under them. */
+.checks, .fold-card { min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.checks { display: grid; }
+.checks-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; }
+.checks-fold { padding: 4px 0; border: 0; background: none; color: var(--ink); font: 600 15px var(--font-ui); cursor: pointer; }
+.checks-fold > span { display: inline-block; width: 14px; }
+.checks-body { padding: 0 16px 14px; }
+.check-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.check-label-button { padding: 5px 11px; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--surface); color: var(--muted); font: 500 13px var(--font-ui); cursor: pointer; }
+.check-label-button:hover { background: var(--sunken); }
+.check-label-button.fine { color: var(--ins-ink); }
+.check-label-button.look { border-color: transparent; background: var(--flag-soft); color: var(--flag); }
+.check-label-button[aria-expanded="true"] { border-color: var(--pencil); box-shadow: 0 0 0 1px var(--pencil); }
+@media (pointer: coarse) { .check-label-button, .checks-fold { min-height: 44px; } }
+.check-details:not([hidden]) { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.check-details p { margin: 0; }
+.checks > .error, .checks > .notice { margin: 0 16px 14px; }
+.check-flags { list-style: none; margin: 0; padding: 0; display: grid; }
+.check-flags > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0; }
+.check-flags > li + li { border-top: 1px solid var(--rule); }
+.check-flags > li:first-child { padding-top: 0; }
+.check-flags > li:last-child { padding-bottom: 0; }
+.check-flags > li > .row { margin-left: auto; }
+.check-words { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; font: 15px/1.5 var(--font-doc); }
+.check-words del { background: var(--del-bg); color: var(--del-ink); }
+.check-words ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; }
+.fold-card { padding: 0 16px; }
+.fold-card > summary { padding: 13px 0; font: 600 15px var(--font-ui); cursor: pointer; }
+.fold-card > summary .tag { margin-left: 8px; }
+.fold-card[open] { padding-bottom: 14px; }
+.fold-card > p { margin: 0 0 10px; }
+.check-details .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }

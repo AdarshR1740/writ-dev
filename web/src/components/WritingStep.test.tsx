@@ -17,7 +17,7 @@ vi.mock("./RichEditor", () => ({
 }));
 vi.mock("./ResearchStep", () => ({ ResearchStep: () => <div data-testid="research-step" /> }));
 vi.mock("./Revise", () => ({ RevisePanel: () => null }));
-vi.mock("./WriteLike", () => ({ WriteLikeRow: () => null }));
+vi.mock("./WriteLike", () => ({ WriteLikeCard: () => <div data-testid="write-like" /> }));
 vi.mock("./Links", () => ({ SourceLinks: () => null }));
 vi.mock("./SectionPrep", async (orig) => {
   const real = await orig<typeof import("./SectionPrep")>();
@@ -675,12 +675,34 @@ describe("WritingStep", () => {
       render(<WritingStep piece={free()} onChanged={() => {}} />);
       fireEvent.click(await screen.findByRole("button", { name: "2 to look at ↓" }));
       expect(seen).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      const fold = () => button("Checks");
+      fireEvent.click(fold());
+      expect(fold().getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(button("2 to look at ↓"));
+      expect(fold().getAttribute("aria-expanded")).toBe("true");
       cleanup();
       rows.forEach((r) => { r.status = "written"; });
       render(<WritingStep piece={free()} onChanged={() => {}} />);
       await screen.findByLabelText("Section text");
       expect(screen.queryByText(/to look at/)).toBeNull();
       expect(saveState()).toBeUndefined();
+    });
+
+    it("has no checks and no leader's voice on a written section, but its scope results as a closed card", async () => {
+      const rows = three();
+      setup(rows);
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      await screen.findByLabelText("Section text");
+      expect(screen.getByTestId("write-like")).toBeTruthy();
+      expect(screen.queryByText("Scope results")).toBeNull();
+      cleanup();
+      rows.forEach((r) => { r.status = "written"; r.contract_check = { checked_at: "t", results: [{ expectation_id: "e1", text: "Explain the cause", status: "met", evidence: "", gap: "" }] }; });
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      const card = (await screen.findByText("Scope results")).closest("details")!;
+      expect(card.open).toBe(false);
+      expect(within(card).getByText("Explain the cause")).toBeTruthy();
+      expect(screen.queryByTestId("write-like")).toBeNull();
+      expect(screen.queryByRole("region", { name: "Checks" })).toBeNull();
     });
 
     it("shows the direction and the points it covers under the heading, and nothing when there are none", async () => {

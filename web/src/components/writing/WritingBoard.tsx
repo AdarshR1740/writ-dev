@@ -134,7 +134,7 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
   };
   const place: SectionPlace = { name: single ? undefined : sectionName(sections, current), onPrevious: step(-1), onNext: step(1), ref: headRef };
 
-  const refresh = () => { void reload(); onChanged(); };
+  const refresh = async () => { onChanged(); return (await reload()) !== null; };
   // What is open now, for work that ends after the writer may have opened something else.
   const openNow = useRef(selected);
   openNow.current = selected;
@@ -157,7 +157,7 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
     const before = others.filter((s) => s.position < current.position).pop();
     const to = before ?? others[0];
     if (to) goTo(to.id, "head");
-    refresh();
+    void refresh();
   }
 
   // Flags to look at. The open section counts its own, with the text as it is now.
@@ -266,7 +266,7 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
                 manual={manual}
                 onRunningChange={setPreparing}
                 onProgress={refresh}
-                onFinished={() => { refresh(); setSelected("start"); }}
+                onFinished={() => { void refresh(); setSelected("start"); }}
                 onManual={(id) => setManual((m) => new Set(m).add(id))}
               />
             </div>

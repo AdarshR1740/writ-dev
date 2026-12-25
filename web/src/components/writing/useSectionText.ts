@@ -64,10 +64,13 @@ export function useSectionText({ section, written, lock, onSaved, onError }: {
     }
   }
 
-  /** Saves what is on screen. Throws with the reason when it can't be saved. */
+  /** Saves the text as it is now, once. Throws with the reason when it can't be saved. */
+  const save = () => inTurn(saveNow);
+
+  /** Saves what is on screen, and goes on until nothing is unsaved. Throws with the reason when it can't be saved. */
   async function flush() {
     // Letters typed while a save was under way need one more.
-    do await inTurn(saveNow);
+    do await save();
     while (now.current.text !== now.current.savedText && !isDeleting(section.piece_id));
   }
 
@@ -108,5 +111,5 @@ export function useSectionText({ section, written, lock, onSaved, onError }: {
     setConflict(null);
   };
 
-  return { text, setText, unsaved: text !== savedText, saving, conflict, takeTheirs, keepMine, flush, clear, inTurn };
+  return { text, setText, unsaved: text !== savedText, saving, conflict, takeTheirs, keepMine, save, flush, clear, inTurn };
 }

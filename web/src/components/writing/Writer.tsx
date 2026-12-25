@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { errorMessage, supabase } from "../../lib/supabase";
 import { must } from "../../lib/useLoad";
 import { countWords } from "../../lib/wordCount";
@@ -19,7 +20,9 @@ import { SectionPanel } from "./SectionPanel";
 import { SectionAim, SectionHead, type SectionPlace } from "./SectionHead";
 import { SectionChecks } from "./SectionChecks";
 import { useDeleteSection } from "./useDeleteSection";
-import { openProseFlags, proseKey, toLookAt, type GrammarFix } from "../../lib/checkFlags";
+import { checksNow, openProseFlags, proseKey, toLookAt } from "../../lib/checkFlags";
+import { WriteLikeCard } from "../WriteLike";
+import { useChecks } from "./useChecks";
 import { useSectionText, type SavedText } from "./useSectionText";
 
 export function Writer({ piece, section, recipe, place, owed, items, panel, onPanel, onPeek, onChanged, onSaved, onWritten, onReopened, onDeleted, onLookAt, onBusyChange, flushRef, allSections }: {
@@ -36,7 +39,8 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   onPanel: (open: boolean) => void;
   /** Opens the panel in this section only, to show a source. */
   onPeek: () => void;
-  onChanged: () => void;
+  /** Loads the piece again, and says whether the sections could be loaded. */
+  onChanged: () => Promise<boolean>;
   onSaved: (saved: SavedText) => void;
   /** The section was marked written, or reopened. */
   onWritten: () => Promise<void>;
@@ -50,12 +54,10 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   flushRef: RefObject<(() => Promise<void>) | null>;
   allSections: Section[];
 }) {
-  const [fixes, setFixes] = useState<GrammarFix[] | null>(null);
   // "Reads well" flags the writer accepted or ignored. Kept while this section is open.
   const [ignoredProse, setIgnoredProse] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const panelOpen = panel === "beside" || panel === "below";
   const panelButton = useRef<HTMLButtonElement>(null);
   // The source asked for by its number. The panel then opens on it.
@@ -67,6 +69,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   const [reviseOpen, setReviseOpen] = useState(false);
   const editorRef = useRef<RichEditorHandle>(null);
   const checksRef = useRef<HTMLDivElement>(null);
+  const [checksOpen, setChecksOpen] = useState(true);
   const { copied, copy } = useCopy();
   const deletion = useDeleteSection({ piece, section, allSections, onDeleted });
   // The heading above the text, saved when you leave the box: the section's own (its H2, or H3 for a sub-heading), or the
@@ -82,7 +85,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   // One person (or one Claude) at a time writes a section. The lock is taken on the first edit.
   const lock = useEditLock(piece.id, "section", section.id, !written);
   const lockedOut = lock.other !== null;
-  const { text, setText, unsaved, saving, conflict, takeTheirs, keepMine, flush, clear } = useSectionText({ section, written, lock, onSaved, onError: setError });
+  const { text, setText, unsaved, saving, conflict, takeTheirs, keepMine, save, flush, clear } = useSectionText({ section, written, lock, onSaved, onError: setError });
   useEffect(() => {
     flushRef.current = flush;
     return () => { flushRef.current = null; };
@@ -123,13 +126,19 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
     }
   }
 
-  // A tick shows only while the text is exactly what the check ran on.
-  const unchanged = text === section.content;
+  const checks = useChecks({ sectionId: section.id, written, save, onChanged });
+  const { fixes } = checks;
   const openProse = openProseFlags(section, text, ignoredProse);
   // Open flags from the checks, counted where the writer is looking. A written section has nothing left to look at.
   const toLook = written ? 0 : toLookAt(section, text, recipe, { fixes, ignored: ignoredProse });
   useEffect(() => onLookAt(toLook), [toLook]);
   useEffect(() => () => onLookAt(null), []);
+
+  /** Opens the checks if they are folded, then goes there. */
+  function showChecks() {
+    flushSync(() => setChecksOpen(true));
+    checksRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   // The whole piece as Markdown for copying, with this section's text as it is now (including unsaved typing).
   const draftText = [`# ${piece.title}`, ...allSections.map((s) => `${isTitle && !twoTitles ? "" : `${headingLine(s)}\n\n`}${(s.id === section.id ? text : s.content).trim() || "(not written yet)"}`)].join("\n\n");
@@ -146,7 +155,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   return (
     <div className={`writer-page${panelOpen ? ` ${panel}` : ""}`}>
       <section className="doc-surface fit writer" aria-label="Your writing">
-        <SectionHead place={place} toLookAt={toLook} onLook={() => checksRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} menu={menu}>
+        <SectionHead place={place} toLookAt={toLook} onLook={showChecks} menu={menu}>
           {!written && !lockedOut && recipe.writing.ai_draft && text.trim() && (
             <button type="button" className="btn btn-small" aria-expanded={reviseOpen} onClick={() => setReviseOpen((o) => !o)}>Revise</button>
           )}
@@ -161,8 +170,9 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
               // The checks described the old text, so they go with it.
               await clear(async () => must<Partial<Section>[]>(await supabase.from("piece_sections")
                 .update({ content: "", ai_draft: null, grammar_check: null, fact_check: null, prose_check: null, contract_check: null }).eq("id", section.id).select("content_rev"))[0]?.content_rev);
+              checks.setFixes(null);
               setReviseOpen(false);
-              onChanged();
+              void onChanged();
             }} />
         )}
         {reviseOpen && !written && (
@@ -238,16 +248,24 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
           onClose={() => { togglePanel(false); panelButton.current?.focus(); }} />
       )}
       <div className="writer-under">
-      <SourceLinks text={text} items={items} disabled={written || lockedOut} onChange={setText} />
-      {note && <p className="notice small">{note}</p>}
-
       {!written && (
         <div ref={checksRef} className="scroll-stop">
-          <SectionChecks section={section} recipe={recipe} allSections={allSections} text={text} setText={setText} unsaved={unsaved} unchanged={unchanged}
-            lockedOut={lockedOut} fixes={fixes} setFixes={setFixes} proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])} setNote={setNote} onChanged={onChanged} number={number} onSource={showSource} />
+          <SectionChecks section={section} text={text} setText={setText} now={checksNow(section, text, recipe, { fixes, ignored: ignoredProse })} checks={checks}
+            proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])}
+            lockedOut={lockedOut} open={checksOpen} onOpen={setChecksOpen} number={number} onSource={showSource} />
         </div>
       )}
-      {written && section.contract_check && <ContractResults results={section.contract_check.results} />}
+      <SourceLinks text={text} items={items} disabled={written || lockedOut} onChange={setText} />
+      {!written && (
+        <WriteLikeCard sections={allSections} currentId={section.id} text={text} onApplyCurrent={setText} onChanged={onChanged}
+          blocked={lockedOut ? "Someone else is editing this section" : unsaved ? "Saving your text…" : null} />
+      )}
+      {written && section.contract_check && (
+        <details className="fold-card">
+          <summary>Scope results</summary>
+          <ContractResults results={section.contract_check.results} />
+        </details>
+      )}
       </div>
     </div>
   );
