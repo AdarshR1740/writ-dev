@@ -33,7 +33,7 @@ A post has no separate review of the whole piece, because its one text was appro
    Test for the rules: `mcp-server/src/protocol.test.ts` checks that the walkthrough has them. No test can check that a model follows them.
 
 ## Not in scope
-Tools and database: nothing changes. `writ_get_workflow`, which gives this flow to apps that do not show prompts, comes later (see [mcp-workflows](mcp-workflows.md), workflow 0).
+The tools stay the same. `writ_get_workflow`, which gives this flow to apps that do not show prompts, comes later (see [mcp-workflows](mcp-workflows.md), workflow 0).
 
 ## Trial (25 Dec 2026)
 A real AI model (Claude Sonnet) took a post and a blog post of 4 sections from idea to sign-off, on a temporary local database with a made-up company. It had only the tools and the prompt. Claude played the writer.
@@ -44,6 +44,15 @@ A real AI model (Claude Sonnet) took a post and a blog post of 4 sections from i
 - **Found and fixed:** formats added from the chat had the blog workflow, so a post was planned in sections with headings. A post got too many points and sources. `writ_get_section` showed no research for a post. The sign-off record counted a source twice.
 - **Every format:** a script took one piece of each of the 14 standard formats to sign-off through the tools, with fixed text. It found that five formats have web search off and the guidance did not say what to do then. It does now.
 - **Not covered:** other AI apps, a real model with a fixed outline, AI drafts off, sub-headings, and how a real writer finds it.
+
+## Correction of older formats (user decision, 25 Dec 2026)
+Formats that were added from the chat before this release keep the blog workflow until the migration `20261227000000_format_presets_from_chat.sql` runs. It gives 12 kinds of format the settings of the web app. It changes only a format that has exactly the settings it was added with. The two blog formats and all pieces stay as they are.
+
+Tested by hand on a temporary database, with every earlier version of the settings: 36 of 36 untouched formats were corrected, 42 of 42 edited copies stayed the same, and a second run changed nothing. There is no automated test, because it runs once.
+
+One case cannot be told apart: somebody who chose the base "Long-form" for a post or a newsletter on purpose and changed nothing else. That format is corrected too.
+
+To undo it for one format, change its settings on the Workflow tab.
 
 ## Known gap
 A new source for a section that is already being written. Both the section's and the piece's research are closed then, in the web app too. It needs a small change in the database (see [mcp-workflows](mcp-workflows.md), workflow 5).
