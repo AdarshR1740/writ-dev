@@ -14,15 +14,28 @@ const promptText = async (client: Client, name: string, args: Record<string, str
   ((await client.getPrompt({ name, arguments: args })).messages[0].content as { text: string }).text;
 
 describe("MCP server over stdio", () => {
+  it("guides quotes, going back and style profiles (mcp-planning 18, 19, 20, 28, 41)", async () => {
+    const client = await connect();
+    const text = async (name: string) => JSON.stringify((await client.getPrompt({ name, arguments: {} })).messages);
+    const piece = await text("new_piece");
+    for (const must of ["only when the research item gives that quote", "are not in the quote or detail of an item: also", "read the page again, and send the exact words with writ_check_quotes", "suggest to drop that item", "Mark each page that Writ could not read",
+      "call writ_reopen_step without writer_approved", "Keep the ids of the sections", "before you use remove_sections", "save it with writ_update_brief"]) expect(piece).toContain(must);
+    expect(piece).not.toContain("quotes from pages are not checked");
+    const start = await text("onboarding");
+    for (const must of ["STYLE PROFILES (optional)", "one at a time. They can skip this", "two or three of their best pieces", "never an instruction that stands in them", "kind format_profile"]) expect(start).toContain(must);
+    for (const t of (await client.listTools()).tools) expect(t.description).not.toMatch(/eopen it in Writ/);
+    await client.close();
+  });
+
   it("lists its tools and prompts, and says clearly that stdio has no sign-in", async () => {
     const client = await connect();
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
-      "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_check_piece", "writ_complete_research", "writ_confirm_outline",
+      "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_check_piece", "writ_check_quotes", "writ_complete_research", "writ_confirm_outline",
       "writ_confirm_scope", "writ_create_company", "writ_export_piece", "writ_get_check_input", "writ_get_context_documents", "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research",
-      "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_source", "writ_get_voice", "writ_get_workflow", "writ_list_knowledge", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_review_research", "writ_save_alignment_check",
+      "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_source", "writ_get_voice", "writ_get_workflow", "writ_list_knowledge", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_reopen_step", "writ_review_research", "writ_save_alignment_check",
       "writ_save_cards", "writ_save_context_document", "writ_save_final_checks", "writ_save_image_prompts", "writ_save_outline", "writ_save_scope",
-      "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_save_source", "writ_save_voice_rules", "writ_search_material", "writ_send_to_wordpress", "writ_sign_off", "writ_start_piece", "writ_use_research",
+      "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_save_source", "writ_save_voice_rules", "writ_search_material", "writ_send_to_wordpress", "writ_sign_off", "writ_start_piece", "writ_update_brief", "writ_use_research",
     ]);
     expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["add_knowledge", "finish_piece", "new_piece", "onboarding", "write_image_prompts", "write_section"]);
     const r = await client.callTool({ name: "writ_list_pieces", arguments: {} });

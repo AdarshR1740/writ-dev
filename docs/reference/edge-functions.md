@@ -6,7 +6,8 @@ What the web app (and anything else) can rely on when it calls Writ's edge funct
 
 ## How to call
 
-- Five functions, each one `POST` with a JSON body and a signed-in user's token: `ai`, `research`, `publish`, `provider-keys`, `fetch-url`.
+- Six functions, each one `POST` with a JSON body and a signed-in user's token: `ai`, `research`, `publish`, `provider-keys`, `fetch-url`, `check-quotes`.
+- `check-quotes` is called only by the MCP server. The web app does not use it.
 - The web app calls them only through `callFunction(name, body)` (`web/src/lib/supabase.ts`). It adds `client`, the id of the browser tab.
 - Fields a function does not list are dropped. Every field is optional in the schema; the function checks the ones it needs.
 - Text fields have length caps. Over the cap gives `too_large` (413) or `invalid_input` (400) before any work starts.
@@ -20,6 +21,7 @@ What the web app (and anything else) can rely on when it calls Writ's edge funct
 | `publish` | `action` | `save_target`, `remove_target`, `wordpress_draft` |
 | `provider-keys` | `action` | `save`, `activate`, `remove`, `models` |
 | `fetch-url` | none | takes `company_id` and `url`, returns the page text |
+| `check-quotes` | none | takes `piece_id` and `items`, looks for each item's quote on the page of its link |
 
 `ai` and `research` also take `mode: "estimate"`. An estimate calls no model and writes nothing. It answers
 `{ model, input_tokens, output_tokens, cost_usd, month_spent, month_budget, budget_hard_limit, month_after }`.
@@ -32,7 +34,7 @@ What the web app (and anything else) can rely on when it calls Writ's edge funct
 `replacement`, `check`, `format` (`1:1`, `4:5`), `only` (`literal`, `metaphor`, `graphic`). Which of them a task needs is checked in that
 task's `prepare…` function in `supabase/functions/ai/`; the next sections list them. A missing one gives `invalid_input`
 or a plain message from the task.
-The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, `providerKeysBody`, `fetchUrlBody`).
+The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, `providerKeysBody`, `fetchUrlBody`, `checkQuotesBody`).
 
 ## ai tasks
 
@@ -113,7 +115,7 @@ unless the call is an estimate.
 
 An estimate of `search` answers `output_tokens: 4000`; of `extract_source`, `2500`. `search` needs an Anthropic or OpenAI key.
 
-### publish, provider-keys, fetch-url
+### publish, provider-keys, fetch-url, check-quotes
 
 | Function and action | Role | Needs | Answers | Writes |
 |---|---|---|---|---|
@@ -125,6 +127,7 @@ An estimate of `search` answers `output_tokens: 4000`; of `extract_source`, `250
 | `provider-keys` `remove` | editor | `company_id`, `provider` | `{ ok }` | `provider_keys` |
 | `provider-keys` `models` | editor | `company_id`, `provider`; a saved key | `{ models }` | nothing |
 | `fetch-url` | member | `company_id`, `url` | success `{ ok: true, url, title, text, published }`; a page that cannot be read answers `{ ok: false, paste, reason }` with status 200 | nothing |
+| `check-quotes` | member | `piece_id`, `items` (at most 20 research item ids), the piece not signed off; `seconds` (at most 40) optional | `{ results: [{ item, result, reason }] }`; `result` is `found`, `not_found`, `page_unread`, `not_checked` (no time, or more than 5 pages), `no_quote`, `other_way` (a card, a cited quote or one found in saved text) or `unknown` | `research_items.quote_status`, `quote_check`, `quote_checked_at`, through `save_quote_checks` |
 
 `provider` is `anthropic`, `openai`, `gemini` or `local` (`local` also takes `base_url`).
 

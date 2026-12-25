@@ -22,10 +22,10 @@ Why this comes before the UI: [mcp-and-backend-first](../decisions/mcp-and-backe
 | # | Workflow | Starts when | Ends with | State |
 |---|---|---|---|---|
 | 0 | Connect an AI app | A writer adds Writ to their app | The app knows Writ's workflows | Built for ChatGPT, not tried; Gemini app not open. See [mcp-any-app](mcp-any-app.md) |
-| 1 | Set up a company | No company, or a thin house file | House file and formats in place | Mostly exists |
+| 1 | Set up a company | No company, or a thin house file | House file and formats in place | Built |
 | 2 | Feed the knowledge | The writer has a fact, a transcript, a source or a voice rule | It is saved and can be found | Built, see [mcp-knowledge](mcp-knowledge.md) |
 | 3 | Ask the material | A question about past work | An answer with its sources | Built, see [mcp-knowledge](mcp-knowledge.md) |
-| 4 | Plan a piece | An idea | A confirmed outline | Exists, with gaps |
+| 4 | Plan a piece | An idea | A confirmed outline | Built, see [mcp-planning](mcp-planning.md) |
 | 5 | Write the sections | A confirmed outline | Every section marked written | Built, see [mcp-finish-piece](mcp-finish-piece.md) |
 | 6 | Finish a piece | All sections written | Signed off | Built, without the comparison and the voice rules |
 | 7 | Export a piece | Signed off | The text, or a WordPress draft | Built, see [mcp-export](mcp-export.md) |
@@ -61,7 +61,7 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 
 **Exists:** `writ_get_setup`, `writ_create_company`, `writ_add_formats`, `writ_get_context_documents`, `writ_save_context_document`.
 
-**Missing:** step 4. A format's style profile can be read, not saved. Extend `writ_save_context_document`.
+**Built since then** ([mcp-planning](mcp-planning.md)): step 4, with `writ_save_context_document` and the kind `format_profile`.
 
 **UI later:** nothing new.
 
@@ -92,11 +92,7 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 4. **Outline.** AI app: proposes sections, or beats for a post. The alignment check is optional. Writer: approves.
 5. **Change of mind.** Writer: asks to go back a step. AI app: says what that affects. Writ: opens it again.
 
-**Exists:** steps 1, 2 and 4, and step 3 without quote checks against web pages. Quotes from library sources are checked against their saved text ([mcp-knowledge](mcp-knowledge.md)).
-
-**Missing tools:** change the brief, `writ_reopen_step` (scope, research, outline).
-
-**Missing backend:** quote checks for research that comes through MCP. The code that compares a quote with its page exists, but only inside Writ's own search. It uses no AI. The functions that reopen a step exist.
+**Exists:** all five steps ([mcp-planning](mcp-planning.md)). Writ looks for each quote on its page by itself, with `writ_check_quotes` to check again or to correct one. `writ_reopen_step` goes back, and `writ_update_brief` changes the brief. Quotes from library sources are checked against their saved text ([mcp-knowledge](mcp-knowledge.md)).
 
 **UI later:** show "quote checked" or "not found on the page" on research from an AI app.
 

@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DRAFT_RULES_SHORT, IMAGE_PROMPT_RULES, SERVER_INSTRUCTIONS, withoutCommands, WORKFLOWS, type WorkflowName } from "./prompts.js";
 import {
   WritError, addExpertAnswer, checkPiece as checkPieceFor, lockedOutline as lockedOutlineFor, lockedSection as lockedSectionFor,
-  lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addResearch, completeResearch, confirmOutline, confirmScope, createCompany,
+  lockedPiece as lockedPieceFor, lockedResearchOf as lockedResearchOfFor, addFormats, addCheckedResearch, checkQuotes, reopenStep, updateBrief, REOPEN_STEPS, completeResearch, confirmOutline, confirmScope, createCompany,
   getContextDocuments, getImagePromptInput, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, reviewResearch,
   saveAlignmentCheck, saveContextDocument, saveFinalChecks, saveOutline, saveScope, saveSectionChecks, saveSectionDraft,
   saveImagePrompts, saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
@@ -154,23 +154,24 @@ server.registerTool("writ_add_formats", {
 
 server.registerTool("writ_get_context_documents", {
   title: "Read the company's house file",
-  description: "The text of the company's house-file documents (ICP, core voice, positioning, strategy notes, visual style), with whether each is filled in. Read them before improving or replacing one.",
-  inputSchema: { company: z.string().optional().describe("Company name or id, needed only when the writer belongs to more than one") },
+  description: "The text of the company's house-file documents (ICP, core voice, positioning, strategy notes, visual style), with whether each is filled in, and the list of style profiles (one for each format). With format it also gives the text of that format's style profile. Read a document before improving or replacing it.",
+  inputSchema: { format: z.string().optional().describe("A format name or id, to read its style profile"), company: z.string().optional().describe("Company name or id, needed only when the writer belongs to more than one") },
   annotations: { readOnlyHint: true },
-}, ({ company }) => run((c) => getContextDocuments(c, company)));
+}, ({ company, format }) => run((c) => getContextDocuments(c, company, format)));
 
 server.registerTool("writ_save_context_document", {
   title: "Save a house-file document",
-  description: "Saves one house-file document (icp, core_voice, positioning, strategy_notes or visual_style) as Markdown. visual_style is how the company's images should look; image prompts are written against it. Every piece the company writes is planned and drafted against these, so save only what the writer has approved. It refuses to replace text that is already there unless replace is true, and replace is only for when the writer has seen the existing text and said to replace it.",
+  description: "Saves one house-file document (icp, core_voice, positioning, strategy_notes or visual_style) as Markdown. visual_style is how the company's images should look; image prompts are written against it. format_profile (with format) is how pieces in one format are written: its length, structure and habits, never facts. Every piece the company writes is planned and drafted against these, so save only what the writer has approved. It refuses to replace text that is already there unless replace is true, and replace is only for when the writer has seen the existing text and said to replace it.",
   inputSchema: {
-    kind: z.enum(["icp", "core_voice", "positioning", "strategy_notes", "visual_style"]),
+    kind: z.enum(["icp", "core_voice", "positioning", "strategy_notes", "visual_style", "format_profile"]),
+    format: z.string().optional().describe("Needed for kind format_profile, and only for it: the format's name or id"),
     content: z.string().describe("The document as Markdown"),
     company: z.string().optional().describe("Company name or id, needed only when the writer belongs to more than one"),
     replace: z.boolean().optional().describe("True only after the writer agreed to replace the existing text"),
     writer_approved: approved("saving this document"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ kind, content, company, replace }) => run((c) => saveContextDocument(c, { kind, content, company, replace })));
+}, ({ kind, content, company, replace, format }) => run((c) => saveContextDocument(c, { kind, content, company, replace, format })));
 
 server.registerTool("writ_search_material", {
   title: "Search what the company knows",
@@ -288,6 +289,36 @@ server.registerTool("writ_start_piece", {
   return started;
 }));
 
+server.registerTool("writ_update_brief", {
+  title: "Change a piece's brief",
+  description: "Changes the brief of a piece after its start: only the fields you send. An empty text clears a field, except the title and the topic. Refused while the outline is confirmed (reopen it first with writ_reopen_step) and after sign-off. It does not change the scope, the research or the text: the answer says what was made for the old brief, so tell the writer and offer to go back. The format cannot be changed.",
+  inputSchema: {
+    piece: z.string().describe("The piece code (SI-0012) or id"),
+    title: z.string().optional().describe("1 to 200 characters"),
+    topic: z.string().optional().describe("What the piece is about"),
+    goal: z.string().optional().describe("What the piece should achieve"),
+    audience: z.string().optional().describe("Who it is for, if different from the company's usual reader"),
+    keyword: z.string().optional().describe("The primary keyword"),
+    customer: z.string().optional().describe("The customer, for formats that ask for one"),
+    approval_contact: z.string().optional().describe("Who approves the piece at the customer"),
+    offer: z.string().optional().describe("The offer, for formats that ask for one"),
+    cta: z.string().optional().describe("The call to action"),
+    writer_approved: approved("exactly these changes to the brief"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+}, ({ piece, writer_approved: _approved, ...a }) => run((c) => updateBrief(c, piece, a, ctx.clientId)));
+
+server.registerTool("writ_reopen_step", {
+  title: "Go back to an earlier step",
+  description: "Opens the scope, the research or the outline of a piece again, with every step after it. Call it first without writer_approved: it then changes nothing, and says what going back affects. Tell the writer that, and on their yes call it again with writer_approved true. Nothing is deleted, but the steps have to be confirmed again.",
+  inputSchema: {
+    piece: z.string().describe("The piece code (SI-0012) or id"),
+    step: z.enum(REOPEN_STEPS).describe("The earliest step to open"),
+    writer_approved: z.boolean().optional().describe("True only after you told the writer what this affects and they said yes in this conversation. Leave it out the first time"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+}, ({ piece, step, writer_approved }) => run((c) => reopenStep(c, piece, step, writer_approved === true, ctx.clientId)));
+
 server.registerTool("writ_save_scope", {
   title: "Save a piece's scope draft",
   description: "Saves the scope draft: the one question the piece answers and the points it should include. Works only while the scope step is open. It does not confirm the scope.",
@@ -311,14 +342,14 @@ server.registerTool("writ_confirm_scope", {
 
 server.registerTool("writ_get_research", {
   title: "List a piece's research",
-  description: "The research items of a piece (or of one section when section_id is given): numbered, with statement, quote, source title and URL, type, status (unreviewed, approved, rejected) and whether the quote was checked. An item from one of the company's cards says whether it is internal: internal ones are never named or quoted in the text of a piece. Item ids are what writ_review_research and writ_use_research need.",
+  description: "The research items of a piece (or of one section when section_id is given): numbered, with statement, quote, source title and URL, type, status (unreviewed, approved, rejected) and whether the quote was checked (quote_status; quote_check says found, not_found or page_unread when Writ looked for it on the page). An item from one of the company's cards says whether it is internal: internal ones are never named or quoted in the text of a piece. Item ids are what writ_review_research and writ_use_research need.",
   inputSchema: { piece: z.string().describe("The piece code (SI-0012) or id"), section_id: z.string().optional().describe("Give it to list that section's own research") },
   annotations: { readOnlyHint: true },
 }, ({ piece, section_id }) => run(async (c) => { await noteReadPiece(c, ctx.clientId, piece, ["research"]); return getResearch(c, piece, section_id); }));
 
 server.registerTool("writ_add_research", {
   title: "Save research you found",
-  description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. A finding comes from a page (url), from one of the company's cards (card_id: Writ takes the words from the card itself) or from a library source (source_id: Writ looks for the quote in the saved text). Give exactly one of the three. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). A source that the writer has seen and agreed to is saved as approved with approved_by_writer: that also works while a section is being written, and for a link the writer gives in a format without web search. Quotes from pages are NOT checked, so they must be copied exactly from the source. The writer decides which items to approve.",
+  description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. A finding comes from a page (url), from one of the company's cards (card_id: Writ takes the words from the card itself) or from a library source (source_id: Writ looks for the quote in the saved text). Give exactly one of the three. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). A source that the writer has seen and agreed to is saved as approved with approved_by_writer: that also works while a section is being written, and for a link the writer gives in a format without web search. Copy each quote exactly, as one unbroken passage: Writ then looks for it on the page of the link, and the answer says for each one whether it was found (quotes). This can take up to 40 seconds. The writer decides which items to approve.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     findings: z.array(z.object({
@@ -338,7 +369,22 @@ server.registerTool("writ_add_research", {
     approved_by_writer: z.boolean().optional().describe("True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-}, ({ piece, findings, section_id, auto, gap, approved_by_writer }) => run((c) => lockedPiece(c, piece, "research", () => addResearch(c, piece, findings, section_id, auto, gap, approved_by_writer === true), { append: true })));
+}, ({ piece, findings, section_id, auto, gap, approved_by_writer }) => run((c) => lockedPiece(c, piece, "research", () => addCheckedResearch(c, piece, findings, section_id, auto, gap, approved_by_writer === true), { append: true })));
+
+server.registerTool("writ_check_quotes", {
+  title: "Check quotes against their pages",
+  description: "Looks for the quotes of research items on the pages they come from, and stores the result: found, not_found, or page_unread when Writ cannot read the page. writ_add_research does this by itself, so use this to check again, or to correct a quote: send the exact words from the page in corrections. Without items it takes up to 20 quotes that were not found yet. Found means that the words are on the page, not that the statement is right. Cards and quotes from a library source's saved text are checked in another way.",
+  inputSchema: {
+    piece: z.string().describe("The piece code (SI-0012) or id"),
+    items: z.array(z.string()).max(20).optional().describe("Research item ids from writ_get_research"),
+    corrections: z.array(z.object({
+      item: z.string().describe("The research item id"),
+      quote: z.string().max(2000).describe("The exact words from the page, as one unbroken passage"),
+    })).max(20).optional().describe("Quotes to replace before the check"),
+    writer_approved: z.boolean().optional().describe("Needed to correct the quote of an approved item: true only after the writer saw the corrected quote and said yes in this conversation"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+}, ({ piece, ...a }) => run((c) => checkQuotes(c, piece, a, ctx.clientId)));
 
 server.registerTool("writ_review_research", {
   title: "Record the writer's decisions on research items",
@@ -363,7 +409,7 @@ server.registerTool("writ_complete_research", {
 
 server.registerTool("writ_save_outline", {
   title: "Save a piece's outline draft",
-  description: "Saves the outline: the sections in order, each with a specific heading, a line of direction, and the numbers of the scope points it serves. Replaces the sections already saved (keep a section's id to keep its work). A post (workflow.outline is beats) has no sections: send beats instead, which replaces its beats and never touches its text. Works only while the outline step is open. It does not confirm the outline, and it reports any scope point no section serves.",
+  description: "Saves the outline: the sections in order, each with a specific heading, a line of direction, and the numbers of the scope points it serves. Replaces the sections already saved (keep a section's id to keep its work). A section with text or research that is left out would be deleted for good, so that is refused without the writer's yes (remove_sections). A post (workflow.outline is beats) has no sections: send beats instead, which replaces its beats and never touches its text. Works only while the outline step is open. It does not confirm the outline, and it reports any scope point no section serves.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     sections: z.array(z.object({
@@ -374,13 +420,14 @@ server.registerTool("writ_save_outline", {
       level: z.number().int().min(2).max(3).optional().describe("2 for a main heading (H2), 3 for a sub-heading (H3) under the main heading above it. Omit to keep a section's level (a new one is a main heading). Sub-headings are only for formats with a free outline, and a sub-heading has no scope points"),
       depth: z.enum(["short", "standard", "deep"]).optional().describe("No longer used, and ignored"),
     })).optional().describe("1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats"),
+    remove_sections: z.boolean().optional().describe("True only after the writer agreed to delete the sections that this outline leaves out, with their text and research"),
     beats: z.array(z.object({
       name: z.string().max(60).describe("One to three words, such as Hook or Proof. A label for the writer: it never appears in the post"),
       line: z.string().max(300).optional().describe("One line: what goes there"),
     })).max(8).optional().describe("Only when workflow.outline is \"beats\": 1 to 8 beats in order, usually 3 to 6"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-}, ({ piece, sections, beats }) => run((c) => lockedOutline(c, piece, () => saveOutline(c, piece, sections, beats))));
+}, ({ piece, sections, beats, remove_sections }) => run((c) => lockedOutline(c, piece, () => saveOutline(c, piece, sections, beats, remove_sections === true))));
 
 server.registerTool("writ_confirm_outline", {
   title: "Confirm a piece's outline",

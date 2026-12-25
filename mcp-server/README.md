@@ -16,22 +16,25 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_get_setup` | Where the writer stands: their companies, each with its formats, how much of the house file is filled in (and whether it is ready), and its piece count. An empty list means a brand-new writer |
 | `writ_create_company` | Creates the writer's company through Writ's `create_company` (they become its owner; only a client owner, or an owner or editor in the client, can add one). A company can't be deleted from here, so the name is confirmed first |
 | `writ_add_formats` | Switches on Writ's standard formats for a company (blog, LinkedIn, case study, carousels, scripts, newsletter and more), each with its workflow recipe. Skips formats it already has. Style profiles start empty |
-| `writ_get_context_documents` | The text of the house-file documents: ICP, core voice, positioning, strategy notes |
+| `writ_get_context_documents` | The text of the house-file documents: ICP, core voice, positioning, strategy notes. Lists the style profiles, and gives the text of one |
 | `writ_search_material` | Searches the company's own material by words: finished pieces, cards, the house file, approved research, the library. Marks what comes from an internal card |
 | `writ_list_knowledge` | Lists cards, voice rules or library sources with their ids |
 | `writ_get_source` | The saved text of one library source, in parts |
 | `writ_save_cards` | Adds 1 to 15 insight or data cards, or corrects cards by id. Internal unless told otherwise |
 | `writ_save_voice_rules` | Adds, corrects or removes voice rules, only from the writer's own words |
 | `writ_save_source` | Puts a link (Writ reads the page) or a text in the library, sets its tags, or takes it out. Needs the `knowledge` migration |
-| `writ_save_context_document` | Saves one house-file document as Markdown. Refuses to replace existing text unless the writer agreed |
+| `writ_save_context_document` | Saves one house-file document, or a format's style profile, as Markdown. Refuses to replace existing text unless the writer agreed |
 | `writ_start_piece` | Creates a new piece through Writ's `create_piece` (Writ assigns the code). A real change: only after the writer confirms the brief |
+| `writ_update_brief` | Changes the brief after the start. Not while the outline is confirmed. Needs the `planning` migration |
+| `writ_reopen_step` | Goes back to the scope, research or outline. Says what it affects first. Needs the `planning` migration |
 | `writ_save_scope` | Saves the scope draft: the one reader question and the points. Only while the scope step is open |
 | `writ_confirm_scope` | Confirms the scope through Writ's `confirm_contract`, which moves the piece to research |
 | `writ_get_research` | A piece's (or one section's) research items, with ids, status, sources and whether the quote was checked |
-| `writ_add_research` | Saves findings from the web, from cards (`card_id`) or from the library (`source_id`) as unreviewed items (quotes are **not** checked against the pages). Needs the `add_research_findings` migration in Writ |
+| `writ_add_research` | Saves findings from the web, from cards (`card_id`) or from the library (`source_id`) as unreviewed items and has Writ look for each quote on its page. Needs the `add_research_findings` and `planning` migrations and the `check-quotes` function |
+| `writ_check_quotes` | Checks quotes against their pages again, or corrects a quote. Needs the `planning` migration and the `check-quotes` function |
 | `writ_review_research` | Records the writer's approve / reject decisions, through Writ's `review_item` |
 | `writ_complete_research` | Finishes the research step through Writ's `complete_piece_research` (moves the piece to the outline) |
-| `writ_save_outline` | Saves the outline draft (headings, a line of direction, which scope points each serves). Open outlines only |
+| `writ_save_outline` | Saves the outline draft (headings, a line of direction, which scope points each serves). Open outlines only. Refuses to delete sections with text or research without the writer's yes. Needs the `planning` migration |
 | `writ_confirm_outline` | Confirms the outline through Writ's `confirm_outline` (moves the piece to writing) |
 | `writ_use_research` | Copies approved piece research into a section so its points can cite it |
 | `writ_save_section_points` | Saves a section's talking points, then has Writ finish the section's research and confirm its brief so it is ready to draft |

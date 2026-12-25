@@ -19,6 +19,13 @@ export const fetchUrlBody = z.object({
   url: str(2000),
 });
 
+export const checkQuotesBody = z.object({
+  piece_id: id,
+  items: z.array(id).max(20).nullish(),
+  /** How much time the caller has left for this call. */
+  seconds: z.number().min(0).max(40).nullish(),
+});
+
 export const publishBody = z.object({
   action: z.enum(["save_target", "remove_target", "wordpress_draft"]).nullish(),
   company_id: id,

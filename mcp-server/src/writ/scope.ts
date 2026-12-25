@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { WritError, must, type PieceRow } from "./core.js";
 import { findPiece } from "./read.js";
-import { getSetup, pickCompany, workflowOf } from "./setup.js";
+import { getSetup, pickCompany, pickFormat, workflowOf } from "./setup.js";
 
 /** A short format (recipe contract mode "lite") allows two points in the scope; every other format allows seven. */
 const maxScopePoints = (piece: Pick<PieceRow, "recipe">) => (piece.recipe?.contract?.mode === "lite" ? 2 : 7);
@@ -23,12 +23,7 @@ export async function startPiece(db: SupabaseClient, a: {
   }
   let formatId: string | null = null;
   if (a.format !== undefined) {
-    const f = a.format.trim().toLowerCase();
-    if (!f) throw new WritError("The format is blank. Name one, or leave it out to use the default workflow.");
-    const hits = co.formats.filter((x) => x.id === f || x.name.toLowerCase() === f);
-    if (!hits.length) throw new WritError(`That format does not exist for ${co.company}. Formats: ${co.formats.map((x) => x.name).join(", ") || "none"}.`);
-    if (hits.length > 1) throw new WritError(`More than one format is called "${a.format.trim()}" for ${co.company}. Use the id from writ_list_formats.`);
-    formatId = hits[0].id;
+    formatId = pickFormat(co, a.format).id;
   }
   const r = await db.rpc("create_piece", {
     target_company: co.company_id, piece_title: title, piece_topic: a.topic.trim(), keyword: a.keyword?.trim() ?? "",
@@ -48,15 +43,22 @@ export async function startPiece(db: SupabaseClient, a: {
 /** Saves the scope draft: one reader question and the points the piece should include. Allowed only while the scope is open. */
 export async function saveScope(db: SupabaseClient, ref: string, coreQuestion: string, points: string[]) {
   const piece = await findPiece(db, ref);
-  if (piece.stage !== "contract") throw new WritError(`The scope is not open (this piece is at ${piece.stage}). Reopen it in Writ to change it.`);
+  if (piece.stage !== "contract") throw new WritError(`The scope is not open (this piece is at ${piece.stage}). To change it, go back with writ_reopen_step, on the writer's yes.`);
   const question = coreQuestion.trim();
   if (!question || question.length > 500) throw new WritError("The core question must be 1 to 500 characters.");
   const clean = points.map((p) => p.trim()).filter(Boolean);
   const max = maxScopePoints(piece);
   if (clean.length < 1 || clean.length > max) throw new WritError(`Give 1 to ${max} points for this format.`);
   if (clean.some((p) => p.length > 300)) throw new WritError("Each point must be 300 characters or fewer.");
-  const used = new Set<string>();
+  // A point with the same words keeps its id: the sections of an outline that is there already are linked to it.
+  const before = await db.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();
+  if (before.error) throw new WritError(`Could not read the scope: ${before.error.message}`);
+  const old = [...((before.data as { expectations?: { id: string; text: string }[] } | null)?.expectations ?? [])];
+  const wordsOf = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+  const used = new Set<string>(old.map((e) => e.id));
   const expectations = clean.map((text) => {
+    const same = old.findIndex((e) => wordsOf(e.text) === wordsOf(text));
+    if (same >= 0) return { id: old.splice(same, 1)[0].id, text };
     let id = Math.random().toString(36).slice(2, 9);
     while (used.has(id)) id = Math.random().toString(36).slice(2, 9);
     used.add(id);
@@ -65,7 +67,12 @@ export async function saveScope(db: SupabaseClient, ref: string, coreQuestion: s
   const r = await db.from("piece_contracts").update({ core_question: question, expectations }).eq("piece_id", piece.id).select("piece_id");
   must(r, "Could not save the scope");
   if (!r.data?.length) throw new WritError("Could not save the scope: no access to this piece.");
-  return { saved: true, code: piece.code, core_question: question, points: clean, confirmed: false, note: "Saved as a draft. It is not confirmed until the writer approves it." };
+  // What is left in `old` is gone from the scope.
+  const gone = new Set(old.map((e) => e.id));
+  const sections = gone.size ? await db.from("piece_sections").select("heading, expectation_ids").eq("piece_id", piece.id) : null;
+  const lost = ((sections?.data ?? []) as { heading: string; expectation_ids: string[] | null }[]).filter((s) => s.expectation_ids?.some((id) => gone.has(id))).map((s) => s.heading);
+  return { saved: true, code: piece.code, core_question: question, points: clean, confirmed: false,
+    ...(lost.length ? { sections_that_lost_a_point: lost } : {}), note: "Saved as a draft. It is not confirmed until the writer approves it." };
 }
 
 /** Confirms the scope through Writ's own function, which checks it and moves the piece on to research. */
