@@ -15,6 +15,7 @@ describe("timesIn", () => {
     ["with one of its two signs", "Let it **release an order** now.", "it **release an", 1],
     ["cut after a sign", "Let it **release an order**, now.", "an order**, now", 1],
     ["with a link", "See [the rule](https://a.example/x) first.", "See [the rule](https://a.example/x) first", 1],
+    ["with an email link", "Write to [jo@x.example](mailto:jo@x.example) today.", "Write to jo@x.example today.", 1],
     ["escaped by the editor", "Use snake\\_case &lt;now&gt;.", "Use snake_case <now>.", 1],
     ["in a list item", "- One owner\n- Two rules", "- Two rules", 1],
     ["over two items", "- One owner\n- Two rules", "One owner\n- Two rules", 1],

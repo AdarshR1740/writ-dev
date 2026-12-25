@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Editor } from "@tiptap/react";
-import { RichEditor } from "./RichEditor";
+import { RichEditor, type RichEditorHandle } from "./RichEditor";
 
 afterEach(cleanup);
 
@@ -318,5 +318,31 @@ describe("Loading text", () => {
     e.show("Hi");
     expect(e.dom.editor.state.selection.from).toBe(3);
     expect(e.onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("Marks from the checks", () => {
+  const marks = [{ id: "fact 0", kind: "fact" as const, passage: "Alpha beta", tip: "Facts: wrong." }];
+  const drawn = () => [...document.querySelectorAll(".flag-mark")].map((e) => e.textContent).join("");
+
+  it("shows them, also in a locked text, takes them away, and never counts them as an edit", () => {
+    const onChange = vi.fn();
+    const view = (list: typeof marks, readOnly = false) => <RichEditor value="**Alpha** beta." onChange={onChange} label="Text" marks={list} readOnly={readOnly} />;
+    const { rerender } = render(view(marks));
+    expect(drawn()).toBe("Alpha beta");
+    rerender(view([...marks], true));
+    expect(drawn()).toBe("Alpha beta");
+    rerender(view([]));
+    expect(drawn()).toBe("");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("puts another passage in place through its handle, and gives the new text out once", () => {
+    const onChange = vi.fn();
+    const handle = { current: null as RichEditorHandle | null };
+    render(<RichEditor value="Alpha beta." onChange={onChange} label="Text" marks={marks} handleRef={handle} />);
+    act(() => { expect(handle.current!.replace("Alpha beta", "Alpha *gamma*")).toBe(true); });
+    expect(onChange.mock.calls).toEqual([["Alpha *gamma*."]]);
+    expect(drawn()).toBe("");
   });
 });

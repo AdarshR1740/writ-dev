@@ -1,3 +1,4 @@
+import { type FlagMark } from "./flagMarks";
 import { timesIn } from "./passages";
 import { type Recipe } from "./recipes";
 import { type CheckResult, type FactFlag, type ProseFlag, type Section } from "./types";
@@ -74,6 +75,21 @@ function openCount(name: CheckName, section: Section, text: string, fixes?: Gram
 /** How many flags of a section are still to look at. Grammar suggestions are not stored, so only the open section has them. */
 export const toLookAt = (section: Section, text: string, recipe: Recipe, fixes?: GrammarFix[] | null): number =>
   checksOn(recipe).reduce((n, name) => n + openCount(name, section, text, fixes), 0);
+
+/** Names a flag, for its mark in the text and its "Show in text". */
+export const fixId = (f: GrammarFix) => `grammar ${f.original} ${f.replacement}`;
+export const flagId = (kind: "fact" | "prose", index: number) => `${kind} ${index}`;
+
+/** The passages to mark in the text: every open flag that quotes one. */
+export function marksFor(section: Section, text: string, recipe: Recipe, fixes: GrammarFix[] | null): FlagMark[] {
+  const on = checksOn(recipe);
+  const mark = (kind: FlagMark["kind"], id: string, passage: string, issue: string): FlagMark => ({ id, kind, passage, tip: `${CHECK_NAMES[kind]}: ${issue}` });
+  return [
+    ...(on.includes("grammar") ? openFixes(fixes, text).map((f) => mark("grammar", fixId(f), f.original, f.reason)) : []),
+    ...(on.includes("fact") ? openFactFlags(section).map((f) => mark("fact", flagId("fact", f.index), f.sentence, f.issue)) : []),
+    ...(on.includes("prose") ? openProseFlags(section, text).map((f) => mark("prose", flagId("prose", f.index), f.original, f.issue)) : []),
+  ];
+}
 
 /** One check of a section, against the text as it is on screen. */
 export interface CheckNow {

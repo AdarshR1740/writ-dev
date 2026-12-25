@@ -1066,6 +1066,12 @@ ol.points-list p { margin: 0; }
 .rich-find label > span { width: 92px; }
 .rich-find input { width: 200px; padding: 5px 10px; }
 .rich-find-count { min-width: 72px; color: var(--muted); }
+/* Passages that the checks found. The kinds differ in shape, not only in colour. Each uses another property, so that two on the
+   same words both show: the editor then puts both classes on one element. */
+.flag-mark.grammar { text-decoration: underline wavy var(--del-ink) 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.flag-mark.fact { box-shadow: 0 2px 0 var(--flag); }
+.flag-mark.prose { border-bottom: 2px dotted var(--pencil); }
+.flag-mark.shown { background: var(--flag-soft); }
 .find-match { background: var(--flag-soft); box-shadow: 0 1px 0 var(--flag); }
 .find-match.current { outline: 2px solid var(--flag); border-radius: 2px; }
 .more-menu-list.rich-table-menu { right: auto; min-width: 0; width: max-content; padding: 10px; gap: 6px; text-align: center; }
@@ -1369,6 +1375,8 @@ textarea.outline-direction { min-height: 0; padding: 7px 10px; resize: none; }
 
 /* ---------- Writing: the section list, the editor and what is under it ---------- */
 .writing-wrap { display: grid; gap: 16px; }
+/* The editor's toolbar has the top of the window here, so the step tabs and the bar of a narrow window scroll away. */
+.main:has(.writing) .stages, .shell:has(.writing) .mobile-bar { position: static; }
 .writing { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; }
 .writing.folded { grid-template-columns: 46px minmax(0, 1fr); }
 .writing.single { grid-template-columns: minmax(0, 1fr); }

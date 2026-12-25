@@ -7,29 +7,41 @@ import { parseBlocks, parseInline, type Block, type Inline } from "./sectionMark
  */
 export class Words {
   text = "";
+  /** The same characters, with the quote marks as they are in the source. */
+  raw = "";
   /** The place of each character in the source, for a source that has places. */
   at: number[] = [];
+  /** Nothing yet, or the last character is a space. */
+  private open = true;
   /** Adds text. Any run of spaces and line breaks counts as one space, and curved quotes as straight ones. */
   add(text: string, from = 0) {
     for (let i = 0; i < text.length; i += 1) {
-      const c = /\s/.test(text[i]) ? " " : text[i].replace(/[‘’]/, "'").replace(/[“”]/, '"');
-      if (c === " " && (!this.text || this.text.endsWith(" "))) continue;
-      this.text += c;
+      const raw = /\s/.test(text[i]) ? " " : text[i];
+      if (raw === " " && this.open) continue;
+      this.open = raw === " ";
+      this.raw += raw;
+      this.text += raw.replace(/[‘’]/, "'").replace(/[“”]/, '"');
       this.at.push(from + i);
     }
   }
 }
 
-const inlineText = (nodes: Inline[]): string => nodes.map((n) => (n.kind === "text" ? n.text : inlineText(n.children))).join("");
+/** The reader knows only web links. The editor also makes links to an email address, say: of those, the words count. */
+const wordsOfOtherLinks = (markdown: string) => markdown.replace(/(?<!\\)\[((?:\\.|[^[\]\\\n])+)\]\((?!https?:)[^()\s]+\)/g, "$1");
+/** Inline Markdown, for its words. */
+export const parseWords = (markdown: string): Inline[] => parseInline(wordsOfOtherLinks(markdown));
+
+export const inlineText = (nodes: Inline[]): string => nodes.map((n) => (n.kind === "text" ? n.text : inlineText(n.children))).join("");
 const blockText = (b: Block): string => {
   switch (b.kind) {
     case "ul": case "ol": return b.items.map((item) => item.map(blockText).join(" ")).join(" ");
     case "quote": return b.blocks.map(blockText).join(" ");
-    case "table": return b.rows.map((r) => r.map((c) => inlineText(parseInline(c))).join(" ")).join(" ");
-    default: return inlineText(parseInline(b.text));
+    case "table": return b.rows.map((r) => r.map((c) => inlineText(parseWords(c))).join(" ")).join(" ");
+    default: return inlineText(parseWords(b.text));
   }
 };
-const tidy = (text: string) => { const w = new Words(); w.add(text); return w.text.trim(); };
+/** Text as one line of words, with its own quote marks when `raw` is set. */
+export const tidy = (text: string, raw = false) => { const w = new Words(); w.add(text); return (raw ? w.raw : w.text).trim(); };
 
 // Each check asks for the words of the same text several times while the writer types.
 const known = new Map<string, string>();
@@ -45,22 +57,25 @@ export function wordsOf(markdown: string): string {
 }
 
 /** For a passage cut in the middle of a bold phrase or a table row: without the signs that lost their other half. */
-const stripSigns = (passage: string) => passage.replace(/\*+|~~|<\/?(?:u|em|strong|s)>/g, "").replace(/\|/g, " ");
+export const stripSigns = (passage: string) => passage.replace(/\*+|~~|<\/?(?:u|em|strong|s)>/g, "").replace(/\|/g, " ");
 /** "2026. Then" is a year, not the start of a list: without this, the year would not be looked for. */
-const keepYear = (passage: string) => passage.replace(/^(\s*\d{3,})([.)])/, "$1\\$2");
+export const keepYear = (passage: string) => passage.replace(/^(\s*\d{3,})([.)])/, "$1\\$2");
 
+/** How a passage was read when it was found: as one line, without the list or quote it is in, or without half signs too. */
+export type Reading = "line" | "block" | "bare";
 /** The words to look for, best first. */
-const readings = (passage: string): string[] => [...new Set([
-  tidy(inlineText(parseInline(passage))),
-  wordsOf(keepYear(passage)),
-  wordsOf(stripSigns(keepYear(passage))),
-])].filter(Boolean);
+const readings = (passage: string): [Reading, string][] => [
+  ["line", tidy(inlineText(parseWords(passage)))],
+  ["block", wordsOf(keepYear(passage))],
+  ["bare", wordsOf(stripSigns(keepYear(passage)))],
+];
 
 /** Every place of a passage in the words of a text, first to last. */
-export function findPassage(words: string, passage: string): { from: number; to: number }[] {
-  for (const reading of readings(passage)) {
+export function findPassage(words: string, passage: string): { from: number; to: number; reading: Reading }[] {
+  for (const [reading, look] of readings(passage)) {
+    if (!look) continue;
     const found = [];
-    for (let i = words.indexOf(reading); i >= 0; i = words.indexOf(reading, i + 1)) found.push({ from: i, to: i + reading.length });
+    for (let i = words.indexOf(look); i >= 0; i = words.indexOf(look, i + 1)) found.push({ from: i, to: i + look.length, reading });
     if (found.length > 0) return found;
   }
   return [];

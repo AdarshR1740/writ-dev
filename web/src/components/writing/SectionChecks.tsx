@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { type ProseFlag } from "../../lib/types";
-import { CHECK_NAMES, checkLabel, needsRun, openFactFlags, openFixes, openProseFlags, scopeResults, type CheckName, type CheckNow } from "../../lib/checkFlags";
+import { CHECK_NAMES, checkLabel, fixId, flagId, needsRun, openFactFlags, openFixes, openProseFlags, scopeResults, type CheckName, type CheckNow } from "../../lib/checkFlags";
+import { type RichEditorHandle } from "../RichEditor";
 import { ErrorText, SourceRef, StopNotice } from "../ui";
 import { ContractResults } from "./ContractResults";
 import { timesIn } from "../../lib/passages";
@@ -29,9 +30,10 @@ const NOTHING_FOUND: Record<CheckName, string> = {
 };
 
 /** The checks under the text: one label for each, and the details of the one that is open. They only advise. */
-export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, open, onOpen, number, onSource }: {
+export function SectionChecks({ text, editor, now, checks, ignores, lockedOut, open, onOpen, number, onSource }: {
   text: string;
-  setText: (text: string) => void;
+  /** The editor above, to show a passage and to put another in its place. */
+  editor: RefObject<RichEditorHandle | null>;
   /** The checks that the format has on, as they are now. */
   now: CheckNow[];
   checks: ReturnType<typeof useChecks>;
@@ -46,7 +48,7 @@ export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, 
 }) {
   const { run, failed, fixes, setFixes } = checks;
   const { section, ignore } = ignores;
-  const start = (names: CheckName[], all?: boolean) => { ignores.clear(); void checks.start(names, all); };
+  const start = (names: CheckName[], all?: boolean) => { setStuck(false); ignores.clear(); void checks.start(names, all); };
   const id = useId();
   const [shown, setShown] = useState<CheckName | null>(() => now.find((c) => c.open > 0)?.name ?? null);
   const card = useRef<HTMLElement>(null);
@@ -75,6 +77,14 @@ export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, 
     if (running) { ranOnce.current = true; focusOn(".checks-main"); }
     else if (ranOnce.current) focusOn(".checks-main:not(:disabled)", ".checks-fold");
   }, [running]);
+
+  const [stuck, setStuck] = useState(false);
+  /** Puts the suggested words in the text. Says so when that can't be done, and the flag stays. */
+  const accept = (at: number, f: { original: string; replacement: string }, then?: () => void) => settle(at, () => {
+    const done = editor.current?.replace(f.original, f.replacement) ?? false;
+    setStuck(!done);
+    if (done) then?.();
+  });
 
   if (now.length === 0) return null;
   const off = lockedOut ? "Someone else is editing this section" : !text.trim() ? "Write something first" : null;
@@ -108,7 +118,7 @@ export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, 
         <div id={`${id}-details`} className="check-details" hidden={!current}>{current && detailsOf(current)}</div>
       </div>
       <ErrorText>{checks.error ?? ignores.problem}</ErrorText>
-      <StopNotice>{checks.notice ?? ignores.note}</StopNotice>
+      <StopNotice>{checks.notice ?? ignores.note ?? (stuck && "This change can't be made for you here. Change the text yourself, or ignore the flag.")}</StopNotice>
     </section>
   );
 
@@ -144,11 +154,16 @@ export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, 
     );
   }
 
+  function showButton(flag: string, gone = false) {
+    return <button type="button" className="btn btn-quiet btn-small" disabled={gone} onClick={() => editor.current?.showFlag(flag)}>Show in text</button>;
+  }
+
   function flagsOf({ name, state }: CheckNow) {
     const list = (rows: ReactNode[]) => rows.length > 0 && <ul className="check-flags">{rows}</ul>;
     if (name === "grammar") return list(openFixes(fixes, text).map((f, i) => (
       <Flag key={`${i}${f.original}`} words={<><del>{f.original}</del> → <ins>{f.replacement}</ins></>} issue={f.reason}>
-        <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => settle(i, () => { setText(text.replace(f.original, () => f.replacement)); setFixes(fixes!.filter((x) => x !== f)); })}>Accept</button>
+        <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => accept(i, f, () => setFixes(fixes!.filter((x) => x !== f)))}>Accept</button>
+        {showButton(fixId(f))}
         <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => setFixes(fixes!.filter((x) => x !== f)))}>Ignore</button>
       </Flag>
     )));
@@ -160,13 +175,15 @@ export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, 
             {f.issue}{number(f.item_id) > 0 && <> <SourceRef n={number(f.item_id)} onClick={() => onSource(f.item_id!)} /></>}
             {gone && <strong className="check-gone">{state === "current" ? "This sentence could not be found in the text." : "You changed this sentence. Run Facts again."}</strong>}
           </>}>
+          {showButton(flagId("fact", f.index), gone)}
           <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => void ignore("fact_check", f.index, true))}>Ignore</button>
         </Flag>
       );
     }));
     return list(openProseFlags(section, text).map((f, i) => (
       <Flag key={f.index} tag={PROSE_LABEL[f.kind]} words={f.replacement ? <><del>{f.original}</del> → <ins>{f.replacement}</ins></> : <q>{f.original}</q>} issue={f.issue}>
-        {f.replacement && <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => settle(i, () => setText(text.replace(f.original, () => f.replacement)))}>Accept</button>}
+        {f.replacement && <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => accept(i, f)}>Accept</button>}
+        {showButton(flagId("prose", f.index))}
         <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => void ignore("prose_check", f.index, true))}>Ignore</button>
       </Flag>
     )));

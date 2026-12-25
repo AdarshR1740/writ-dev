@@ -5,6 +5,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { Selection } from "@tiptap/pm/state";
 import { richExtensions } from "../lib/richExtensions";
 import { closeFind, FindReplace, findStatus, openFind, replaceAll, replaceCurrent, setFindQuery, stepFind } from "../lib/findReplace";
+import { FlagMarks, replacePassage, setFlagMarks, showFlag, type FlagMark } from "../lib/flagMarks";
 import type { HeadingLevel } from "../lib/headingRule";
 
 /**
@@ -19,6 +20,10 @@ export interface RichEditorHandle {
   selection: () => string;
   /** The part of the text the cursor is in: from its heading to the next heading at the same or a higher level. */
   part: () => { title: string; markdown: string } | null;
+  /** Puts Markdown in place of a passage, as one step to undo. Says whether the passage was there. */
+  replace: (passage: string, replacement: string) => boolean;
+  /** Brings a marked passage to the middle of the window, and makes its mark stronger. */
+  showFlag: (id: string) => void;
 }
 
 /** A toolbar icon. Defined here, not inside the editor, so React doesn't remount it on every render. */
@@ -203,7 +208,9 @@ const headingsToText: Command = ({ state, tr, dispatch }) => {
 /** How much of the window, in pixels, the bars that stay on screen can cover at the top and the bottom. */
 const COVERED = { top: 110, bottom: 110, left: 0, right: 0 };
 
-export function RichEditor({ value, onChange, readOnly = false, paused = false, headings = [3, 4, 5], placeholder, label, status, handleRef }: {
+const NO_MARKS: FlagMark[] = [];
+
+export function RichEditor({ value, onChange, readOnly = false, paused = false, headings = [3, 4, 5], placeholder, label, status, marks = NO_MARKS, handleRef }: {
   /** The section's text, as Markdown. */
   value: string;
   onChange: (markdown: string) => void;
@@ -216,6 +223,8 @@ export function RichEditor({ value, onChange, readOnly = false, paused = false, 
   label: string;
   /** Whether the text is saved, shown at the end of the toolbar, which stays in view while the text scrolls. */
   status?: string;
+  /** The passages to underline, one for each open flag of the checks. */
+  marks?: FlagMark[];
   /** Lets the screen ask what is selected, or which part the cursor is in (for revising just that). */
   handleRef?: Ref<RichEditorHandle>;
 }) {
@@ -225,7 +234,7 @@ export function RichEditor({ value, onChange, readOnly = false, paused = false, 
   const [linkBox, setLinkBox] = useState<string | null>(null);
 
   const editor = useEditor({
-    extensions: [...richExtensions(), FindReplace, Markdown, Placeholder.configure({ placeholder: placeholder ?? "" })],
+    extensions: [...richExtensions(), FindReplace, FlagMarks, Markdown, Placeholder.configure({ placeholder: placeholder ?? "" })],
     content: value,
     contentType: "markdown",
     editable: !readOnly && !paused,
@@ -251,10 +260,16 @@ export function RichEditor({ value, onChange, readOnly = false, paused = false, 
     if (readOnly || paused) closeFind(editor);
   }, [editor, readOnly, paused]);
 
+  // The screen makes the list anew each time it is drawn. The marks are drawn again only when something in it is different.
+  const marked = JSON.stringify(marks);
+  useEffect(() => { if (editor) setFlagMarks(editor, marks); }, [editor, marked]);
+
   useImperativeHandle(handleRef, () => {
     const markdownOf = (nodes: unknown[]): string => editor?.markdown?.serialize({ type: "doc", content: nodes as never[] }).trim() ?? "";
     return {
       markdown: () => editor?.getMarkdown() ?? "",
+      replace: (passage, replacement) => Boolean(editor && replacePassage(editor, passage, replacement)),
+      showFlag: (id) => { if (editor) showFlag(editor, id); },
       selection: () => {
         if (!editor || editor.state.selection.empty) return "";
         const { from, to } = editor.state.selection;

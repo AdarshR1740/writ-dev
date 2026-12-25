@@ -8,9 +8,10 @@ import type { Contract, Piece, ResearchItem, Section } from "../lib/types";
 
 // The editor, the panels and the AI buttons have their own tests; here they are plain stand-ins.
 vi.mock("./RichEditor", () => ({
-  RichEditor: ({ value, onChange, label, readOnly, paused, status }: { value: string; onChange: (v: string) => void; label: string; readOnly?: boolean; paused?: boolean; status?: string }) => (
+  RichEditor: ({ value, onChange, label, readOnly, paused, status, marks }: { marks?: { id: string }[]; value: string; onChange: (v: string) => void; label: string; readOnly?: boolean; paused?: boolean; status?: string }) => (
     <>
       {!readOnly && <span data-testid="save-state">{status}</span>}
+      <span data-testid="marks">{marks?.map((m) => m.id).join()}</span>
       <textarea aria-label={label} value={value} readOnly={readOnly || paused} onChange={(e) => onChange(e.target.value)} />
     </>
   ),
@@ -673,7 +674,9 @@ describe("WritingStep", () => {
       const seen = vi.fn();
       Element.prototype.scrollIntoView = seen;
       render(<WritingStep piece={free()} onChanged={() => {}} />);
+      const marks = () => screen.getByTestId("marks").textContent;
       fireEvent.click(await screen.findByRole("button", { name: "2 to look at ↓" }));
+      expect(marks()).toBe("fact 0,fact 1");
       expect(seen).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
       const fold = () => button("Checks");
       fireEvent.click(fold());
@@ -685,6 +688,7 @@ describe("WritingStep", () => {
       render(<WritingStep piece={free()} onChanged={() => {}} />);
       await screen.findByLabelText("Section text");
       expect(screen.queryByText(/to look at/)).toBeNull();
+      expect(marks()).toBe("");
       expect(saveState()).toBeUndefined();
     });
 

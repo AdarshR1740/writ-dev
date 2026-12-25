@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { must, useLoad } from "../lib/useLoad";
@@ -36,6 +36,11 @@ export function PiecePage() {
     async () => must<{ status: string }[]>(await supabase.from("piece_sections").select("status").eq("piece_id", pieceId!)),
     [pieceId],
   );
+
+  // Brings the tab of the open step into view when another step opens. Not at any other time: the writer is reading further down.
+  const tabs = useRef<HTMLOListElement>(null);
+  const step = view ?? piece?.stage;
+  useEffect(() => { tabs.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [step]);
 
   if (error && piece?.id !== pieceId) return <ErrorText>{error}</ErrorText>;
   if (!piece) return <Loading />;
@@ -93,7 +98,7 @@ export function PiecePage() {
       )}
       {revising && <ReviseDialog piece={piece} onClose={() => setRevising(false)} />}
 
-      <ol className="stages" aria-label="Stages">
+      <ol className="stages" aria-label="Stages" ref={tabs}>
         {stages.map((s, i) => {
           // Sign-off and image prompts open alongside writing; sign-off shows what's still missing.
           const reachable = i <= current || ((s.key === "done" || s.key === "image") && piece.stage === "writing");
@@ -105,7 +110,6 @@ export function PiecePage() {
                 className={`stage ${state}${shown === s.key ? " shown" : ""}`}
                 disabled={state === "later" || (runBusy && s.key !== shown)}
                 aria-current={shown === s.key ? "step" : undefined}
-                ref={shown === s.key ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
                 onClick={() => {
                   if (s.key === shown) return;
                   const go = () => (leavingWriting.current ? leavingWriting.current(() => setView(s.key)) : setView(s.key));

@@ -42,10 +42,12 @@ const only = (check: keyof Recipe["checks"]) => recipe({ grammar: false, fact: f
 
 const save = vi.fn(async () => {});
 const onSource = vi.fn();
+const showFlag = vi.fn();
 /** Changes the section as the server would. The page loads it again after each check. */
 let server: Section;
 let loads = true;
 let hasLock = true;
+let canReplace = true;
 /** The database: it holds `server`, and refuses a write with this error. */
 let refusal: string | null = null;
 const database = () => fakeDb((q) => {
@@ -62,13 +64,18 @@ function Host({ rec, lockedOut = false }: { rec: Recipe; lockedOut?: boolean }) 
   const [s, setS] = useState(server);
   const [text, setText] = useState(s.content);
   const [open, setOpen] = useState(true);
+  // The editor has its own tests (flagMarks.test.ts). This one knows plain text only.
+  const editor = {
+    markdown: () => text, selection: () => "", part: () => null, showFlag,
+    replace: (passage: string, by: string) => { if (!canReplace || !text.includes(passage)) return false; setText(text.replace(passage, () => by)); return true; },
+  };
   const onChanged = async () => { if (loads) setS(server); return loads; };
   const checks = useChecks({ sectionId: s.id, written: false, save, onChanged });
   const ignores = useIgnores({ section: s, lock: { other: null, problem: null, takeOver: async () => {}, ensure: async () => hasLock }, inTurn: (run) => run(), onChanged });
   return (
     <>
       <textarea aria-label="text" value={text} onChange={(e) => setText(e.target.value)} />
-      <SectionChecks text={text} setText={setText} now={checksNow(ignores.section, text, rec, checks.fixes)} checks={checks} ignores={ignores}
+      <SectionChecks text={text} editor={{ current: editor }} now={checksNow(ignores.section, text, rec, checks.fixes)} checks={checks} ignores={ignores}
         lockedOut={lockedOut} open={open} onOpen={setOpen} number={(id) => (id ? 1 : 0)} onSource={onSource} />
     </>
   );
@@ -92,7 +99,7 @@ const refuse = async (e: Error) => {
 };
 const met = { ...ran, results: [{ expectation_id: "e1", text: "Explain", status: "met" as const, evidence: "", gap: "" }] };
 
-beforeEach(() => { ai.calls = []; loads = true; hasLock = true; refusal = null; database(); save.mockReset(); save.mockImplementation(async () => {}); onSource.mockReset(); });
+beforeEach(() => { ai.calls = []; loads = true; hasLock = true; canReplace = true; refusal = null; database(); save.mockReset(); save.mockImplementation(async () => {}); onSource.mockReset(); showFlag.mockReset(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("the card", () => {
@@ -319,10 +326,29 @@ describe("flags", () => {
     expect(document.activeElement!.closest("li")!.textContent).toContain("about a");
   });
 
+  it("keeps the flag and says so when the words can't be put in", () => {
+    canReplace = false;
+    show({ prose_check: { ...ran, flags: PROSE } }, only("prose"));
+    fireEvent.click(button("Accept"));
+    expect(screen.getByText(/^This change can't be made for you here/)).toBeTruthy();
+    expect(labels()).toEqual(["! Reads well · 2"]);
+  });
+
   it("shows the source of a fact flag", () => {
     show({ fact_check: { ...ran, flags: [FACT] } }, only("fact"));
     fireEvent.click(button("Source 1"));
     expect(onSource).toHaveBeenCalledWith("r1");
+  });
+
+  it("shows a passage in the text, but not one that is gone", () => {
+    show({ fact_check: { ...ran, flags: [FACT, { ...FACT, sentence: "Never written." }] }, prose_check: { ...ran, flags: PROSE } });
+    const buttons = () => screen.getAllByRole("button", { name: "Show in text" }) as HTMLButtonElement[];
+    fireEvent.click(buttons()[0]);
+    expect(showFlag).toHaveBeenLastCalledWith("fact 0");
+    expect(buttons()[1].disabled).toBe(true);
+    fireEvent.click(button("! Reads well · 2"));
+    fireEvent.click(buttons()[1]);
+    expect(showFlag).toHaveBeenLastCalledWith("prose 1");
   });
 
   it("puts a Reads well replacement in as written; a passage with none can only be ignored", () => {

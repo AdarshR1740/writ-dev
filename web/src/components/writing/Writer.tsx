@@ -20,7 +20,7 @@ import { SectionPanel } from "./SectionPanel";
 import { SectionAim, SectionHead, type SectionPlace } from "./SectionHead";
 import { SectionChecks } from "./SectionChecks";
 import { useDeleteSection } from "./useDeleteSection";
-import { checksNow, toLookAt } from "../../lib/checkFlags";
+import { checksNow, marksFor, toLookAt } from "../../lib/checkFlags";
 import { WriteLikeCard } from "../WriteLike";
 import { useChecks } from "./useChecks";
 import { useIgnores } from "./useIgnores";
@@ -217,7 +217,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
           <SectionAim section={section} owed={owed} showPoints={!panelOpen} />
         </div>
         {/* Paused while it is being marked written: letters typed then could not be saved any more. */}
-        <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} paused={busy} label="Section text" status={saveStatus} headings={rule.inside} handleRef={editorRef}
+        <RichEditor value={text} onChange={setText} readOnly={written || lockedOut} paused={busy} label="Section text" status={saveStatus} marks={written ? [] : marksFor(ignores.section, text, recipe, fixes)} headings={rule.inside} handleRef={editorRef}
           placeholder={recipe.outline.mode === "beats" ? "Write the post in your own words, from the beats and sources." : "Write this section in your own words, from the talking points and sources."} />
         <div className="writer-foot">
           <ErrorText>{error}</ErrorText>
@@ -249,7 +249,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
       <div className="writer-under">
       {!written && (
         <div ref={checksRef} className="scroll-stop">
-          <SectionChecks text={text} setText={setText} now={checksNow(ignores.section, text, recipe, fixes)} checks={checks} ignores={ignores}
+          <SectionChecks text={text} editor={editorRef} now={checksNow(ignores.section, text, recipe, fixes)} checks={checks} ignores={ignores}
             lockedOut={lockedOut} open={checksOpen} onOpen={setChecksOpen} number={number} onSource={showSource} />
         </div>
       )}
