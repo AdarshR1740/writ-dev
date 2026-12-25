@@ -165,6 +165,8 @@ async function savePoints(
     const { data: copy, error } = await admin.from("research_items").insert({
       company_id: src.company_id, piece_id: src.piece_id, scope: "section", section_key: section.id, source_id: src.source_id,
       card_id: src.card_id, statement: src.statement, quote: src.quote, source_type: src.source_type, secondary: src.secondary,
+      // A copy keeps what is known about its quote. Without this it would say "cited", also for a quote that was not found.
+      quote_status: src.quote_status, quote_check: src.quote_check, quote_checked_at: src.quote_checked_at,
       status: "approved", edited: src.edited, reviewed_by: userId, reviewed_at: new Date().toISOString(),
     }).select("id").single();
     if (error) throw error;

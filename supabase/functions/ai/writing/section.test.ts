@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readReviseRequest, usableEdits } from "./section.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
-import { call, loadHandler, PIECE, post, SECTION, signIn, stubPublicNet, useFakeDb, USER } from "../../_shared/test-harness.ts";
+import { asked, call, loadHandler, PIECE, post, type Query, SECTION, signIn, stubPublicNet, useFakeDb, USER } from "../../_shared/test-harness.ts";
 import { openaiReply, world, writeOf } from "../../_shared/test-world.ts";
 
 const handler = await loadHandler(new URL("../index.ts", import.meta.url).href);
@@ -50,13 +50,14 @@ Deno.test("revise edits: sorted by position, overlaps dropped, and a part keeps 
   assert.deepEqual(part.map((e) => e.reason), ["inside"]);
 });
 
-async function writing(task: string, section: Record<string, unknown>, reply: unknown, opts: { mode?: string; under?: boolean; override?: string } = {}) {
+async function writing(task: string, section: Record<string, unknown>, reply: unknown, opts: { mode?: string; under?: boolean; override?: string; item?: Record<string, unknown> } = {}) {
   signIn(USER);
   const w = await world({
     provider: "openai", section: { status: "writing", ...section },
     piece: { stage: "writing", format_id: "f1", recipe: { outline: { mode: opts.mode ?? "free" }, writing: { ai_draft: true } } },
     tables: {
       formats: { name: "Video script", description: "" },
+      ...(opts.item ? { research_items: (q: Query) => (writeOf(q) ? undefined : { data: q.single ? opts.item : asked(q, "eq", "scope", "section") ? [] : [opts.item] }) } : {}),
       prompt_overrides: opts.override ? [{ prompt_key: "draft", text: opts.override }] : [],
       piece_sections: (q) => (writeOf(q) || q.single ? undefined : { data: [{ position: 1, level: 2, heading: "Why weekly" }, ...(opts.under ? [{ position: 2, level: 3, heading: "Under it" }] : [])] }),
     },
@@ -105,4 +106,13 @@ Deno.test("section_points: parts and extra parts are kept only when the section 
   // What the AI returns when the two fields are not asked for.
   const bare = await saved({ structure: null }, { titles: [], points: [{ point: "P", direction: "D", evidence: "", refs: [] }], thin: [] });
   assert.equal(bare.points[0].sub_section, "");
+});
+
+Deno.test("section_points: research that is copied into the section keeps what is known about its quote", async () => {
+  const item = { id: "r1", piece_id: PIECE, scope: "piece", statement: "Fact", quote: "invented words", source_type: "web", secondary: false, status: "approved", sources: { title: "S", url: "https://a.example/" },
+    quote_status: "unverified", quote_check: "not_found", quote_checked_at: "2026-12-25T00:00:00Z" };
+  const x = await writing("section_points", { structure: null }, { titles: [], points: [{ point: "P", direction: "D", evidence: "", refs: [1] }], thin: [] }, { item });
+  assert.equal(x.r.status, 200, JSON.stringify(x.r.body));
+  const copy = x.w.wrote("research_items", "insert")[0].row as Record<string, unknown>;
+  assert.deepEqual([copy.scope, copy.quote_status, copy.quote_check, copy.quote_checked_at], ["section", "unverified", "not_found", "2026-12-25T00:00:00Z"]);
 });

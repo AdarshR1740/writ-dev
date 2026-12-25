@@ -145,8 +145,10 @@ export type PageResult =
   | { ok: true; url: string; title: string; text: string; published: string }
   | { ok: false; paste: boolean; reason: string; redirect?: string | null };
 
-/** Fetch a public page as readable text. Never throws for site problems. */
-export async function fetchPage(raw: string): Promise<PageResult> {
+type Loaded = { ok: true; url: string; body: string; plain: boolean } | Extract<PageResult, { ok: false }>;
+
+/** Loads one public address, without following a redirect. Never throws for site problems. */
+async function load(raw: string, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES): Promise<Loaded> {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -161,8 +163,8 @@ export async function fetchPage(raw: string): Promise<PageResult> {
   let res: Response;
   try {
     res = await safeFetch(url, {
-      maxBytes: MAX_BYTES,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      maxBytes,
+      signal: AbortSignal.timeout(timeoutMs),
       headers: { "User-Agent": "Mozilla/5.0 (compatible; WriterBot/1.0)", Accept: "text/html,text/plain" },
     });
   } catch {
@@ -178,13 +180,45 @@ export async function fetchPage(raw: string): Promise<PageResult> {
     return { ok: false, paste: true, reason: "That address isn't a web page. Upload the file instead." };
   }
   const buf = new Uint8Array(await res.arrayBuffer());
-  if (buf.byteLength > MAX_BYTES) return { ok: false, paste: true, reason: "The page is too large to fetch. Paste the part you need." };
-  const html = new TextDecoder().decode(buf);
-  const page = type.includes("text/plain") ? { title: "", text: html.trim(), published: "" } : htmlToText(html);
-  if (page.text.length < 200) {
-    return { ok: false, paste: true, reason: "Couldn't find readable text on the page (it may need a browser to load). Paste the text instead." };
+  if (buf.byteLength > maxBytes) return { ok: false, paste: true, reason: "The page is too large to fetch. Paste the part you need." };
+  return { ok: true, url: url.toString(), body: new TextDecoder().decode(buf), plain: type.includes("text/plain") };
+}
+
+const NO_TEXT = { ok: false, paste: true, reason: "Couldn't find readable text on the page (it may need a browser to load). Paste the text instead." } as const;
+
+/** Fetch a public page as readable text. Never throws for site problems. */
+export async function fetchPage(raw: string): Promise<PageResult> {
+  const got = await load(raw);
+  if (!got.ok) return got;
+  const page = got.plain ? { title: "", text: got.body.trim(), published: "" } : htmlToText(got.body);
+  return page.text.length < 200 ? NO_TEXT : { ok: true, url: got.url, ...page };
+}
+
+/** The same site: with or without "www", and never from https back to http. */
+function sameSite(from: string, to: string): boolean {
+  const [a, b] = [new URL(from), new URL(to)];
+  const host = (u: URL) => u.hostname.toLowerCase().replace(/^www\./, "");
+  return host(a) === host(b) && a.port === b.port && (b.protocol === "https:" || b.protocol === a.protocol);
+}
+
+const MAX_REDIRECTS = 3;
+/** Less than for a source: several pages are read in one call. */
+const MAX_WORDS_BYTES = 2_000_000;
+
+/** All the words of a public page, to look for quotes in. Follows a redirect to the same site; each address is checked like the first. */
+export async function fetchWords(raw: string, deadline: number): Promise<{ ok: true; words: string } | { ok: false; reason: string }> {
+  let url = raw;
+  for (let hop = 0; ; hop += 1) {
+    const got = await load(url, Math.max(1, Math.min(TIMEOUT_MS, deadline - Date.now())), MAX_WORDS_BYTES);
+    if (got.ok) {
+      const words = got.plain ? got.body : htmlToWords(got.body);
+      return words.trim().length < 200 ? NO_TEXT : { ok: true, words };
+    }
+    if (!got.redirect) return got;
+    if (!sameSite(url, got.redirect)) return { ok: false, reason: "The address leads to another site." };
+    if (hop === MAX_REDIRECTS) return { ok: false, reason: "The address redirects too many times." };
+    url = got.redirect;
   }
-  return { ok: true, url: url.toString(), ...page };
 }
 
 /** Normalise text for quote matching: case, whitespace, quotes and dashes. As plain_text() in the database. */
