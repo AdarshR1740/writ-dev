@@ -48,6 +48,14 @@ describe("saveSectionDraft", () => {
     expect(r.became_section_text).toBe(false);
     expect(updates).toEqual([{ ai_draft: "Draft" }]);
   });
+  it("replaces the writer's text only after their yes, and still counts as started by AI", async () => {
+    const { db, updates } = fake({ ...base, content: "My own words" });
+    expect((await saveSectionDraft(db, ID, "Draft", true)).became_section_text).toBe(true);
+    expect(updates).toEqual([{ ai_draft: "Draft", content: "Draft" }]);
+    const busy = fake({ ...base, content: "My own words" }, undefined, { conflict: true });
+    await expect(saveSectionDraft(busy.db, ID, "Draft", true)).rejects.toThrow(/nothing was saved/);
+    expect(busy.updates).toHaveLength(1);
+  });
   it("takes ## headings only when the format is one section, and never a # heading", async () => {
     const one = { writing: { ai_draft: true }, outline: { mode: "off" } };
     const { db, updates } = fake(base, one);

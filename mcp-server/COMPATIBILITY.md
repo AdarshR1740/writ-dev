@@ -50,11 +50,16 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `complete_section_research` | `target_section` |
 | `confirm_brief` | `target_section, bullets` |
 | `outline_basis` | `target_piece` |
+| `complete_section` | `target_section` |
+| `piece_text_basis` | `target_piece` |
+| `is_editor` | `target` |
+| `record_customer_approval` | `target_piece, approver, note` |
+| `sign_off` | `target_piece, expected_basis` |
 | `add_answer_to_research` | `target_piece, card, item_quote` |
 
 It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`.
 
-**Migration dependency:** `writ_add_research` needs `20261127000000_add_research_findings.sql` in the Writ app repo (it is not committed there yet). Anyone whose Writ project lacks it gets a clear message, but nothing else is affected. `writ_save_alignment_check` needs `20261225000000_outline_alignment.sql` in the same way.
+**Migration dependency:** `writ_get_sign_off` and `writ_sign_off` need `20261226000000_finish_through_apps.sql`; `deploy.sh` applies it first. `writ_add_research` needs `20261127000000_add_research_findings.sql` in the Writ app repo (it is not committed there yet). Anyone whose Writ project lacks it gets a clear message, but nothing else is affected. `writ_save_alignment_check` needs `20261225000000_outline_alignment.sql` in the same way.
 
 **Fields the server writes in the app's own shapes** (`outline_alignment`, `seo_geo_final`, section checks, talking points): if the app changes one of these shapes, change the server in the same release, and keep reading the old shape.
 
@@ -106,8 +111,8 @@ One person (or one Claude) at a time works on each step of a piece. A lock is ta
 | `scope` | the scope (core question, points, confirming), the piece's setup (topic, goal, audience, format, recipe, brief) | `writ_save_scope`, `writ_confirm_scope` |
 | `research` | a piece's research items: adding, reviewing, finishing | `writ_add_research`, `writ_review_research`, `writ_complete_research`, `writ_use_research`, `writ_add_expert_answer` |
 | `outline` | sections' structure, title, keyword, the outline's alignment check, confirming | `writ_save_outline`, `writ_confirm_outline`, `writ_save_alignment_check` |
-| `section` | one section's text, heading, brief, points, and its grammar/fact/contract check results | `writ_save_section_draft`, `writ_save_section_points`, `writ_save_section_checks` |
-| `final` | the final check, the final SEO/GEO check, customer approval, final text, sign-off | `writ_save_final_checks` |
+| `section` | one section's text, heading, brief, points, and its grammar/fact/contract check results | `writ_save_section_draft`, `writ_save_section_points`, `writ_save_section_checks`, `writ_mark_sections` |
+| `final` | the final check, the final SEO/GEO check, customer approval, final text, sign-off | `writ_save_final_checks`, `writ_record_customer_approval`, `writ_sign_off` |
 
 **What changes for this server**
 - Those write tools can be **refused** while someone else holds the lock. The message says who is editing and what to do; nothing is saved. Their parameters and results are unchanged.

@@ -76,11 +76,15 @@ export async function getCheckInput(db: SupabaseClient, ref: string, sectionId?:
       scope_points_owed: owed.map((e) => ({ n: all.findIndex((x) => x.id === e.id) + 1, text: e.text })).map((e, i) => ({ n: i + 1, text: e.text })),
     };
   }
+  // Stands for exactly this text, so a result is never saved for text that changed. Read first: a change in between then makes the
+  // basis old, never the text. A database without it works as before.
+  const basis = await db.rpc("piece_text_basis", { target_piece: piece.id });
   const secs = must(await sectionRows(db, piece.id, "heading, content") as { data: unknown; error: { message: string } | null }, "Could not read the sections") as unknown as { heading: string; content: string; level?: number }[];
   const text = secs.map((x) => `${x.level === 3 ? "###" : "##"} ${x.heading}\n\n${x.content}`).join("\n\n");
   if (!secs.some((x) => x.content.trim())) throw new WritError("Nothing is written yet, so there is nothing to check.");
   const serp = must(await db.from("research_items").select("statement").eq("piece_id", piece.id).eq("source_type", "serp").eq("status", "approved"), "Could not read the research") as { statement: string }[];
   return {
+    ...(basis.error ? {} : { basis: basis.data as string }),
     code: piece.code, scope: "piece", enabled: { contract: enabled.contract && all.length > 0, seo: enabled.seo, geo: enabled.geo },
     title: piece.title, primary_keyword: piece.primary_keyword, reader_question: c.core_question ?? "",
     scope_points: all.map((e, i) => ({ n: i + 1, text: e.text })),
@@ -184,10 +188,17 @@ export type SeoGeoItem = { area: "seo" | "geo"; check: string; label?: string; s
 export async function saveFinalChecks(db: SupabaseClient, ref: string, a: {
   contract?: { results: ContractResult[] };
   seo_geo?: { checks: SeoGeoItem[]; meta_title?: string; meta_description?: string };
+  /** From getCheckInput: the text the checks ran on. */
+  basis?: string;
 }) {
   if (!a.contract && !a.seo_geo) throw new WritError("Give the contract results or the SEO/GEO checks.");
   const piece = await findPiece(db, ref);
   if (piece.stage !== "writing" && piece.stage !== "done") throw new WritError(`The final checks run once the piece is being written (this piece is at ${piece.stage}).`);
+  if (a.basis !== undefined) {
+    const now = await db.rpc("piece_text_basis", { target_piece: piece.id });
+    if (now.error) throw new WritError(`Could not compare the text: ${now.error.message}`);
+    if (now.data !== a.basis) throw new WritError("The text changed after you read it for the final checks. Nothing was saved. Read it again with writ_get_check_input and run the checks on the new text.");
+  }
   const on = enabledChecks(piece.recipe);
   const patch: Record<string, unknown> = {};
   const out: Record<string, unknown> = {};
@@ -197,7 +208,7 @@ export async function saveFinalChecks(db: SupabaseClient, ref: string, a: {
     const all = ((ct.data as { expectations?: { id: string; text: string }[] } | null)?.expectations) ?? [];
     if (!on.contract || !all.length) throw new WritError("The contract check is off for this format, or the piece has no scope points.");
     const results = contractResults(all, a.contract.results);
-    patch.final_check = { checked_at, rev: null, results };
+    patch.final_check = { checked_at, rev: null, results, ...(a.basis === undefined ? {} : { basis: a.basis }) };
     out.contract = { met: results.filter((r) => r.status === "met").length, partly: results.filter((r) => r.status === "partly").length, missing: results.filter((r) => r.status === "missing").length };
   }
   if (a.seo_geo) {

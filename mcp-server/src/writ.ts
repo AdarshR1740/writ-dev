@@ -11,4 +11,5 @@ export { lockedMessage, AI_LEASE_SECONDS, noteRead, noteReadPiece, noteReadSecti
 export type { LockScope } from "./writ/locks.js";
 export { checkPiece, confirmOutline, useResearch, saveSectionPoints } from "./writ/prepare.js";
 export { getCheckInput, saveSectionChecks, saveFinalChecks } from "./writ/checks.js";
+export { markSections, getSignOff, signOff, recordCustomerApproval } from "./writ/finish.js";
 export { getAlignmentInput, saveAlignmentCheck, getReviewInput } from "./writ/alignment.js";

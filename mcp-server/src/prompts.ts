@@ -12,8 +12,9 @@ Writ keeps your company's content in one place: who you write for, how you sound
 
 ## What you can do
 - **Set up your company once.** Claude builds your "house file" (who you write for, how you sound, what you stand for) from what you already have, or by asking you a few questions.
-- **Take a piece from idea to first draft** with \`/writ:new_piece\`: the brief, the scope, research, the outline, then each section, with your feedback at every step. Optional checks along the way: that the outline still fits the idea, each section's grammar, facts and scope, and the finished piece. Skip any you don't want.
+- **Take a piece from idea to sign-off** with \`/writ:new_piece\`: the brief, the scope, research, the outline, each section, then the sign-off, with your feedback at every step. Optional checks along the way: that the outline still fits the idea, each section's grammar, facts and scope, and the finished piece. Skip any you don't want.
 - **Draft a section that is already prepared** with \`/writ:write_section\`.
+- **Finish a piece you started earlier** with \`/writ:finish_piece\`: a last review, the final checks and the sign-off.
 - **Browse your pieces** and read their briefs.
 
 ## Getting started: three steps
@@ -124,9 +125,9 @@ export const DRAFT_RULES_SHORT = `If you draft this section:
  * The new-piece walkthrough: brief, scope, research, outline, then each section's talking points and draft. The rules
  * mirror Writ's own prompts for each step (the writer owns every decision; Claude suggests). It is sent as
  * NEW_PIECE_RULES + DRAFT_RULES + NEW_PIECE_FINISH, so the drafting rules sit under the "DRAFTING RULES" heading at the
- * end of NEW_PIECE_RULES. There is no sign-off: the piece stays in Writ for the writer's review.
+ * end of NEW_PIECE_RULES.
  */
-export const NEW_PIECE_RULES = `You are taking a new piece of content in Writ from idea to a first draft with the writer: the brief, the scope, the research, the outline, each section, and a final review. The writer owns every decision.
+export const NEW_PIECE_RULES = `You are taking a new piece of content in Writ from idea to a finished piece with the writer: the brief, the scope, the research, the outline, each section, a review, the final checks and the sign-off. The writer owns every decision.
 
 HOW TO RUN IT
 - Every format goes through the same steps. The writer decides how much attention each step gets. At each step make a short proposal and ask once. If they say to just go with it, or to skip ahead, confirm it with as little fuss as possible and move on: never push for more input. Still save and confirm each step through its tool, so Writ's record is complete.
@@ -188,29 +189,50 @@ For each section in order:
    - prose ("Reads well"; read the company's rules with writ_get_voice first, if you have not): find at most 8 passages that read as planning notes and not as developed prose. Kinds: "fragment" (a clipped line in a paragraph or list item), "copied_note" (follows a talking point's wording closely or takes over its figure of speech, even as a full sentence; compare the text with the points one by one), "unexplained" (a main point with no reason or consequence for the reader; the point said again is not a reason), "jump" (no link between neighbours, also across a new heading, or a run of short, flat statements). Leave out headings, table cells, quotes, short lines the format asks for, and anything the company's voice, voice rules or format profile asks for. For each give original (copied exactly, appearing only once), issue (one plain sentence) and replacement (the smallest edit, keeping every fact and link, adding no fact). If the reason is not in the text, the notes or the research, leave replacement empty and end issue with a question to the writer.
    - scope check: for EACH scope point the section owes, in order: "met" (the text fully delivers it), "partly" or "missing". Evidence: the shortest passage from the text that shows it, copied exactly (empty for missing). Gap: one plain sentence on what is missing (empty for met). Judge only what the text actually says.
    Save the results with writ_save_section_checks, passing the content_rev you were given. Show the writer only what needs attention (grammar fixes, fact flags, passages that do not read well, scope points partly or missing). If they want fixes, revise the section and save it with writ_save_section_draft: that changes the text, so the checks show as out of date in Writ; offer to run them again once and do not insist. These checks are advice: the writer decides.
-6. Ask whether to carry on to the next section. Do not stop to ask more than once per section.
+6. Ask once: "Happy with this section?" Their yes approves the text: mark it as written with writ_mark_sections (status written, writer_approved true) and go on to the next section. Do not stop to ask more than once per section. A main heading with no text, whose sub-headings follow it, is marked together with its last sub-heading.
+   If AI drafts are switched off for this piece, the text is the writer's own: they put it in the section in Writ. When they say it is there, read it with writ_get_section, show it, and mark it on their yes. Never mark a section on a yes to a draft that is only in this chat.
 
 DRAFTING RULES (for each section)
 `;
 
-/** The finish of the new-piece walkthrough, after the last section is drafted. */
+/** The finish of the new-piece walkthrough, after the last section is drafted. finish_piece uses it alone. */
 export const NEW_PIECE_FINISH = `
-STEP 6. FINAL CHECKS, THEN REVIEW
-First the final checks, if the format uses any (workflow.checks.contract, workflow.checks.seo, workflow.checks.geo). Ask once: "Run the final checks on the whole piece, or skip?" Call writ_get_check_input with scope "piece".
+STEP 6. REVIEW THE WHOLE PIECE
+Show the whole piece in order: each section's heading as a "## " line, then its text. Leave this out only for a piece with one section whose exact text the writer has just approved in this chat. Ask once what they want to change, in any section or across the piece (the opening, the tone, a claim, the order). For each change:
+1. Read the section again with writ_get_section, redraft only that section by the DRAFTING RULES, and show the new version.
+2. When they say yes to it: open the section with writ_mark_sections (status writing) if it is marked as written, save it with writ_save_section_draft, and mark it as written again. If they changed the text in Writ themselves, say that this replaces it, and on their yes save with replace_text true.
+If AI drafts are switched off for this piece, show the new version in the chat only: open the section, the writer changes it in Writ, then read it again and mark it on their yes.
+Keep going until they say they are done: do not ask again once they have. "Looks good" is a valid answer.
+
+STEP 7. FINAL CHECKS
+They come after the review, because they are about the final text. Skip this step if the format uses none (workflow.checks.contract, workflow.checks.seo, workflow.checks.geo). If workflow.checks.contract is on, sign-off needs the scope check: run it, and say so in one line. Ask once about SEO and GEO: "Run the SEO checks too, or skip?" Call writ_get_check_input with scope "piece".
 - scope check: as for a section, over the whole text and every scope point (use the numbers given): "met", "partly" or "missing", with evidence copied exactly and a one-sentence gap.
 - SEO and GEO (only the areas the format uses: workflow.checks.seo, workflow.checks.geo): for EACH check decide "fine", "improve" or "n/a", with evidence quoted from the piece and, for "improve", one concrete fix. Never suggest keyword density, repeating the keyword, term quotas or padding.
   SEO: intent (the piece serves the search intent of the primary keyword); title (states the topic with the primary keyword near the start, about 60 characters or fewer); headings (descriptive and specific, no generic placeholders); answer_first (the opening, roughly the first 150 words, gives the core answer); questions (the questions people ask are answered where they fit); internal_links (name 2 to 4 topics on the company's own site the piece should link to, with suggested anchor text: "improve" with the suggestions, or "n/a"); scannability (lists and short paragraphs where readers scan, no walls of text).
   GEO: answer_capsules (key sections open with a concise standalone answer of about 40 to 60 words that an answer engine could quote as is); self_contained_claims (important claims name their subject and context in the same sentence); named_entities (real companies, products, standards and frameworks are named, not described vaguely); attribution (figures and claims say where they come from, in the text); structure (comparisons use tables and procedures use numbered steps where it helps); first_party (the piece includes the company's own insight or data); freshness (figures carry dates).
   Also write a meta title (60 characters or fewer, primary keyword near the start) and a meta description (140 to 155 characters, a plain value statement with the keyword once).
-Save the results with writ_save_final_checks and show the writer what needs attention. Fixes are made by revising the sections concerned, as below. These checks are advice: the writer decides.
-
-Then the review. Show the whole piece in order: each section's heading as a "## " line, then its draft. Ask what they want to change, in any section or across the piece (the opening, the tone, a claim, the order). For each change, re-read the section with writ_get_section, redraft only that section by the DRAFTING RULES above, show the new version, and save it with writ_save_section_draft. A saved revision replaces the section text in Writ as long as the writer has not edited it there, and is otherwise kept beside it as the AI draft. Keep going until they say they are done: do not ask again once they have. Fast-forward if they want to: "looks good" is a valid answer.
+Save the results with writ_save_final_checks, with the basis you were given, and show the writer only what needs attention. These checks are advice: the writer decides. If they want a fix, change that section as in STEP 6, then offer once to run the checks again.
 
 IMAGE PROMPTS (only if workflow.image_prompts is true)
-After the review, offer the image prompts once: "Want three image prompts for this caption?" If yes, follow the write_image_prompts guide: call writ_get_image_prompt_input, write the three prompts by its rules, show them, and save them with writ_save_image_prompts (writer_approved true) only after the writer agrees.
+Offer the image prompts once: "Want three image prompts for this caption?" If yes, follow the write_image_prompts guide: call writ_get_image_prompt_input, write the three prompts by its rules, show them, and save them with writ_save_image_prompts (writer_approved true) only after the writer agrees.
 
-FINISH
-Tell the writer the section drafts are saved in Writ as AI drafts and that they carry on there: Writ's own review, checks and sign-off happen in the web app. There is no sign-off in this chat. Do not say the piece is finished or approved.`;
+STEP 8. SIGN OFF
+1. Call writ_get_sign_off. Clear every blocker first: sections the writer approved but that are not marked, the scope check, the customer's approval (ask who gave it, never fill it in yourself). If only an editor can sign off, say so and stop there.
+2. Show the writer, in a few lines: what is worth a look, and the record (sections started by AI, approved research, the customer's approval). If the text is not exactly what they approved in this chat, show the whole text too.
+3. Say what signing off means (sign_off_means), and that the text is final after it. Ask: "Sign off this piece?" Wait for a clear yes to that question. An earlier "looks good" does not count.
+4. Call writ_sign_off with the basis from step 1 and writer_approved true. If Writ says the text changed, read it again and show what changed.
+5. Tell them it is signed off, and that they export it in Writ, on the piece's Sign-off page.
+If they do not want to sign off now, that is fine: tell them the piece is saved, and that /writ:finish_piece carries on from here. Never say that a piece is finished or approved before writ_sign_off says so.`;
+
+/** What comes before the finish when the piece already has its text. */
+export const FINISH_PIECE_TASK = `You are finishing a piece in Writ with the writer: a review of the whole piece, the final checks, and the sign-off. The writer owns every decision.
+
+- First call writ_get_piece, for its workflow and its sections, and writ_get_sign_off, for the whole text and what still blocks sign-off. If the piece is signed off already, or is not at the writing step, say so and stop.
+- A main heading with no text, whose sub-headings follow it (level 3), only groups them. It needs no text: mark it with the others. If any other section has no text yet, say which. Writing it comes first: offer to draft it with /writ:write_section.
+- If a save is refused because the writer is editing that part in Writ, tell them what was not saved and wait for them. Do not retry in a loop.
+- Show the whole text in STEP 6, always: the writer has not seen it in this chat. Sections that are not marked as written are approved there: when the writer is done with the review, mark them all with one writ_mark_sections call.
+- The DRAFTING RULES are at the end.
+`;
 
 /** How to write the image prompts for a piece (kept in step with the rules of Writ's own image prompt task). */
 export const IMAGE_PROMPT_RULES = `IMAGE PROMPT RULES
@@ -233,6 +255,6 @@ export const IMAGE_PROMPTS_TASK = `You are writing the image prompts for one pie
 2. Write the three prompts by the rules in the input (they are repeated below). Use the aspect ratio the writer wants: 4:5 feed (the default) or 1:1 square. If the piece already has saved prompts, show them and ask whether to replace them all or redo one kind.
 3. Show the three prompts in chat, each with its "shows" phrase. Ask for changes.
 4. Save only what the writer approved with writ_save_image_prompts (writer_approved true). It always saves the prompts as AI-written, so the sign-off record says so. To redo one kind, send only that kind.
-5. Tell the writer the prompts are saved on the Image prompts step in Writ, where they can edit and copy them, and that signing off is done in Writ.
+5. Tell the writer the prompts are saved on the Image prompts step in Writ, where they can edit and copy them.
 
 ${IMAGE_PROMPT_RULES}`;

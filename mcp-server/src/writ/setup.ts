@@ -37,6 +37,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
       // A workflow saved before this check existed has no switch for it, which counts as on (as in the web app).
       prose: r.checks?.prose !== false,
       contract: r.checks?.contract === true && r.contract?.mode !== "off", seo: r.checks?.seo === true, geo: r.checks?.geo === true,
+      customer_approval: (r.checks as { customer_approval?: boolean } | undefined)?.customer_approval === true,
     },
     ...(r.outline?.mode === "fixed" && r.outline.template?.length ? { fixed_sections: r.outline.template } : {}),
     ...(r.outline?.mode === "beats" ? { beat_names: r.outline.template ?? [] } : {}),
