@@ -115,13 +115,11 @@ describe("checkQuotes", () => {
     expect((await checkQuotes(none.db, "SI-0001", {}, me)).quotes_note).toMatch(/no quote to check/);
   });
 
-  it("refuses a signed-off piece, too many items and an item of another piece (11, 16)", async () => {
-    const { db, invoked } = fake({ pieces: [piece({ stage: "done" })] });
-    await expect(checkQuotes(db, "SI-0001", {}, me)).rejects.toThrow("This piece is signed off. Nothing was checked.");
+  it("refuses too many items and an item of another piece (11, 16)", async () => {
     const open = fake({ pieces: [piece()], research_items: [item(1, { piece_id: id(2) })] });
     await expect(checkQuotes(open.db, "SI-0001", { items: [id(101)] }, me)).rejects.toThrow(/Not found in SI-0001/);
     await expect(checkQuotes(open.db, "SI-0001", { items: Array.from({ length: 21 }, (_, i) => id(i)) }, me)).rejects.toThrow(/at most 20/);
-    expect([...invoked, ...open.invoked]).toEqual([]);
+    expect(open.invoked).toEqual([]);
   });
 
   it("corrects a quote and then checks it, and needs the yes for an approved item (12)", async () => {
@@ -192,7 +190,7 @@ describe("reopenStep", () => {
   it("says why a step cannot be opened (24)", async () => {
     const cases: [Row, "scope" | "research" | "outline", string][] = [
       [{ stage: "research" }, "research", "The research is open already."], [{ stage: "contract" }, "research", "This piece is still at the scope."],
-      [{ recipe: { ...FREE, outline: { mode: "off" } } }, "outline", "This format has no outline step."], [{ stage: "done" }, "scope", "This piece is signed off. To change it, start a new version in Writ."],
+      [{ recipe: { ...FREE, outline: { mode: "off" } } }, "outline", "This format has no outline step."], [{ stage: "done" }, "scope", "This piece is signed off. To change it, start a new version with writ_revise_piece."],
       [{ recipe: { ...FREE, outline: { mode: "off" } } }, "scope", "This piece has text, and its format has no outline to go back to."],
     ];
     for (const [more, step, why] of cases) {

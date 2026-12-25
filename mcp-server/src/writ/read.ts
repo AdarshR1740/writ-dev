@@ -55,6 +55,8 @@ export async function findPiece(db: SupabaseClient, ref: string): Promise<PieceR
   const key = ref.trim();
   if (!key) throw new WritError("Name the piece by its code (for example SI-0012).");
   if (UUID.test(key)) return must(await db.from("pieces").select(PIECE_COLUMNS).eq("id", key).maybeSingle() as { data: PieceRow | null; error: { message: string } | null }, `Piece ${key}`);
+  // A star would stand for any text in the search below.
+  if (key.includes("*")) throw new WritError(`Piece ${key}: not found (or you don't have access).`);
   const [, code, version] = /^(.*?)(?:\s+v(\d+))?$/i.exec(key)!;
   const found = must(await db.from("pieces").select(PIECE_COLUMNS).ilike("code", code.replace(/[\\%_]/g, "\\$&")) as unknown as { data: PieceRow[] | null; error: { message: string } | null }, `Piece ${key}`);
   if (!found.length) throw new WritError(`Piece ${key}: not found (or you don't have access).`);

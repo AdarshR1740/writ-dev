@@ -30,12 +30,13 @@ export const GROUPS = [
   "Image prompts",
   "Final checks",
   "Export",
+  "Finished pieces",
 ] as const;
 
 export const TOOL_DOCS: Record<string, ToolDoc> = {
   // --- Look things up
-  writ_list_pieces: { group: "Look things up", effect: "reads", summary: "Lists your pieces with their code, title and stage, most recently updated first.", when: "At the start of a chat, or when you name a piece." },
-  writ_get_piece: { group: "Look things up", effect: "reads", summary: "A piece's brief, its scope, and its outline with each section's id, level, status and word count.", when: "Before working on a piece, and after changing it, to see where it stands." },
+  writ_list_pieces: { group: "Look things up", effect: "reads", summary: "Lists your pieces with their code, version, title, stage and company, most recently updated first. It can also list only the finished pieces that are due for review.", when: "At the start of a chat, when you name a piece, or when you ask what is due for review." },
+  writ_get_piece: { group: "Look things up", effect: "reads", summary: "A piece's brief, its scope, and its outline with each section's id, level, status and word count. It also shows the versions, the review date, and the pieces it was made from or made into.", when: "Before working on a piece, and after changing it, to see where it stands." },
   writ_get_section: { group: "Look things up", effect: "reads", summary: "Everything needed to write one section: its purpose, the outline around it, the talking points with evidence, the approved research with links, and the current text.", when: "Before drafting or checking a section." },
   writ_get_voice: { group: "Look things up", effect: "reads", summary: "How the company writes: core voice, the format's style profile, audience, positioning and the rules learned from past edits.", when: "Before drafting, so the text sounds like the company." },
   writ_get_setup: { group: "Look things up", effect: "reads", summary: "Where you stand: your companies, their formats, how much of the house file is filled in, and how many pieces each has.", when: "At the start of onboarding or a new piece." },
@@ -48,6 +49,13 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_search_material: { group: "Look things up", effect: "reads", summary: "Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.", when: "When you ask what the company has said or knows about a subject." },
   writ_list_knowledge: { group: "Look things up", effect: "reads", summary: "Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.", when: "Before correcting or removing one, or to see what is there already." },
   writ_get_source: { group: "Look things up", effect: "reads", summary: "The saved text of one library source, in parts when it is long.", when: "When Claude needs the exact words of a source." },
+
+  // --- Finished pieces
+  writ_get_finished_piece: { group: "Finished pieces", effect: "reads", summary: "A signed-off piece as a whole: its text, scope and approved research, with the source and date of each fact.", when: "Before checking whether a piece is still accurate, starting a new version, or planning new pieces from it." },
+  writ_confirm_still_accurate: { group: "Finished pieces", effect: "saves", summary: "Records your decision that a finished piece is still accurate, with a note on what was checked, and sets the next review date.", when: "After Claude showed what it checked, and you say that the piece still holds." },
+  writ_revise_piece: { group: "Finished pieces", effect: "creates", summary: "Starts a new version of a finished piece. A small correction opens only the sections you name. A full revision starts at the scope again. The signed-off version stays as it is.", when: "When a finished piece has to change. Claude first says what the new version means, and starts it after your yes." },
+  writ_save_repurpose_plan: { group: "Finished pieces", effect: "saves", summary: "Saves a plan for new pieces from finished ones: split, adapt or combine. It makes no piece, and you can change it.", when: "When you want to use a finished piece again." },
+  writ_create_from_plan: { group: "Finished pieces", effect: "creates", summary: "Creates the pieces of the plan you saw, with their approved research and links to the sources. It creates all of them, or none.", when: "After you approve the plan." },
 
   // --- Set up the company
   writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
@@ -119,6 +127,16 @@ export const PROMPT_DOCS: Record<string, PromptDoc> = {
     command: "/writ:finish_piece",
     summary: "Takes a piece that has its text to sign-off: a review of the whole piece, the final checks and the sign-off.",
     how: "Give it the piece code. Use it to carry on with a piece that you started earlier, in chat or in Writ.",
+  },
+  keep_current: {
+    command: "/writ:keep_current",
+    summary: "Checks a finished piece against its sources and newer facts, then confirms it or starts a corrected version.",
+    how: "Give it a piece code, or leave it out to see what is due for review. Claude shows each doubtful claim with its source. You decide: still accurate, a small correction, or a full revision.",
+  },
+  repurpose: {
+    command: "/writ:repurpose",
+    summary: "Makes new pieces from finished ones: split one into several, adapt one to another format, or combine several.",
+    how: "Name the source and the format. Claude shows the whole plan with the research behind each piece, and creates the pieces only when you approve it.",
   },
   onboarding: {
     command: "/writ:onboarding",

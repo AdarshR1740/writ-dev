@@ -51,12 +51,19 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_get_workflow` | The steps and rules of a workflow, for an AI app that shows no prompts. The same text as the prompts below |
 | `writ_export_piece` | The finished text as Markdown or HTML, the same as the web app's export |
 | `writ_send_to_wordpress` | Sends a finished piece to the company's WordPress site as a draft, after the writer's yes to that site |
+| `writ_get_finished_piece` | A signed-off piece as a whole: text, scope, and each approved fact with its source, date and the sections that use it |
+| `writ_confirm_still_accurate` | Records the writer's decision that a finished piece still holds, and sets the next review date |
+| `writ_revise_piece` | Starts a new version: a small correction of named sections, or a full revision. Says what it means first. Needs the `finished_pieces` migration |
+| `writ_save_repurpose_plan` | Saves a plan for new pieces from finished ones (split, adapt, combine). Makes no piece |
+| `writ_create_from_plan` | Makes exactly the pieces of the plan that the writer saw, once. Needs the `finished_pieces` migration |
 
 Prompts:
 
 - `new_piece` (type `/writ:new_piece`, optionally followed by your idea): takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, a last review and the sign-off. Claude does each step first, shows it and asks once, and only confirms a step when you approve (`docs/specs/mcp-short-flow.md`). Saving research needs the `add_research_findings` migration (`supabase/migrations/20261127000000_add_research_findings.sql` in the Writ app repo) to be applied first.
 - `add_knowledge` (type `/writ:add_knowledge`): turns a transcript, notes, a link or a rule into cards, library sources or voice rules, and saves them after one yes (`docs/specs/mcp-knowledge.md`).
 - `finish_piece` (type `/writ:finish_piece` with the piece code): the last part of `new_piece`, for a piece that already has its text.
+- `keep_current` (type `/writ:keep_current`, with a piece code or without): what is due for review, a check against sources and newer facts, then confirm it or start a corrected version.
+- `repurpose` (type `/writ:repurpose`): a plan for new pieces from finished ones, and the pieces after your yes.
 - `onboarding` (type `/writ:onboarding`; older Claude Code versions list it as `/mcp__writ__onboarding`): start here if you're new. It shows a skimmable guide to what you can do with Writ in Claude, then checks where you stand and takes you through what is left: create your company, then build your house file (ICP, core voice, positioning, optional strategy notes) from material you share, a link to your website or blog, or a short interview, saving each document only when you approve it. It ends by pointing you to `new_piece`. It mirrors the four-step setup in the web app, minus the AI key, which drafting in Claude doesn't need.
 - `write_section` carries Writ's drafting rules (approved research only, sources linked in line, H3/H4 headings, the company's voice).
 

@@ -10,6 +10,7 @@ import {
   saveImagePrompts, saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
   MATERIAL_KINDS, KNOWLEDGE_KINDS, searchMaterial, listKnowledge, getSource, CARD_TYPES, CARD_LEVELS, saveCards, saveVoiceRules, saveSource,
   UUID, markSections, getSignOff, signOff, recordCustomerApproval, exportPiece, sendToWordpress,
+  SHAPES, REVISE_KINDS, getFinishedPiece, confirmStillAccurate, revisePiece, saveRepurposePlan, createFromPlan,
 } from "./writ.js";
 
 // stdout carries the protocol, so anything for a human goes to stderr.
@@ -373,7 +374,7 @@ server.registerTool("writ_add_research", {
 
 server.registerTool("writ_check_quotes", {
   title: "Check quotes against their pages",
-  description: "Looks for the quotes of research items on the pages they come from, and stores the result: found, not_found, or page_unread when Writ cannot read the page. writ_add_research does this by itself, so use this to check again, or to correct a quote: send the exact words from the page in corrections. Without items it takes up to 20 quotes that were not found yet. Found means that the words are on the page, not that the statement is right. Cards and quotes from a library source's saved text are checked in another way.",
+  description: "Looks for the quotes of research items on the pages they come from, and stores the result: found, not_found, or page_unread when Writ cannot read the page. writ_add_research does this by itself, so use this to check again, or to correct a quote: send the exact words from the page in corrections. Without items it takes up to 20 quotes that were not found yet. Found means that the words are on the page, not that the statement is right. Cards and quotes from a library source's saved text are checked in another way. On a signed-off piece it only reports: nothing is saved, and quotes cannot be corrected.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     items: z.array(z.string()).max(20).optional().describe("Research item ids from writ_get_research"),
@@ -628,12 +629,78 @@ server.registerTool("writ_send_to_wordpress", {
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
 }, ({ piece, site, sources, disclosure }) => run((c) => sendToWordpress(c, piece, site, { sources, disclosure })));
 
+const PIECE_ARG = "The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id";
+server.registerTool("writ_get_finished_piece", {
+  title: "Read a finished piece",
+  description: "A signed-off piece as a whole: its brief, scope, every section's text, and each approved research item with its quote, source, date and the sections that use it. Read it before you check whether a piece is still accurate, before you start a new version, and before you plan new pieces from it. When final_text is there, that is the text that was signed off. An item with internal true is never named or quoted in a text.",
+  inputSchema: { piece: z.string().describe(PIECE_ARG) },
+  annotations: { readOnlyHint: true },
+}, ({ piece }) => run((c) => getFinishedPiece(c, piece)));
+
+server.registerTool("writ_confirm_still_accurate", {
+  title: "Confirm that a piece is still accurate",
+  description: "Records the writer's decision that a signed-off piece is still accurate, and sets its next review date. The decision is the writer's: show what you checked and what you could not check first. It changes nothing in the text.",
+  inputSchema: {
+    piece: z.string().describe(PIECE_ARG),
+    note: z.string().max(1000).optional().describe("What was checked, in one or two sentences. It is kept in the piece's history"),
+    writer_approved: z.boolean().optional().describe("True only after the writer said in this conversation that this piece is still accurate"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+}, ({ piece, note, writer_approved }) => run((c) => confirmStillAccurate(c, piece, note ?? "", writer_approved === true)));
+
+server.registerTool("writ_revise_piece", {
+  title: "Start a new version of a finished piece",
+  description: "A signed-off text never changes: a change makes a new version. kind correction keeps the scope, the outline and all text, and opens only the sections you name: for a figure, a source or a few sentences. kind full starts at the scope again: for a changed main point, reader or outline. Call it first without writer_approved: it then changes nothing, and says what the new version means. Tell the writer that, and on their yes call it again with writer_approved true. Only one version can be in progress.",
+  inputSchema: {
+    piece: z.string().describe(PIECE_ARG),
+    kind: z.enum(REVISE_KINDS),
+    sections: z.array(z.string()).max(100).optional().describe("For a correction: the ids of the sections to open (writ_get_finished_piece). Not needed when the piece has one section"),
+    leave_out: z.array(z.string()).max(200).optional().describe("Ids of research items that are out of date. Every other approved item is carried over, and stays approved"),
+    use_current_workflow: z.boolean().optional().describe("For kind full: true to follow the format's workflow as it is now. Otherwise the piece keeps its own"),
+    writer_approved: z.boolean().optional().describe("True only after you told the writer what the new version means and they said yes in this conversation. Leave it out the first time"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+}, ({ piece, writer_approved, ...a }) => run((c) => revisePiece(c, piece, a, writer_approved === true)));
+
+server.registerTool("writ_save_repurpose_plan", {
+  title: "Save a plan for new pieces from finished ones",
+  description: "Saves a plan to make new pieces from signed-off ones. It makes no piece. split: one source into several pieces. adapt: one source into one piece in another format. combine: two or more sources into one piece. Read each source first with writ_get_finished_piece, and use only facts from the sources. To change a saved plan, send its plan_id with all entries again.",
+  inputSchema: {
+    plan_id: z.string().optional().describe("To change a plan that is not used yet. Then leave out sources, shape and format"),
+    sources: z.array(z.string()).max(10).optional().describe("The source pieces, by code, code and version, or id"),
+    shape: z.enum(SHAPES).optional(),
+    format: z.string().optional().describe("The format of the new pieces, by name or id"),
+    instructions: z.string().max(2000).optional().describe("What the writer asked for, in their words"),
+    entries: z.array(z.object({
+      heading: z.string().max(200).describe("The point that this piece makes, or its working title"),
+      angle: z.string().max(1000).optional().describe("The story or framing that makes it different from the others"),
+      notes: z.string().max(2000).optional().describe("Notes for writing it"),
+      research: z.array(z.string()).max(100).optional().describe("Ids of the sources' research items that support it. They stay approved"),
+      sections: z.array(z.object({ heading: z.string().max(300), purpose: z.string().max(1000).optional().describe("What the section does, and what it draws on") })).max(40).optional().describe("Only for a format with an outline in sections"),
+    })).max(10).describe("The new pieces: 1 to 10 for split, exactly one for adapt and combine"),
+    not_translated: z.array(z.string().max(500)).max(20).optional().describe("What does not carry over to the new format"),
+    gaps: z.array(z.string().max(500)).max(20).optional().describe("Left out in a change, it stays as it was. What none of the sources covers. It goes in the notes of the new pieces"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+}, (a) => run((c) => saveRepurposePlan(c, a)));
+
+server.registerTool("writ_create_from_plan", {
+  title: "Create the pieces of a plan",
+  description: "Makes the new pieces of a saved plan, with their approved research and links to the sources. It makes exactly the plan that writ_save_repurpose_plan returned, or nothing. A plan is used once. Call it only after the writer saw the whole plan and said yes to it.",
+  inputSchema: {
+    plan_id: z.string().describe("The plan_id from writ_save_repurpose_plan"),
+    basis: z.string().describe("The basis from writ_save_repurpose_plan, copied exactly"),
+    writer_approved: z.boolean().optional().describe("True only after the writer saw this plan and said yes in this conversation"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+}, ({ plan_id, basis, writer_approved }) => run((c) => createFromPlan(c, plan_id, basis, writer_approved === true)));
+
 server.registerTool("writ_get_workflow", {
   title: "Get the steps of a workflow",
-  description: "The steps to follow, the writing rules, and when to ask the writer. Call it first, before you start, write, finish or export a piece, set up a company or save what it knows, and follow what it returns to the end. Call it without a workflow for the list and when to use each. Skip it when the writer already started one with a command.",
+  description: "The steps to follow, the writing rules, and when to ask the writer. Call it first, before you start, write, finish, export, check or repurpose a piece, set up a company or save what it knows, and follow what it returns to the end. Call it without a workflow for the list and when to use each. Skip it when the writer already started one with a command.",
   inputSchema: {
     workflow: z.enum(Object.keys(WORKFLOWS) as [WorkflowName, ...WorkflowName[]]).optional().describe("Leave it out for the list"),
-    piece: z.string().optional().describe("The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts"),
+    piece: z.string().optional().describe("The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts, optional for keep_current and repurpose"),
     section_id: z.string().optional().describe("The section id from writ_get_piece. Needed for write_section"),
     format: z.enum(["4:5", "1:1"]).optional().describe("For write_image_prompts: 4:5 (feed, the default) or 1:1 (square)"),
     idea: z.string().max(600).optional().describe("For new_piece: the writer's idea, in a few words"),
@@ -672,6 +739,18 @@ server.registerPrompt("finish_piece", {
   description: "Takes a piece that has its text to sign-off: a review of the whole piece, the final checks, and the sign-off itself, each with your yes.",
   argsSchema: { piece: z.string().describe("The piece code, for example SI-0012") },
 }, (a) => say(WORKFLOWS.finish_piece.text(a)));
+
+server.registerPrompt("keep_current", {
+  title: "Keep a finished piece current",
+  description: "Shows which finished pieces are due for review, checks one against its sources and newer facts, and then confirms it or starts a corrected version, on your yes.",
+  argsSchema: { piece: z.string().optional().describe("The piece code, for example SI-0012. Leave it out to see what is due") },
+}, (a) => say(WORKFLOWS.keep_current.text(a)));
+
+server.registerPrompt("repurpose", {
+  title: "Make new pieces from finished ones",
+  description: "Plans how finished pieces become new ones (split, adapt or combine), and creates them with their approved research after your yes.",
+  argsSchema: { piece: z.string().optional().describe("The code of the source piece, for example SI-0012") },
+}, (a) => say(WORKFLOWS.repurpose.text(a)));
 
 server.registerPrompt("write_section", {
   title: "Write a section the Writ way",

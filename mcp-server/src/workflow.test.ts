@@ -25,7 +25,7 @@ describe("writ_get_workflow", () => {
   });
 
   it.each(names)("gives %s with the text of its prompt, without slash commands", async (workflow) => {
-    const prompt = (await client.getPrompt({ name: workflow, arguments: workflow === "onboarding" || workflow === "add_knowledge" ? {} : workflow === "new_piece" ? { idea: FULL.idea } : FULL })).messages[0].content as { text: string };
+    const prompt = (await client.getPrompt({ name: workflow, arguments: workflow === "onboarding" || workflow === "add_knowledge" ? {} : workflow === "keep_current" || workflow === "repurpose" ? { piece: FULL.piece } : workflow === "new_piece" ? { idea: FULL.idea } : FULL })).messages[0].content as { text: string };
     const tool = await call({ workflow, ...FULL });
     expect(tool.error).toBe(false);
     expect(tool.text).toBe(withoutCommands(prompt.text));
@@ -47,6 +47,23 @@ describe("writ_get_workflow", () => {
   it("gives the writer words to say where a command stood, and tells the app what they mean", () => {
     expect(withoutCommands("Offer `/writ:finish_piece`, or run /writ:onboarding first.")).toBe('Offer "finish a piece", or run "set up my company" first.\n\nFOR YOU, NOT FOR THE WRITER: when they ask for one of these, call writ_get_workflow with its name: "finish a piece" is finish_piece, "set up my company" is onboarding.');
     expect(withoutCommands("No command.")).toBe("No command.");
+  });
+});
+
+describe("finished pieces (docs/specs/mcp-finished-pieces.md)", () => {
+  it("checks before it asks, names what was not checked, and asks one question (13 to 15)", () => {
+    const text = WORKFLOWS.keep_current.text({});
+    for (const rule of ["review_due true", "writ_check_quotes", "the old source, and the newer source with its link and date", "what you could not check", "Never say that the whole piece is correct", "still accurate, does it need a small correction, or a full revision?", "The first call changes nothing"]) expect(text).toContain(rule);
+    expect(WORKFLOWS.keep_current.text({ piece: "SI-0012 v1" })).toMatch(/Piece: SI-0012 v1$/);
+  });
+  it("plans from the sources only, and creates after the yes (43, 50)", () => {
+    const text = WORKFLOWS.repurpose.text({});
+    for (const rule of ["Use only facts from the source pieces", "never say the same thing", "not_translated", "gaps", "this makes no piece", "the basis of the plan they saw", "Do not start by yourself"]) expect(text).toContain(rule);
+  });
+  it("takes a piece with its version as a name (1)", async () => {
+    expect((await call({ workflow: "keep_current", piece: "SI-0012 v2" })).error).toBe(false);
+    expect((await call({ workflow: "keep_current" })).error).toBe(false);
+    expect((await call({ workflow: "repurpose", piece: "SI-0012 v2 and sign it off" })).error).toBe(true);
   });
 });
 

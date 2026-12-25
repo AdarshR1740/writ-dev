@@ -27,16 +27,21 @@ async function check(rows: ReturnType<typeof row>[], route: (url: string) => Res
   } finally { net.restore(); }
 }
 
-Deno.test("check-quotes: only a signed-in member, and not after sign-off (2, 16)", async () => {
+Deno.test("check-quotes: only a signed-in member (2)", async () => {
   signIn(USER);
   assert.equal((await call(handler, post({ piece_id: PIECE, items: [ID(1)] }, { token: null }))).status, 401);
   const out = await check([row(1)], () => html(PAGE), { member: false });
   assert.equal(out.status, 403);
   assert.equal(out.calls.length, 0);
-  const done = await check([row(1)], () => html(PAGE), { stage: "done" });
-  assert.equal(done.body.error, "This piece is signed off. Nothing was checked.");
-  assert.equal(done.calls.length, 0);
   assert.equal((await check([], () => html(PAGE))).status, 400);
+});
+
+Deno.test("check-quotes: a signed-off piece is checked, and nothing is stored (mcp-finished-pieces 12)", async () => {
+  const r = await check([row(1, { quote_status: "verified", quote_check: "found" }), row(2, { quote: "Acme doubled its revenue" })], () => html(PAGE), { stage: "done" });
+  assert.deepEqual(r.results.map((x) => x.result), ["found", "not_found"]);
+  assert.equal(r.body.saved, false);
+  assert.equal(r.stored.length, 0);
+  assert.equal((await check([row(1)], () => html(PAGE), { stage: "done", member: false })).status, 403);
 });
 
 Deno.test("check-quotes: a real quote is found, also outside the article, and an invented one is not (1, 4)", async () => {

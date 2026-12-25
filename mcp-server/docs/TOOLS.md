@@ -8,9 +8,9 @@ Writ's tools let Claude read your pieces and save work into Writ, on your own Cl
 
 ### `writ_list_pieces`
 
-Lists your pieces with their code, title and stage, most recently updated first.
+Lists your pieces with their code, version, title, stage and company, most recently updated first. It can also list only the finished pieces that are due for review.
 
-- **Used:** At the start of a chat, or when you name a piece.
+- **Used:** At the start of a chat, when you name a piece, or when you ask what is due for review.
 - **Effect:** Only reads. Changes nothing.
 
 | Parameter | Type | Required | What it is |
@@ -21,7 +21,7 @@ Lists your pieces with their code, title and stage, most recently updated first.
 
 ### `writ_get_piece`
 
-A piece's brief, its scope, and its outline with each section's id, level, status and word count.
+A piece's brief, its scope, and its outline with each section's id, level, status and word count. It also shows the versions, the review date, and the pieces it was made from or made into.
 
 - **Used:** Before working on a piece, and after changing it, to see where it stands.
 - **Effect:** Only reads. Changes nothing.
@@ -168,8 +168,8 @@ The steps, the writing rules and the questions of a workflow. The same text as t
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
-| `workflow` | one of "onboarding", "add_knowledge", "new_piece", "finish_piece", "write_section", "write_image_prompts" | no | Leave it out for the list |
-| `piece` | string | no | The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts |
+| `workflow` | one of "onboarding", "add_knowledge", "new_piece", "finish_piece", "keep_current", "repurpose", "write_section", "write_image_prompts" | no | Leave it out for the list |
+| `piece` | string | no | The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts, optional for keep_current and repurpose |
 | `section_id` | string | no | The section id from writ_get_piece. Needed for write_section |
 | `format` | one of "4:5", "1:1" | no | For write_image_prompts: 4:5 (feed, the default) or 1:1 (square) |
 | `idea` | string | no | For new_piece: the writer's idea, in a few words |
@@ -614,6 +614,76 @@ Sends a signed-off piece to your company's connected WordPress site as a draft. 
 | `sources` | boolean | no | True to add a list of the piece's sources at the end. Off unless the writer asks |
 | `disclosure` | boolean | no | True to add the company's disclosure line at the end. Off unless the writer asks |
 
+## Finished pieces
+
+### `writ_get_finished_piece`
+
+A signed-off piece as a whole: its text, scope and approved research, with the source and date of each fact.
+
+- **Used:** Before checking whether a piece is still accurate, starting a new version, or planning new pieces from it.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id |
+
+### `writ_confirm_still_accurate`
+
+Records your decision that a finished piece is still accurate, with a note on what was checked, and sets the next review date.
+
+- **Used:** After Claude showed what it checked, and you say that the piece still holds.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id |
+| `note` | string | no | What was checked, in one or two sentences. It is kept in the piece's history |
+
+### `writ_revise_piece`
+
+Starts a new version of a finished piece. A small correction opens only the sections you name. A full revision starts at the scope again. The signed-off version stays as it is.
+
+- **Used:** When a finished piece has to change. Claude first says what the new version means, and starts it after your yes.
+- **Effect:** Creates something new. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id |
+| `kind` | one of "correction", "full" | yes |  |
+| `sections` | list of string | no | For a correction: the ids of the sections to open (writ_get_finished_piece). Not needed when the piece has one section |
+| `leave_out` | list of string | no | Ids of research items that are out of date. Every other approved item is carried over, and stays approved |
+| `use_current_workflow` | boolean | no | For kind full: true to follow the format's workflow as it is now. Otherwise the piece keeps its own |
+
+### `writ_save_repurpose_plan`
+
+Saves a plan for new pieces from finished ones: split, adapt or combine. It makes no piece, and you can change it.
+
+- **Used:** When you want to use a finished piece again.
+- **Effect:** Saves data you can still edit in Writ.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `plan_id` | string | no | To change a plan that is not used yet. Then leave out sources, shape and format |
+| `sources` | list of string | no | The source pieces, by code, code and version, or id |
+| `shape` | one of "split", "adapt", "combine" | no |  |
+| `format` | string | no | The format of the new pieces, by name or id |
+| `instructions` | string | no | What the writer asked for, in their words |
+| `entries` | list of { heading: string, angle?: string, notes?: string, research?: list of string, sections?: list of object } | yes | The new pieces: 1 to 10 for split, exactly one for adapt and combine |
+| `not_translated` | list of string | no | What does not carry over to the new format |
+| `gaps` | list of string | no | Left out in a change, it stays as it was. What none of the sources covers. It goes in the notes of the new pieces |
+
+### `writ_create_from_plan`
+
+Creates the pieces of the plan you saw, with their approved research and links to the sources. It creates all of them, or none.
+
+- **Used:** After you approve the plan.
+- **Effect:** Creates something new. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `plan_id` | string | yes | The plan_id from writ_save_repurpose_plan |
+| `basis` | string | yes | The basis from writ_save_repurpose_plan, copied exactly |
+
 ## Prompts
 
 Start these from Claude by typing the command.
@@ -645,6 +715,22 @@ Takes a piece that has its text to sign-off: a review of the whole piece, the fi
 Give it the piece code. Use it to carry on with a piece that you started earlier, in chat or in Writ.
 
 - `piece`: The piece code, for example SI-0012
+
+### `/writ:keep_current`
+
+Checks a finished piece against its sources and newer facts, then confirms it or starts a corrected version.
+
+Give it a piece code, or leave it out to see what is due for review. Claude shows each doubtful claim with its source. You decide: still accurate, a small correction, or a full revision.
+
+- `piece` (optional): The piece code, for example SI-0012. Leave it out to see what is due
+
+### `/writ:repurpose`
+
+Makes new pieces from finished ones: split one into several, adapt one to another format, or combine several.
+
+Name the source and the format. Claude shows the whole plan with the research behind each piece, and creates the pieces only when you approve it.
+
+- `piece` (optional): The code of the source piece, for example SI-0012
 
 ### `/writ:write_section`
 

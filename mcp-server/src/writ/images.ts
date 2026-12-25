@@ -72,7 +72,7 @@ export async function getImagePromptInput(db: SupabaseClient, ref: string) {
 export async function saveImagePrompts(db: SupabaseClient, ref: string, a: { format?: string; variants: { kind: string; shows: string; prompt: string }[] }) {
   const piece = await findPiece(db, ref);
   if (piece.recipe?.image_prompts?.enabled !== true) throw new WritError("The Image prompts step is switched off for this piece's format. The writer switches it on in the format's workflow in Writ.");
-  if (piece.stage === "done") throw new WritError("This piece is signed off, so its image prompts can no longer change. Revise the piece in Writ first.");
+  if (piece.stage === "done") throw new WritError("This piece is signed off, so its image prompts can no longer change. Start a new version with writ_revise_piece first.");
   if (a.format !== undefined && !(IMAGE_FORMATS as readonly string[]).includes(a.format)) throw new WritError(`format must be one of ${IMAGE_FORMATS.join(", ")}.`);
   if (!a.variants.length || a.variants.length > 3) throw new WritError("Send 1 to 3 variants.");
   const seen = new Set<string>();

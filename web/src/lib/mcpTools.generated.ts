@@ -21,8 +21,8 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_list_pieces",
-          "summary": "Lists your pieces with their code, title and stage, most recently updated first.",
-          "when": "At the start of a chat, or when you name a piece.",
+          "summary": "Lists your pieces with their code, version, title, stage and company, most recently updated first. It can also list only the finished pieces that are due for review.",
+          "when": "At the start of a chat, when you name a piece, or when you ask what is due for review.",
           "effect": "reads",
           "needsApproval": false,
           "params": [
@@ -48,7 +48,7 @@ export const MCP_REFERENCE: McpReference = {
         },
         {
           "name": "writ_get_piece",
-          "summary": "A piece's brief, its scope, and its outline with each section's id, level, status and word count.",
+          "summary": "A piece's brief, its scope, and its outline with each section's id, level, status and word count. It also shows the versions, the review date, and the pieces it was made from or made into.",
           "when": "Before working on a piece, and after changing it, to see where it stands.",
           "effect": "reads",
           "needsApproval": false,
@@ -300,7 +300,7 @@ export const MCP_REFERENCE: McpReference = {
           "params": [
             {
               "name": "workflow",
-              "type": "one of \"onboarding\", \"add_knowledge\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
+              "type": "one of \"onboarding\", \"add_knowledge\", \"new_piece\", \"finish_piece\", \"keep_current\", \"repurpose\", \"write_section\", \"write_image_prompts\"",
               "required": false,
               "description": "Leave it out for the list"
             },
@@ -308,7 +308,7 @@ export const MCP_REFERENCE: McpReference = {
               "name": "piece",
               "type": "string",
               "required": false,
-              "description": "The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts"
+              "description": "The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts, optional for keep_current and repurpose"
             },
             {
               "name": "section_id",
@@ -1327,6 +1327,164 @@ export const MCP_REFERENCE: McpReference = {
           ]
         }
       ]
+    },
+    {
+      "name": "Finished pieces",
+      "tools": [
+        {
+          "name": "writ_get_finished_piece",
+          "summary": "A signed-off piece as a whole: its text, scope and approved research, with the source and date of each fact.",
+          "when": "Before checking whether a piece is still accurate, starting a new version, or planning new pieces from it.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id"
+            }
+          ]
+        },
+        {
+          "name": "writ_confirm_still_accurate",
+          "summary": "Records your decision that a finished piece is still accurate, with a note on what was checked, and sets the next review date.",
+          "when": "After Claude showed what it checked, and you say that the piece still holds.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id"
+            },
+            {
+              "name": "note",
+              "type": "string",
+              "required": false,
+              "description": "What was checked, in one or two sentences. It is kept in the piece's history"
+            }
+          ]
+        },
+        {
+          "name": "writ_revise_piece",
+          "summary": "Starts a new version of a finished piece. A small correction opens only the sections you name. A full revision starts at the scope again. The signed-off version stays as it is.",
+          "when": "When a finished piece has to change. Claude first says what the new version means, and starts it after your yes.",
+          "effect": "creates",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012, its newest version), the code and version (SI-0012 v1), or id"
+            },
+            {
+              "name": "kind",
+              "type": "one of \"correction\", \"full\"",
+              "required": true,
+              "description": ""
+            },
+            {
+              "name": "sections",
+              "type": "list of string",
+              "required": false,
+              "description": "For a correction: the ids of the sections to open (writ_get_finished_piece). Not needed when the piece has one section"
+            },
+            {
+              "name": "leave_out",
+              "type": "list of string",
+              "required": false,
+              "description": "Ids of research items that are out of date. Every other approved item is carried over, and stays approved"
+            },
+            {
+              "name": "use_current_workflow",
+              "type": "boolean",
+              "required": false,
+              "description": "For kind full: true to follow the format's workflow as it is now. Otherwise the piece keeps its own"
+            }
+          ]
+        },
+        {
+          "name": "writ_save_repurpose_plan",
+          "summary": "Saves a plan for new pieces from finished ones: split, adapt or combine. It makes no piece, and you can change it.",
+          "when": "When you want to use a finished piece again.",
+          "effect": "saves",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "plan_id",
+              "type": "string",
+              "required": false,
+              "description": "To change a plan that is not used yet. Then leave out sources, shape and format"
+            },
+            {
+              "name": "sources",
+              "type": "list of string",
+              "required": false,
+              "description": "The source pieces, by code, code and version, or id"
+            },
+            {
+              "name": "shape",
+              "type": "one of \"split\", \"adapt\", \"combine\"",
+              "required": false,
+              "description": ""
+            },
+            {
+              "name": "format",
+              "type": "string",
+              "required": false,
+              "description": "The format of the new pieces, by name or id"
+            },
+            {
+              "name": "instructions",
+              "type": "string",
+              "required": false,
+              "description": "What the writer asked for, in their words"
+            },
+            {
+              "name": "entries",
+              "type": "list of { heading: string, angle?: string, notes?: string, research?: list of string, sections?: list of object }",
+              "required": true,
+              "description": "The new pieces: 1 to 10 for split, exactly one for adapt and combine"
+            },
+            {
+              "name": "not_translated",
+              "type": "list of string",
+              "required": false,
+              "description": "What does not carry over to the new format"
+            },
+            {
+              "name": "gaps",
+              "type": "list of string",
+              "required": false,
+              "description": "Left out in a change, it stays as it was. What none of the sources covers. It goes in the notes of the new pieces"
+            }
+          ]
+        },
+        {
+          "name": "writ_create_from_plan",
+          "summary": "Creates the pieces of the plan you saw, with their approved research and links to the sources. It creates all of them, or none.",
+          "when": "After you approve the plan.",
+          "effect": "creates",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "plan_id",
+              "type": "string",
+              "required": true,
+              "description": "The plan_id from writ_save_repurpose_plan"
+            },
+            {
+              "name": "basis",
+              "type": "string",
+              "required": true,
+              "description": "The basis from writ_save_repurpose_plan, copied exactly"
+            }
+          ]
+        }
+      ]
     }
   ],
   "prompts": [
@@ -1367,6 +1525,32 @@ export const MCP_REFERENCE: McpReference = {
           "name": "piece",
           "required": true,
           "description": "The piece code, for example SI-0012"
+        }
+      ]
+    },
+    {
+      "name": "keep_current",
+      "command": "/writ:keep_current",
+      "summary": "Checks a finished piece against its sources and newer facts, then confirms it or starts a corrected version.",
+      "how": "Give it a piece code, or leave it out to see what is due for review. Claude shows each doubtful claim with its source. You decide: still accurate, a small correction, or a full revision.",
+      "args": [
+        {
+          "name": "piece",
+          "required": false,
+          "description": "The piece code, for example SI-0012. Leave it out to see what is due"
+        }
+      ]
+    },
+    {
+      "name": "repurpose",
+      "command": "/writ:repurpose",
+      "summary": "Makes new pieces from finished ones: split one into several, adapt one to another format, or combine several.",
+      "how": "Name the source and the format. Claude shows the whole plan with the research behind each piece, and creates the pieces only when you approve it.",
+      "args": [
+        {
+          "name": "piece",
+          "required": false,
+          "description": "The code of the source piece, for example SI-0012"
         }
       ]
     },
