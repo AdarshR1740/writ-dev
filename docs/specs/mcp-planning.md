@@ -1,5 +1,5 @@
 # Spec: Plan a piece without gaps, from an AI app
-Status: approved by the user on 25 Dec 2026, being built on `feat/mcp-planning`
+Status: approved by the user on 25 Dec 2026, built on `feat/mcp-planning`, not deployed
 Size: large
 
 Workflow 4 of [the map](mcp-workflows.md), and the missing step 4 of workflow 1. Two older bugs are included.
@@ -50,7 +50,7 @@ Made by Claude, open to change:
 
 ## Acceptance criteria
 ### A. Quote checks
-1. A quote gets one of three results: `found`, `not_found` or `page_unread`. `found` sets the quote status to `verified`. The other two leave it `unverified`.
+1. A quote gets one of three results: `found`, `not_found` or `page_unread`. `found` sets the quote status to `verified`. The other two leave it `unverified`. A quote that was found before keeps that when its page cannot be read now, and loses it when the words are gone.
 2. Only Writ's server sets the result. It loads the saved link and quote itself. The caller sends only ids. A signed-in member who calls the database directly cannot set it. A member can no longer change the link of a saved source either: they could point it at their own page, get `found`, and put the old link back.
 3. Capitals, the number of spaces, and the form of quotation marks and dashes do not count. A space next to a punctuation mark or a sign such as % does not count. Spaces between words do count. A match never starts or ends inside a word or number: "growth was 4" is not found in "growth was 4.5" or "growth was 40". A quote under 12 characters is never `found`. The quote must be one unbroken passage. The same rule holds for library sources.
 4. Writ looks in the whole page, not only in its main article. Only scripts, styles and comments are left out. This is a second way to read the page, for quote checks only: the text that is saved for a source stays as it is now.
@@ -154,6 +154,16 @@ No page text is stored. Encryption: no change.
 - `protocol.test.ts` and `workflow.test.ts`: the guidance of 18, 19 and 41. They check that the rules are there, not that a model follows them.
 - `web/src/lib/cards.test.ts`: 45. `contract.test.ts`: old calls still work.
 - A trial on a temporary database with a signed-in user: a real quote, an invented one, a blocked page, going back from writing to the scope, a changed brief, and a saved style profile.
+
+## Results of the trial (25 Dec 2026)
+The real code ran against a temporary Supabase with a signed-in user. A quote from a public page was found, also through a redirect from `http` and without `www`. An invented quote was not found, and was found after its correction. LinkedIn and a private address gave `page_unread`. Going back from writing to the scope kept the text, and the outline refused to delete a written section.
+
+Not tried yet: a real model that follows the new steps, and `check-quotes` with an AI app's sign-in on the live project.
+
+## Added while building
+- A minus sign, a decimal point, a short form ("can't") and spaced thousands ("4 000") count as part of the number or word, in quotes and in `cardDetail`. `card_words` in the database follows.
+- **A page can hide text from its readers.** `found` means that the words are in the page's code, outside scripts, styles and comments.
+- `writ_get_research` still works when the database has no quote checks yet.
 
 ## Not in scope
 - Any UI, also the marks for quote results. For later: show "not found on the page" and "page not read" apart, and the brief's history.
