@@ -288,7 +288,7 @@ export const MCP_REFERENCE: McpReference = {
           "params": [
             {
               "name": "workflow",
-              "type": "one of \"onboarding\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
+              "type": "one of \"onboarding\", \"add_knowledge\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
               "required": false,
               "description": "Leave it out for the list"
             },
@@ -649,8 +649,8 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_add_research",
-          "summary": "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
-          "when": "After searching the web for the piece or for one section.",
+          "summary": "Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
+          "when": "After searching your company's material and the web, for the piece or for one section.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -725,6 +725,12 @@ export const MCP_REFERENCE: McpReference = {
               "type": "string",
               "required": true,
               "description": "What the writer said, in their own words"
+            },
+            {
+              "name": "can_be_quoted",
+              "type": "boolean",
+              "required": false,
+              "description": "True only when the writer said that the piece may name and quote this, such as a customer's name, result or words. Leave it out otherwise"
             }
           ]
         },
@@ -1188,6 +1194,13 @@ export const MCP_REFERENCE: McpReference = {
       "command": "/writ:onboarding",
       "summary": "A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.",
       "how": "Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.",
+      "args": []
+    },
+    {
+      "name": "add_knowledge",
+      "command": "/writ:add_knowledge",
+      "summary": "Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them to Writ.",
+      "how": "Paste the material or the link. Claude shows what it would save, with what is internal and what can be quoted, and saves only what you approve. The transcript itself is not kept.",
       "args": []
     },
     {

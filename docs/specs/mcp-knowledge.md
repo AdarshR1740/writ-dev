@@ -1,5 +1,5 @@
 # Spec: Feed and use the company's knowledge from an AI app
-Status: approved (user, 25 Dec 2026), not built yet
+Status: built on `feat/mcp-knowledge` (25 Dec 2026), not deployed. Approved by the user on 25 Dec 2026
 Size: standard
 
 Workflows 2 and 3 of [the map](mcp-workflows.md), and the part of workflow 4 that uses own material as research.
@@ -92,6 +92,19 @@ Every tool that saves takes `writer_approved`. Each tool that is not about one p
 - `mcp-server/src/protocol.test.ts` and `workflow.test.ts`: 16 and 26 to 29. They check that the guidance has the rules. They cannot check that a model follows them.
 - `mcp-server/src/contract.test.ts`: old calls still work.
 - A trial with a real model on a temporary database: a transcript to cards, a link to the library, and a piece that uses both.
+
+## Results of the trial (25 Dec 2026)
+Every tool ran with its real code against a temporary Supabase with a signed-in user: cards, rules, a link that Writ read itself, a pasted text, search, and cards and a library source as research. A right quote was `verified`, and an invented one was reported.
+
+Not tried yet: a real model that follows `add_knowledge` from a transcript, and `fetch-url` with an AI app's sign-in on the live project (after the deploy).
+
+## Added while building
+- A card that was rejected in a piece, and that the writer later agrees to (`approved_by_writer`), becomes approved.
+- `writ_add_expert_answer` takes `can_be_quoted`. Its cards were always internal, so the new rule would have kept a customer story from naming its customer.
+- A link that holds a user name (`https://known.example@other.example`) is refused, because it hides its real site.
+- Two companies with the same name: every tool that takes `company` asks, and shows their ids.
+- `writ_search_material` says when a word is too short to be searched (under three letters).
+- A public card gives its speaker and place as the source in `writ_get_section`. An internal card gives none.
 
 ## Data
 One migration, `20261229000000_knowledge.sql`:

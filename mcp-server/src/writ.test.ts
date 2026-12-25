@@ -312,6 +312,11 @@ describe("the company's own material as research", () => {
     expect(r.note).not.toMatch(/pages/);
   });
 
+  it("does not say that something was saved when every card was there (23)", async () => {
+    const { db } = fakeWrite({ rpc: () => ({ data: { added: 0, item_ids: [], already_there: [{ card_id: R1, status: "approved" }] } }) });
+    expect((await addResearch(db, "SI-0099", [{ card_id: R1 }])).note).toBe("Nothing new was saved.");
+  });
+
   it("explains a missing database change, and a switch that is off (21)", async () => {
     const refuse = (message: string, f: Parameters<typeof addResearch>[2]) => addResearch(fakeWrite({ rpc: () => ({ error: { message } }) }).db, "SI-0099", f);
     // What a database without the change answers to a card.
@@ -906,6 +911,12 @@ describe("addExpertAnswer", () => {
     expect(rpcs[0]).toEqual({ fn: "add_answer_to_research", args: { target_piece: ID, card: "card1", item_quote: "" } });
     expect(r.added).toBe(true);
     await expect(addExpertAnswer(fakeWrite().db, "SI-0099", "  ")).rejects.toThrow(/empty/);
+  });
+  it("is internal unless the writer says that the piece may quote it", async () => {
+    const { db, inserts } = fakeWrite();
+    expect(await addExpertAnswer(db, "SI-0099", "Acme saved 30 hours.", true)).toMatchObject({ internal: false, note: expect.stringMatching(/can be named and quoted/) });
+    expect(inserts[0].row.citation).toBe("public");
+    expect(await addExpertAnswer(db, "SI-0099", "Acme saved 30 hours.")).toMatchObject({ internal: true, note: expect.stringMatching(/never name or quote/) });
   });
   it("keeps a long answer whole in the card's detail", async () => {
     const long = "x".repeat(500);

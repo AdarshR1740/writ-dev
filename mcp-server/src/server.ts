@@ -467,14 +467,15 @@ server.registerTool("writ_save_alignment_check", {
 
 server.registerTool("writ_add_expert_answer", {
   title: "Add the writer's own knowledge to the research",
-  description: "Records something the writer knows from their own work as an insight card, and adds it to the piece's approved research, through Writ. Use the writer's words, not a paraphrase.",
+  description: "Records something the writer knows from their own work as an insight card, and adds it to the piece's approved research, through Writ. Use the writer's words, not a paraphrase. It is internal, so the text never names or quotes it, unless the writer says that the piece can (can_be_quoted).",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     answer: z.string().describe("What the writer said, in their own words"),
+    can_be_quoted: z.boolean().optional().describe("True only when the writer said that the piece may name and quote this, such as a customer's name, result or words. Leave it out otherwise"),
     writer_approved: approved("adding this to the research"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-}, ({ piece, answer }) => run((c) => lockedPiece(c, piece, "research", () => addExpertAnswer(c, piece, answer), { append: true })));
+}, ({ piece, answer, can_be_quoted }) => run((c) => lockedPiece(c, piece, "research", () => addExpertAnswer(c, piece, answer, can_be_quoted === true), { append: true })));
 
 server.registerTool("writ_save_section_checks", {
   title: "Save a section's check results",
@@ -582,7 +583,7 @@ server.registerTool("writ_send_to_wordpress", {
 
 server.registerTool("writ_get_workflow", {
   title: "Get the steps of a workflow",
-  description: "The steps to follow, the writing rules, and when to ask the writer. Call it first, before you start, write, finish or export a piece or set up a company, and follow what it returns to the end. Call it without a workflow for the list and when to use each. Skip it when the writer already started one with a command.",
+  description: "The steps to follow, the writing rules, and when to ask the writer. Call it first, before you start, write, finish or export a piece, set up a company or save what it knows, and follow what it returns to the end. Call it without a workflow for the list and when to use each. Skip it when the writer already started one with a command.",
   inputSchema: {
     workflow: z.enum(Object.keys(WORKFLOWS) as [WorkflowName, ...WorkflowName[]]).optional().describe("Leave it out for the list"),
     piece: z.string().optional().describe("The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts"),
@@ -607,6 +608,11 @@ server.registerPrompt("onboarding", {
   title: "Get started with Writ",
   description: "A step-by-step guide to what you can do with Writ here and how to do it.",
 }, () => say(WORKFLOWS.onboarding.text({})));
+
+server.registerPrompt("add_knowledge", {
+  title: "Save what your company knows",
+  description: "Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them after your yes.",
+}, () => say(WORKFLOWS.add_knowledge.text({})));
 
 server.registerPrompt("new_piece", {
   title: "Start a new piece",

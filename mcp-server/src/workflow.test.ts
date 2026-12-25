@@ -25,7 +25,7 @@ describe("writ_get_workflow", () => {
   });
 
   it.each(names)("gives %s with the text of its prompt, without slash commands", async (workflow) => {
-    const prompt = (await client.getPrompt({ name: workflow, arguments: workflow === "onboarding" ? {} : workflow === "new_piece" ? { idea: FULL.idea } : FULL })).messages[0].content as { text: string };
+    const prompt = (await client.getPrompt({ name: workflow, arguments: workflow === "onboarding" || workflow === "add_knowledge" ? {} : workflow === "new_piece" ? { idea: FULL.idea } : FULL })).messages[0].content as { text: string };
     const tool = await call({ workflow, ...FULL });
     expect(tool.error).toBe(false);
     expect(tool.text).toBe(withoutCommands(prompt.text));

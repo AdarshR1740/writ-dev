@@ -65,7 +65,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_confirm_scope: { group: "Start a piece and its scope", effect: "moves the piece on", summary: "Confirms the scope, which moves the piece on to research.", when: "Only after you approve the scope." },
 
   // --- Research
-  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
+  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.", when: "After searching your company's material and the web, for the piece or for one section." },
   writ_review_research: { group: "Research", effect: "saves", summary: "Records your approve or reject decision on each research item.", when: "When you have reviewed the findings." },
   writ_add_expert_answer: { group: "Research", effect: "saves", summary: "Saves something you know from your own work as an insight card, and adds it to the piece's approved research. Refused, with a clear message, while someone is editing the research in Writ.", when: "When you tell Claude something only you or your company can know." },
   writ_complete_research: { group: "Research", effect: "moves the piece on", summary: "Finishes the research step, which moves the piece on to the outline.", when: "Only after you approve." },
@@ -121,6 +121,11 @@ export const PROMPT_DOCS: Record<string, PromptDoc> = {
     command: "/writ:onboarding",
     summary: "A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.",
     how: "Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.",
+  },
+  add_knowledge: {
+    command: "/writ:add_knowledge",
+    summary: "Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them to Writ.",
+    how: "Paste the material or the link. Claude shows what it would save, with what is internal and what can be quoted, and saves only what you approve. The transcript itself is not kept.",
   },
   write_image_prompts: {
     command: "/writ:write_image_prompts",

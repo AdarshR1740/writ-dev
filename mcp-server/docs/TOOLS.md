@@ -166,7 +166,7 @@ The steps, the writing rules and the questions of a workflow. The same text as t
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
-| `workflow` | one of "onboarding", "new_piece", "finish_piece", "write_section", "write_image_prompts" | no | Leave it out for the list |
+| `workflow` | one of "onboarding", "add_knowledge", "new_piece", "finish_piece", "write_section", "write_image_prompts" | no | Leave it out for the list |
 | `piece` | string | no | The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts |
 | `section_id` | string | no | The section id from writ_get_piece. Needed for write_section |
 | `format` | one of "4:5", "1:1" | no | For write_image_prompts: 4:5 (feed, the default) or 1:1 (square) |
@@ -310,9 +310,9 @@ Confirms the scope, which moves the piece on to research.
 
 ### `writ_add_research`
 
-Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.
+Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.
 
-- **Used:** After searching the web for the piece or for one section.
+- **Used:** After searching your company's material and the web, for the piece or for one section.
 - **Effect:** Saves data you can still edit in Writ.
 
 | Parameter | Type | Required | What it is |
@@ -346,6 +346,7 @@ Saves something you know from your own work as an insight card, and adds it to t
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
 | `answer` | string | yes | What the writer said, in their own words |
+| `can_be_quoted` | boolean | no | True only when the writer said that the piece may name and quote this, such as a customer's name, result or words. Leave it out otherwise |
 
 ### `writ_complete_research`
 
@@ -573,6 +574,12 @@ Start these from Claude by typing the command.
 A guide to what you can do with Writ in Claude, then a walk through creating your company and building your house file.
 
 Start here if you're new. It checks where you stand and takes you through what is left, saving each document only when you approve it.
+
+### `/writ:add_knowledge`
+
+Turns a transcript, notes, a link or a rule into insight cards, library sources or voice rules, and saves them to Writ.
+
+Paste the material or the link. Claude shows what it would save, with what is internal and what can be quoted, and saves only what you approve. The transcript itself is not kept.
 
 ### `/writ:new_piece`
 

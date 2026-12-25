@@ -91,7 +91,7 @@ export async function addResearch(db: SupabaseClient, ref: string, findings: Fin
   }
   return {
     ...out, ...about, auto_approved: autoApproved,
-    note: autoApproved
+    note: out.added === 0 ? "Nothing new was saved." : autoApproved
       ? `${autoApproved} item(s) were approved automatically because this format does not review research.${quotes} Show the writer what was added.`
       : `Saved as unreviewed.${quotes} The writer decides which items to approve.`,
   };
@@ -103,7 +103,7 @@ async function aboutOwn(db: SupabaseClient, sent: Finding[], out: { item_ids?: s
   const about: Record<string, string | string[]> = {};
   if (quoted.length && out.item_ids?.length) {
     const rows = await db.from("research_items").select("id, statement, quote_status").in("id", out.item_ids);
-    const found = new Set(((rows.data ?? []) as { statement: string; quote_status: string }[]).filter((x) => x.quote_status === "verified").map((x) => x.statement));
+    const found = new Set(((rows.data ?? []) as { statement: string; quote_status: string }[]).filter((x) => x.quote_status === "verified").map((x) => x.statement.trim()));
     const missing = quoted.map((f) => f.statement!.trim()).filter((s) => !found.has(s));
     about.library_quotes = missing.length
       ? `${missing.length} of ${quoted.length} quotes were not found in the source's saved text. Tell the writer, and copy the quote again from writ_get_source.`
@@ -221,7 +221,7 @@ export async function saveOutline(db: SupabaseClient, ref: string, sections: { h
  * Records what the writer knows from their own work as a piece of research: a card in the company's insights, added
  * to the piece's approved research through Writ's add_answer_to_research. This is the writer's own knowledge, so it is approved.
  */
-export async function addExpertAnswer(db: SupabaseClient, ref: string, answer: string) {
+export async function addExpertAnswer(db: SupabaseClient, ref: string, answer: string, canBeQuoted = false) {
   const text = answer.trim();
   if (!text) throw new WritError("The answer is empty.");
   const piece = await findPiece(db, ref);
@@ -229,10 +229,13 @@ export async function addExpertAnswer(db: SupabaseClient, ref: string, answer: s
   const uid = who.data.user?.id;
   if (!uid) throw new WritError("Could not tell who is signed in.");
   const card = await db.from("cards").insert({
-    company_id: piece.company_id, type: "opinion", claim: text.slice(0, 400), detail: text.length > 400 ? text : "", citation: "internal", origin: "manual", created_by: uid,
+    company_id: piece.company_id, type: "opinion", claim: text.slice(0, 400), detail: text.length > 400 ? text : "", citation: canBeQuoted ? "public" : "internal", origin: "manual", created_by: uid,
   }).select("id").maybeSingle();
   must(card, "Could not save the answer");
   const r = await db.rpc("add_answer_to_research", { target_piece: piece.id, card: (card.data as { id: string }).id, item_quote: text.length > 400 ? text : "" });
   if (r.error) throw new WritError(`Saved the answer as an insight, but could not add it to the research: ${r.error.message}`);
-  return { added: true, note: "Added to the piece's approved research as the writer's own knowledge." };
+  return {
+    added: true, internal: !canBeQuoted,
+    note: `Added to the piece's approved research as the writer's own knowledge. ${canBeQuoted ? "It can be named and quoted in the text." : "It is internal: use what it teaches, and never name or quote it in the text."}`,
+  };
 }

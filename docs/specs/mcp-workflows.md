@@ -23,8 +23,8 @@ Why this comes before the UI: [mcp-and-backend-first](../decisions/mcp-and-backe
 |---|---|---|---|---|
 | 0 | Connect an AI app | A writer adds Writ to their app | The app knows Writ's workflows | Built for ChatGPT, not tried; Gemini app not open. See [mcp-any-app](mcp-any-app.md) |
 | 1 | Set up a company | No company, or a thin house file | House file and formats in place | Mostly exists |
-| 2 | Feed the knowledge | The writer has a fact, a transcript, a source or a voice rule | It is saved and can be found | Almost all missing |
-| 3 | Ask the material | A question about past work | An answer with its sources | Missing, backend exists |
+| 2 | Feed the knowledge | The writer has a fact, a transcript, a source or a voice rule | It is saved and can be found | Built, see [mcp-knowledge](mcp-knowledge.md) |
+| 3 | Ask the material | A question about past work | An answer with its sources | Built, see [mcp-knowledge](mcp-knowledge.md) |
 | 4 | Plan a piece | An idea | A confirmed outline | Exists, with gaps |
 | 5 | Write the sections | A confirmed outline | Every section marked written | Built, see [mcp-finish-piece](mcp-finish-piece.md) |
 | 6 | Finish a piece | All sections written | Signed off | Built, without the comparison and the voice rules |
@@ -70,11 +70,7 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 2. AI app: turns it into insight cards, a library source, or voice rules, and shows them.
 3. Writer: approves, and marks each card public or internal. Writ: saves them.
 
-**Exists:** `writ_add_expert_answer` only (one card, and only inside a piece).
-
-**Missing tools:** `writ_save_cards`, `writ_save_voice_rules`, `writ_add_source`, and a way to list and correct what is there.
-
-**Missing backend:** a function that adds a source to the library. Members can save cards and voice rules already. Only the server can add a source.
+**Exists:** all three steps ([mcp-knowledge](mcp-knowledge.md)): `writ_save_cards`, `writ_save_voice_rules`, `writ_save_source`, `writ_list_knowledge`, `writ_get_source`, and the walkthrough `add_knowledge`. `writ_add_expert_answer` still saves one card inside a piece.
 
 **UI later:** show which cards and rules came through an AI app.
 
@@ -83,9 +79,7 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 2. Writ: searches finished pieces, cards, the house file, approved research and the library.
 3. AI app: answers only from what Writ returned, with the sources, and says when nothing covers it.
 
-**Exists:** the database search (`search_material`). A signed-in member can call it.
-
-**Missing tool:** `writ_search_material`.
+**Exists:** `writ_search_material` ([mcp-knowledge](mcp-knowledge.md)).
 
 **Limit:** it finds words, not meaning. "Pricing" does not find "what we charge".
 
@@ -98,9 +92,9 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 4. **Outline.** AI app: proposes sections, or beats for a post. The alignment check is optional. Writer: approves.
 5. **Change of mind.** Writer: asks to go back a step. AI app: says what that affects. Writ: opens it again.
 
-**Exists:** steps 1, 2 and 4, and step 3 without cards, library sources and quote checks.
+**Exists:** steps 1, 2 and 4, and step 3 without quote checks against web pages. Quotes from library sources are checked against their saved text ([mcp-knowledge](mcp-knowledge.md)).
 
-**Missing tools:** use cards and library sources as research, change the brief, `writ_reopen_step` (scope, research, outline).
+**Missing tools:** change the brief, `writ_reopen_step` (scope, research, outline).
 
 **Missing backend:** quote checks for research that comes through MCP. The code that compares a quote with its page exists, but only inside Writ's own search. It uses no AI. The functions that reopen a step exist.
 
@@ -204,7 +198,7 @@ Exists in full: read the input, write three prompts, approve, save. It only need
 | 2 | 7 | The text comes out, so the whole path works |
 | 3 | The rest of 0 | ChatGPT and Gemini, once there is a whole path to use |
 | 4 | 2 and 3 | Better pieces: own knowledge goes in and can be found |
-| 5 | The gaps in 4 and 1 | Quote checks, own material as research, going back a step, style profiles |
+| 5 | The gaps in 4 and 1 | Quote checks against web pages, going back a step, style profiles |
 | 6 | 9 and 10 | Work on finished pieces |
 
 Each round gets its own spec with acceptance criteria before any code.
