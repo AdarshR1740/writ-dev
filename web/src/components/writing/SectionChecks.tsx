@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { type ProseFlag } from "../../lib/types";
-import { CHECK_NAMES, checkLabel, fixId, flagId, needsRun, openFactFlags, openFixes, openProseFlags, scopeResults, type CheckName, type CheckNow } from "../../lib/checkFlags";
+import { CHECK_NAMES, checkLabel, fixId, flagId, followUndo, needsRun, openFactFlags, openFixes, openProseFlags, scopeResults, type CheckName, type CheckNow } from "../../lib/checkFlags";
 import { type RichEditorHandle } from "../RichEditor";
 import { ErrorText, SourceRef, StopNotice } from "../ui";
 import { ContractResults } from "./ContractResults";
@@ -79,12 +79,14 @@ export function SectionChecks({ text, editor, now, checks, ignores, lockedOut, o
   }, [running]);
 
   const [stuck, setStuck] = useState(false);
-  /** Puts the suggested words in the text. Says so when that can't be done, and the flag stays. */
-  const accept = (at: number, f: { original: string; replacement: string }, then?: () => void) => settle(at, () => {
+  /** Puts the suggested words in the text. Says so when that can't be done, and the flag stays. `then` gets the text before and after. */
+  const accept = (at: number, f: { original: string; replacement: string }, then?: (before: string, after: string) => void) => settle(at, () => {
+    const before = editor.current?.markdown() ?? "";
     const done = editor.current?.replace(f.original, f.replacement) ?? false;
     setStuck(!done);
-    if (done) then?.();
+    if (done) then?.(before, editor.current!.markdown());
   });
+  useEffect(() => { setFixes((all) => followUndo(all, text)); }, [text, setFixes]);
 
   if (now.length === 0) return null;
   const off = lockedOut ? "Someone else is editing this section" : !text.trim() ? "Write something first" : null;
@@ -162,7 +164,7 @@ export function SectionChecks({ text, editor, now, checks, ignores, lockedOut, o
     const list = (rows: ReactNode[]) => rows.length > 0 && <ul className="check-flags">{rows}</ul>;
     if (name === "grammar") return list(openFixes(fixes, text).map((f, i) => (
       <Flag key={`${i}${f.original}`} words={<><del>{f.original}</del> → <ins>{f.replacement}</ins></>} issue={f.reason}>
-        <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => accept(i, f, () => setFixes(fixes!.filter((x) => x !== f)))}>Accept</button>
+        <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => accept(i, f, (before, after) => setFixes(fixes!.map((x) => (x === f ? { ...f, accepted: { before, after, on: true } } : x))))}>Accept</button>
         {showButton(fixId(f))}
         <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => setFixes(fixes!.filter((x) => x !== f)))}>Ignore</button>
       </Flag>

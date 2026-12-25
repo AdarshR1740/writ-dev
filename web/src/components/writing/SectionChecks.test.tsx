@@ -65,9 +65,10 @@ function Host({ rec, lockedOut = false }: { rec: Recipe; lockedOut?: boolean }) 
   const [text, setText] = useState(s.content);
   const [open, setOpen] = useState(true);
   // The editor has its own tests (flagMarks.test.ts). This one knows plain text only.
+  let inEditor = text;
   const editor = {
-    markdown: () => text, selection: () => "", part: () => null, showFlag,
-    replace: (passage: string, by: string) => { if (!canReplace || !text.includes(passage)) return false; setText(text.replace(passage, () => by)); return true; },
+    markdown: () => inEditor, selection: () => "", part: () => null, showFlag,
+    replace: (passage: string, by: string) => { if (!canReplace || !text.includes(passage)) return false; inEditor = text.replace(passage, () => by); setText(inEditor); return true; },
   };
   const onChanged = async () => { if (loads) setS(server); return loads; };
   const checks = useChecks({ sectionId: s.id, written: false, save, onChanged });
@@ -310,6 +311,27 @@ describe("flags", () => {
     expect(box().value).toBe("Adoption: $& late. Costs fell.");
     expect(labels()).toEqual(["! Grammar · 1 · out of date"]);
     expect(document.activeElement).toBe(button("Accept"));
+  });
+
+  it("opens a grammar suggestion again when its Accept is undone, closes it on Redo, and does neither for other edits", async () => {
+    show({}, only("grammar"));
+    fireEvent.click(button("Grammar · not run"));
+    fireEvent.click(button("Run"));
+    await answer({ grammar_check: { ...ran, found: 1 } }, { suggestions: [{ original: "fell", replacement: "fell sharply", reason: "word" }] });
+    const type = (value: string) => fireEvent.change(box(), { target: { value } });
+    fireEvent.click(button("Accept"));
+    expect(box().value).toBe("Adoption: early. Costs fell sharply.");
+    expect(labels()).toEqual(["Grammar · out of date"]);
+    type("Adoption: early. Costs fell sharply. More.");
+    expect(labels()).toEqual(["Grammar · out of date"]);
+    type(TEXT); // Undo
+    expect(labels()).toEqual(["! Grammar · 1"]);
+    type("Adoption: early. Costs fell sharply."); // Redo
+    expect(labels()).toEqual(["Grammar · out of date"]);
+    type(TEXT);
+    expect(labels()).toEqual(["! Grammar · 1"]);
+    type(`${TEXT} More.`);
+    expect(labels()).toEqual(["! Grammar · 1 · out of date"]);
   });
 
   it("goes on to the flag in the place of the one that was settled", async () => {

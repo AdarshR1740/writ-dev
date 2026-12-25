@@ -136,6 +136,30 @@ test("a flag is marked, shown in the middle of the window, and settled for good"
   await expect(checks.getByRole("button", { name: "! Facts · 2 · out of date" })).toBeVisible();
 });
 
+test("Undo and Redo after Accept bring the grammar suggestion back and settle it again", async ({ page }) => {
+  // The answer of the AI. The saved result is there from the start, as the function would leave it.
+  await page.route("**/functions/v1/ai", (route) => route.fulfill({
+    headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    json: { suggestions: [{ original: "Paragraph 4. A plan does not fail", replacement: "Paragraph 4. A plan does not fail at once", reason: "Shorter." }] },
+  }));
+  await openPiece(page, "Undo", { points, grammar_check: { ...ran, found: 1 } });
+  const checks = page.getByRole("region", { name: "Checks" });
+  await checks.getByRole("button", { name: "Grammar · run again" }).click();
+  await checks.getByRole("button", { name: "Run again", exact: true }).click();
+  await expect(checks.getByRole("button", { name: /^! Grammar · 1/ })).toBeVisible();
+  await checks.getByRole("button", { name: "Accept" }).click();
+  await expect(text(page)).toContainText("Paragraph 4. A plan does not fail at once in the model");
+  await expect(checks.getByRole("button", { name: "Grammar · out of date" })).toBeVisible();
+  await expect(page.locator(".flag-mark.grammar")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect(text(page)).toContainText("Paragraph 4. A plan does not fail in the model");
+  await expect(checks.getByRole("button", { name: /^! Grammar · 1/ })).toBeVisible();
+  await expect(page.locator(".flag-mark.grammar")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Redo/ }).click();
+  await expect(checks.getByRole("button", { name: "Grammar · out of date" })).toBeVisible();
+  await expect(page.locator(".flag-mark.grammar")).toHaveCount(0);
+});
+
 test("the list, the menu, the tabs and the checks work with the keyboard, with no serious accessibility problem", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPiece(page, "Keyboard", flagged);
