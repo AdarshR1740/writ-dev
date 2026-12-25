@@ -56,11 +56,12 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `record_customer_approval` | `target_piece, approver, note` |
 | `sign_off` | `target_piece, expected_basis` |
 | `record_export` | `target_piece, export_kind` |
+| `search_material` | `target_company, q, n, only_kinds, exclude_code` (it returns `kind, ref_id, piece_id, label, title, body`, and the kinds `piece`, `card`, `house`, `research`, `library`) |
 
 It calls one edge function, `publish`, with `{ action: "wordpress_draft", piece_id, site_url, title, html, excerpt }`.
 | `add_answer_to_research` | `target_piece, card, item_quote` |
 
-It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`.
+It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`, `sources` (read only).
 
 **Migration dependency:** `writ_get_sign_off` and `writ_sign_off` need `20261226000000_finish_through_apps.sql`; `deploy.sh` applies it first. `writ_add_research` needs `20261127000000_add_research_findings.sql` in the Writ app repo (it is not committed there yet). Anyone whose Writ project lacks it gets a clear message, but nothing else is affected. `writ_save_alignment_check` needs `20261225000000_outline_alignment.sql` in the same way.
 

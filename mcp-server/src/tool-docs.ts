@@ -44,6 +44,10 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_get_image_prompt_input: { group: "Look things up", effect: "reads", summary: "Everything needed to write a piece's image prompts: the caption, the idea, your Visual style document, and any prompts already saved.", when: "Before writing image prompts." },
   writ_check_piece: { group: "Look things up", effect: "reads", summary: "A health check: what you will see on each step of the piece in Writ right now, and anything that looks wrong or stuck.", when: "After saving an outline, reopening something or finishing a step. Claude tells you about every problem it reports." },
 
+  writ_search_material: { group: "Look things up", effect: "reads", summary: "Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.", when: "When you ask what the company has said or knows about a subject." },
+  writ_list_knowledge: { group: "Look things up", effect: "reads", summary: "Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.", when: "Before correcting or removing one, or to see what is there already." },
+  writ_get_source: { group: "Look things up", effect: "reads", summary: "The saved text of one library source, in parts when it is long.", when: "When Claude needs the exact words of a source." },
+
   // --- Set up the company
   writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
   writ_add_formats: { group: "Set up the company", effect: "saves", summary: "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.", when: "During onboarding, with the company." },

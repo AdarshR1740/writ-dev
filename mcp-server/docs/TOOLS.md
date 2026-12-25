@@ -116,6 +116,47 @@ A health check: what you will see on each step of the piece in Writ right now, a
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
 
+### `writ_search_material`
+
+Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.
+
+- **Used:** When you ask what the company has said or knows about a subject.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `query` | string | yes | The words to look for. Give several, with other words for the same thing: any of them can match |
+| `kinds` | list of one of "piece", "card", "house", "research", "library" | no | Only these kinds: piece (finished pieces), card, house (the house file), research (approved research), library (saved sources). Leave out for all |
+| `exclude_piece` | string | no | Leave out this piece (its code or id), for example the one being written |
+| `limit` | whole number | no | How many results, 12 when left out |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_list_knowledge`
+
+Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.
+
+- **Used:** Before correcting or removing one, or to see what is there already.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `kind` | one of "cards", "voice_rules", "sources" | yes |  |
+| `offset` | whole number | no | Where to start: next_offset of the call before |
+| `limit` | whole number | no | How many, 50 when left out |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_get_source`
+
+The saved text of one library source, in parts when it is long.
+
+- **Used:** When Claude needs the exact words of a source.
+- **Effect:** Only reads. Changes nothing.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `source_id` | string | yes | The source id from writ_list_knowledge or writ_search_material |
+| `offset` | whole number | no | Where to start: next_offset of the call before |
+
 ### `writ_get_workflow`
 
 The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.

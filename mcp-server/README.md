@@ -17,6 +17,9 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_create_company` | Creates the writer's company through Writ's `create_company` (they become its owner; only a client owner, or an owner or editor in the client, can add one). A company can't be deleted from here, so the name is confirmed first |
 | `writ_add_formats` | Switches on Writ's standard formats for a company (blog, LinkedIn, case study, carousels, scripts, newsletter and more), each with its workflow recipe. Skips formats it already has. Style profiles start empty |
 | `writ_get_context_documents` | The text of the house-file documents: ICP, core voice, positioning, strategy notes |
+| `writ_search_material` | Searches the company's own material by words: finished pieces, cards, the house file, approved research, the library. Marks what comes from an internal card |
+| `writ_list_knowledge` | Lists cards, voice rules or library sources with their ids |
+| `writ_get_source` | The saved text of one library source, in parts |
 | `writ_save_context_document` | Saves one house-file document as Markdown. Refuses to replace existing text unless the writer agreed |
 | `writ_start_piece` | Creates a new piece through Writ's `create_piece` (Writ assigns the code). A real change: only after the writer confirms the brief |
 | `writ_save_scope` | Saves the scope draft: the one reader question and the points. Only while the scope step is open |

@@ -187,6 +187,99 @@ export const MCP_REFERENCE: McpReference = {
           ]
         },
         {
+          "name": "writ_search_material",
+          "summary": "Searches your company's own material by words: finished pieces, cards, the house file, approved research and the source library. It says where each passage comes from, and which cards are internal.",
+          "when": "When you ask what the company has said or knows about a subject.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "query",
+              "type": "string",
+              "required": true,
+              "description": "The words to look for. Give several, with other words for the same thing: any of them can match"
+            },
+            {
+              "name": "kinds",
+              "type": "list of one of \"piece\", \"card\", \"house\", \"research\", \"library\"",
+              "required": false,
+              "description": "Only these kinds: piece (finished pieces), card, house (the house file), research (approved research), library (saved sources). Leave out for all"
+            },
+            {
+              "name": "exclude_piece",
+              "type": "string",
+              "required": false,
+              "description": "Leave out this piece (its code or id), for example the one being written"
+            },
+            {
+              "name": "limit",
+              "type": "whole number",
+              "required": false,
+              "description": "How many results, 12 when left out"
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
+            }
+          ]
+        },
+        {
+          "name": "writ_list_knowledge",
+          "summary": "Lists your company's cards, voice rules or library sources. It marks a source that has no saved text.",
+          "when": "Before correcting or removing one, or to see what is there already.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "kind",
+              "type": "one of \"cards\", \"voice_rules\", \"sources\"",
+              "required": true,
+              "description": ""
+            },
+            {
+              "name": "offset",
+              "type": "whole number",
+              "required": false,
+              "description": "Where to start: next_offset of the call before"
+            },
+            {
+              "name": "limit",
+              "type": "whole number",
+              "required": false,
+              "description": "How many, 50 when left out"
+            },
+            {
+              "name": "company",
+              "type": "string",
+              "required": false,
+              "description": "Company name or id, needed only when the writer belongs to more than one"
+            }
+          ]
+        },
+        {
+          "name": "writ_get_source",
+          "summary": "The saved text of one library source, in parts when it is long.",
+          "when": "When Claude needs the exact words of a source.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "source_id",
+              "type": "string",
+              "required": true,
+              "description": "The source id from writ_list_knowledge or writ_search_material"
+            },
+            {
+              "name": "offset",
+              "type": "whole number",
+              "required": false,
+              "description": "Where to start: next_offset of the call before"
+            }
+          ]
+        },
+        {
           "name": "writ_get_workflow",
           "summary": "The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.",
           "when": "Before a piece is started, written, finished or exported, in an app without commands.",
