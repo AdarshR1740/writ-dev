@@ -163,8 +163,10 @@ export function replacePassage(editor: Editor, passage: string, replacement: str
     const next = cellsOf(replacement);
     const filled = (cells: string[]) => cells.filter((c) => c.trim());
     if (!old || !next || old.length !== next.length || filled(old).length !== lines.length || filled(next).length !== lines.length) return false;
-    // From the last to the first, so the places of the ones still to do don't move.
-    for (let i = lines.length - 1; i >= 0; i -= 1) changeLine(lines[i], filled(next)[i], filled(old)[i]);
+    // From the last to the first, so the places of the ones still to do don't move. A cell that stays the same is not touched.
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      if (filled(next)[i].trim() !== filled(old)[i].trim()) changeLine(lines[i], filled(next)[i], filled(old)[i], [lines[i]]);
+    }
   } else {
     tr.replaceRange(from, to, Slice.maxOpen(Fragment.from(Node.fromJSON(schema, editor.markdown!.parse(keepYear(replacement))).content)));
   }
@@ -177,10 +179,10 @@ export function replacePassage(editor: Editor, passage: string, replacement: str
     return false;
   }
 
-  /** Changes words inside one line of text. `old` is their Markdown as the check saw it. */
-  function changeLine(range: Range, markdown: string, old: string) {
+  /** Changes words inside one line of text. `old` is their Markdown as the check saw it, and `places` is where they can be. */
+  function changeLine(range: Range, markdown: string, old: string, places: Range[] = all) {
     const nodes = parseWords(bare ? stripSigns(markdown) : markdown);
-    if (nodes.every((n) => n.kind === "text")) return changeWords(range, tidy(inlineText(nodes), true));
+    if (nodes.every((n) => n.kind === "text")) return changeWords(range, tidy(inlineText(nodes), true), places);
     const [a, b] = [words.at[range.from], words.at[range.to - 1] + 1];
     // Formatting around the passage, which the check did not write, goes on through the new words.
     const seen = formatsIn(parseWords(old));
@@ -190,9 +192,9 @@ export function replacePassage(editor: Editor, passage: string, replacement: str
   }
 
   /** Plain words: only the letters that differ change, so formatting and links inside the passage stay. */
-  function changeWords(range: Range, next: string) {
+  function changeWords(range: Range, next: string, places: Range[]) {
     const old = words.raw.slice(range.from, range.to);
-    if (old === next) return dropSpaces();
+    if (old === next) return dropSpaces(places);
     const short = Math.min(old.length, next.length);
     let start = 0;
     while (start < short && old[start] === next[start]) start += 1;
@@ -207,9 +209,9 @@ export function replacePassage(editor: Editor, passage: string, replacement: str
     else if (a < b) tr.delete(a, b);
   }
 
-  /** The words are the same, so the change is a double space: it goes, at the first place of the passage that has one. */
-  function dropSpaces() {
-    for (const place of all) {
+  /** The words are the same, so the change is a double space: it goes, at the first of these places that has one. */
+  function dropSpaces(places: Range[]) {
+    for (const place of places) {
       const extra: Range[] = [];
       for (let i = place.from; i < place.to - 1; i += 1) {
         const run = { from: words.at[i] + 1, to: words.at[i + 1] };

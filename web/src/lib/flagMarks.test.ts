@@ -167,6 +167,23 @@ describe("replacePassage", () => {
     expect(editor.can().undo()).toBe(false);
   });
 
+  it("changes one cell of a row, and leaves a cell that stays the same as it is", () => {
+    const { editor } = edit("| Item | Rule |\n| --- | --- |\n| X | Y |");
+    const cells = () => { const found: string[] = []; editor.state.doc.descendants((n) => { if (n.isTextblock) found.push(n.textContent); }); return found.slice(2, 4); };
+    const fill = (a: string, b: string) => editor.commands.command(({ tr }) => {
+      const at: number[] = [];
+      tr.doc.descendants((n, pos) => { if (n.isTextblock) at.push(pos + 1); });
+      for (const [i, words] of [[3, b], [2, a]] as const) tr.replaceWith(at[i], at[i] + tr.doc.nodeAt(at[i])!.nodeSize, editor.schema.text(words));
+      return true;
+    });
+    fill("Cost  now", "1000  users");
+    expect(replacePassage(editor, "| Cost now | 1000 users |", "| Cost now | 5 users |")).toBe(true);
+    expect(cells()).toEqual(["Cost  now", "5  users"]); // only the number was wrong
+    fill("The cat", "a  dog");
+    expect(replacePassage(editor, "| The cat | a  dog |", "| The cat | a dog |")).toBe(true);
+    expect(cells()).toEqual(["The cat", "a dog"]);
+  });
+
   it("changes nothing when the passage is gone, or the text is locked", () => {
     const { editor, now } = edit("Costs fell.");
     expect(replacePassage(editor, "We won.", "We lost.")).toBe(false);
