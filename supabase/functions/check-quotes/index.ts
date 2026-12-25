@@ -46,7 +46,8 @@ Deno.serve(handle(async (req) => {
   const { data: piece } = await admin.from("pieces").select("id, company_id, stage").eq("id", body.piece_id ?? "").maybeSingle();
   if (!piece) throw new UserError("Piece not found.", 404);
   await requireRole(user.id, piece.company_id, "member");
-  if (piece.stage === "done") throw new UserError("This piece is signed off. Nothing was checked.");
+  // The record of a signed-off piece stays as it was signed: its pages are read again, and nothing is stored.
+  const signed = piece.stage === "done";
   const ids = [...new Set((body.items ?? []).filter((x): x is string => Boolean(x)).map((x) => x.toLowerCase()))];
   if (!ids.length) throw new UserError("Name the research items to check.");
 
@@ -82,9 +83,9 @@ Deno.serve(handle(async (req) => {
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
-  if (checked.length) {
+  if (checked.length && !signed) {
     const saved = await admin.rpc("save_quote_checks", { target_piece: piece.id, results: checked });
     if (saved.error) throw saved.error;
   }
-  return json({ results: ids.map((item) => ({ item, ...results.get(item) })) });
+  return json({ saved: !signed, results: ids.map((item) => ({ item, ...results.get(item) })) });
 }));

@@ -107,6 +107,9 @@ describe("searchMaterial", () => {
     const { db, rpcs } = fake({ ...tables, companies: [acme, beta], pieces: [piece, { ...piece, id: id(52) }, twin] });
     await searchMaterial(db, { query: "costs", exclude_piece: "SI-0012", company: "Beta" });
     expect(rpcs[0].args).toMatchObject({ target_company: "c2", exclude_code: "SI-0012" });
+    // A version leaves out the whole piece.
+    await searchMaterial(db, { query: "costs", exclude_piece: "si-0012 v2", company: "Beta" });
+    expect(rpcs[1].args).toMatchObject({ exclude_code: "SI-0012" });
     await expect(searchMaterial(db, { query: "costs", exclude_piece: "SI-0012" })).rejects.toThrow(/Say which company/);
     // An id is one piece. In another company its code would leave out a different piece.
     await expect(searchMaterial(db, { query: "costs", exclude_piece: id(50), company: "Acme" })).rejects.toThrow(/not a piece of Acme/);

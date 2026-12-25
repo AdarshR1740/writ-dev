@@ -31,13 +31,15 @@ describe("MCP server over stdio", () => {
     const client = await connect();
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
-      "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_check_piece", "writ_check_quotes", "writ_complete_research", "writ_confirm_outline",
-      "writ_confirm_scope", "writ_create_company", "writ_export_piece", "writ_get_check_input", "writ_get_context_documents", "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research",
-      "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_source", "writ_get_voice", "writ_get_workflow", "writ_list_knowledge", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_reopen_step", "writ_review_research", "writ_save_alignment_check",
-      "writ_save_cards", "writ_save_context_document", "writ_save_final_checks", "writ_save_image_prompts", "writ_save_outline", "writ_save_scope",
-      "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_save_source", "writ_save_voice_rules", "writ_search_material", "writ_send_to_wordpress", "writ_sign_off", "writ_start_piece", "writ_update_brief", "writ_use_research",
+      "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_check_piece", "writ_check_quotes", "writ_complete_research", "writ_confirm_outline", "writ_confirm_scope",
+      "writ_confirm_still_accurate", "writ_create_company", "writ_create_from_plan", "writ_export_piece", "writ_get_check_input", "writ_get_context_documents", "writ_get_finished_piece",
+      "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research", "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_source", "writ_get_voice",
+      "writ_get_workflow", "writ_list_knowledge", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_reopen_step", "writ_review_research", "writ_revise_piece",
+      "writ_save_alignment_check", "writ_save_cards", "writ_save_context_document", "writ_save_final_checks", "writ_save_image_prompts", "writ_save_outline", "writ_save_repurpose_plan",
+      "writ_save_scope", "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_save_source", "writ_save_voice_rules", "writ_search_material",
+      "writ_send_to_wordpress", "writ_sign_off", "writ_start_piece", "writ_update_brief", "writ_use_research",
     ]);
-    expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["add_knowledge", "finish_piece", "new_piece", "onboarding", "write_image_prompts", "write_section"]);
+    expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["add_knowledge", "finish_piece", "keep_current", "new_piece", "onboarding", "repurpose", "write_image_prompts", "write_section"]);
     const r = await client.callTool({ name: "writ_list_pieces", arguments: {} });
     expect(r.isError).toBe(true);
     expect(JSON.stringify(r.content)).toMatch(/Sign-in over stdio was removed/);

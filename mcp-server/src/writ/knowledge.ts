@@ -26,7 +26,9 @@ async function cardLevels(db: SupabaseClient, ids: string[]) {
 }
 
 /** Every version of the piece with this code or id. Two companies can use the same code, so there can be several rows. */
-async function piecesNamed(db: SupabaseClient, ref: string) {
+async function piecesNamed(db: SupabaseClient, named: string) {
+  // A version is left out of the name: a search leaves out a piece with all its versions.
+  const ref = named.replace(/\s+v\d+$/i, "");
   const base = db.from("pieces").select("code, company_id");
   const rows = must(await (UUID.test(ref) ? base.eq("id", ref) : base.ilike("code", ref.replace(/[\\%_]/g, "\\$&"))), `Piece ${ref}`) as { code: string; company_id: string }[];
   if (!rows.length) throw new WritError(`Piece ${ref}: not found (or you don't have access).`);

@@ -15,7 +15,7 @@ type DbError = { code?: string; message: string };
 const notApplied = (e: DbError) => e.code === "PGRST202" || /could not find the function/i.test(e.message);
 const migrationHint = `This needs one database change in Writ that is not applied yet (migration ${PLANNING_MIGRATION}). Ask whoever runs Writ's database to apply it. Nothing was changed.`;
 const plain = (message: string) => message.replace(/^edit_locked: /, "");
-const SIGNED_OFF = "This piece is signed off. To change it, start a new version in Writ.";
+const SIGNED_OFF = "This piece is signed off. To change it, start a new version with writ_revise_piece.";
 
 // --- Quotes ----------------------------------------------------------------------------------------------------------
 
@@ -112,29 +112,40 @@ export interface QuoteInput { items?: string[]; corrections?: { item: string; qu
 /** Checks quotes again, or puts the right words in place of a quote that was not found and checks those. */
 export async function checkQuotes(db: SupabaseClient, ref: string, a: QuoteInput, clientId: string = CLIENT_ID) {
   const piece = await findPiece(db, ref);
-  if (piece.stage === "done") throw new WritError("This piece is signed off. Nothing was checked.");
+  const signed = piece.stage === "done";
+  if (signed && a.corrections?.length) throw new WritError("This piece is signed off. Its quotes cannot change. Nothing was checked.");
   const corrections = (a.corrections ?? []).map((c) => ({ item: c.item.trim().toLowerCase(), quote: c.quote.trim() }));
   const ids = [...new Set([...(a.items ?? []).map((x) => x.trim().toLowerCase()), ...corrections.map((c) => c.item)])];
   if (ids.length > ITEMS_PER_CALL) throw new WritError(`Check at most ${ITEMS_PER_CALL} items at a time.`);
   for (const id of ids) if (!UUID.test(id)) throw new WritError(`"${id}" is not a research item id (use the ids from writ_get_research).`);
 
   const base = db.from("research_items").select(QUOTE_COLUMNS).eq("piece_id", piece.id);
-  const r = await (ids.length ? base.in("id", ids) : base.eq("quote_status", "unverified").order("quote_checked_at", { ascending: true, nullsFirst: true }));
+  // A signed-off piece is checked as a whole, also what was found before: its pages may have changed since.
+  const r = await (ids.length ? base.in("id", ids) : signed ? base.eq("status", "approved").order("quote_checked_at", { ascending: true, nullsFirst: true }) : base.eq("quote_status", "unverified").order("quote_checked_at", { ascending: true, nullsFirst: true }));
   if (r.error && /quote_check/.test(r.error.message)) throw new WritError(migrationHint);
   let rows = must(r, "Could not read the research") as unknown as QuoteRow[];
+  let left = 0;
   if (!ids.length) {
     // A copy in a section has the same quote: the result goes to both, so one check is enough.
     const seen = new Set<string>();
     rows = rows.filter((x) => {
       const key = `${urlOf(x)}\n${x.quote}`;
-      if (x.source_type === "card" || !urlOf(x) || !x.quote.trim() || seen.has(key)) return false;
+      if (x.source_type === "card" || !urlOf(x) || !x.quote.trim() || seen.has(key) || (x.quote_status !== "unverified" && !x.quote_check)) return false;
       seen.add(key);
       return true;
-    }).slice(0, ITEMS_PER_CALL);
+    });
+    left = Math.max(0, rows.length - ITEMS_PER_CALL);
+    rows = rows.slice(0, ITEMS_PER_CALL);
     if (!rows.length) return { code: piece.code, quotes: [], quotes_note: "There is no quote to check: each one was found, or was checked in another way." };
   }
   const missing = ids.filter((id) => !rows.some((x) => x.id === id));
   if (missing.length) throw new WritError(`Not found in ${piece.code}: ${missing.join(", ")}. Nothing was checked. Use the ids from writ_get_research.`);
+
+  if (signed) {
+    const { quotes } = report(rows, await askForChecks(db, piece.id, rows));
+    return { code: piece.code, version: piece.version, quotes, quotes_note: "This piece is signed off, so the results were not saved. Found means that the words are on the page. It does not prove that the statement is right.",
+      ...(left ? { not_checked_yet: `${left} more quote${left === 1 ? "" : "s"}. Send their ids (writ_get_finished_piece) to check them.` } : {}) };
+  }
 
   if (corrections.length) {
     await lockedResearchOf(db, { items: corrections.map((c) => c.item) }, async () => {

@@ -4,19 +4,129 @@ import { workflowOf } from "./setup.js";
 import { isOneSection, type OutlineMode } from "../step-views.js";
 import type { SavedImagePrompts } from "./images.js";
 
-export async function listPieces(db: SupabaseClient, opts: { stage?: string; limit?: number }) {
-  let q = db.from("pieces").select("code, title, stage, primary_keyword, updated_at").order("updated_at", { ascending: false }).limit(Math.min(opts.limit ?? 20, 50));
-  if (opts.stage) q = q.eq("stage", opts.stage);
-  return must(await q, "Could not list pieces");
+const LIST_COLUMNS = "id, code, version, title, stage, primary_keyword, review_due_at, updated_at, companies(name)";
+type VersionRow = { id: string; company_id: string; code: string; version: number; stage: string };
+
+/** Every row of a query. One answer of the database has at most 1000 rows, and says nothing about the rest. */
+async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, what: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (let at = 0; ; at += 1000) {
+    const part = must(await page(at, at + 999), what) as T[];
+    rows.push(...part);
+    if (part.length < 1000) return rows;
+  }
 }
 
-/** A piece is named by its code (like SI-0012) or by its id. */
+/** The signed-off pieces among these that have a newer signed-off version. An unfinished new version replaces nothing yet. */
+async function replacedIds(db: SupabaseClient, rows: { id: string; code: string; version: number }[]): Promise<Set<string>> {
+  if (!rows.length) return new Set();
+  const codes = [...new Set(rows.map((r) => r.code))];
+  const all: VersionRow[] = [];
+  for (let i = 0; i < codes.length; i += 100) {
+    all.push(...await everyRow<VersionRow>((from, to) => db.from("pieces").select("id, company_id, code, version, stage").in("code", codes.slice(i, i + 100)).eq("stage", "done").order("id").range(from, to), "Could not read the versions"));
+  }
+  return new Set(all.filter((r) => all.some((x) => x.company_id === r.company_id && x.code === r.code && x.version > r.version)).map((r) => r.id));
+}
+
+export async function listPieces(db: SupabaseClient, opts: { stage?: string; limit?: number; reviewDue?: boolean }) {
+  const limit = Math.min(opts.limit ?? 20, 50);
+  type Listed = { id: string; code: string; version: number; companies?: { name: string } | { name: string }[] | null } & Record<string, unknown>;
+  let rows: Listed[];
+  if (opts.reviewDue) {
+    if (opts.stage && opts.stage !== "done") throw new WritError("Only signed-off pieces come up for review. Leave out the stage.");
+    // Not limited in the query: replaced versions are taken out after it, and must not push out a piece that is due.
+    const today = new Date().toISOString().slice(0, 10);
+    rows = await everyRow<Listed>((from, to) => db.from("pieces").select(LIST_COLUMNS).eq("stage", "done").lte("review_due_at", today).order("review_due_at").order("id").range(from, to), "Could not list pieces");
+  } else {
+    let q = db.from("pieces").select(LIST_COLUMNS).order("updated_at", { ascending: false }).limit(limit);
+    if (opts.stage) q = q.eq("stage", opts.stage);
+    rows = must(await q, "Could not list pieces") as unknown as Listed[];
+  }
+  const replaced = await replacedIds(db, rows);
+  return (opts.reviewDue ? rows.filter((r) => !replaced.has(r.id)).slice(0, limit) : rows).map(({ companies, ...r }) => ({
+    ...r, company: (Array.isArray(companies) ? companies[0] : companies)?.name ?? "", replaced: replaced.has(r.id),
+  }));
+}
+
+const PIECE_COLUMNS = "id, code, version, title, topic, primary_keyword, goal, audience_notes, stage, company_id, format_id, outline_confirmed_at, recipe, updated_at";
+
+/** A piece is named by its code (SI-0012, its newest version), by its code and version (SI-0012 v2), or by its id. */
 export async function findPiece(db: SupabaseClient, ref: string): Promise<PieceRow> {
   const key = ref.trim();
   if (!key) throw new WritError("Name the piece by its code (for example SI-0012).");
-  const base = db.from("pieces").select("id, code, title, topic, primary_keyword, goal, audience_notes, stage, company_id, format_id, outline_confirmed_at, recipe, updated_at");
-  const r = UUID.test(key) ? await base.eq("id", key).maybeSingle() : await base.ilike("code", key.replace(/[\\%_]/g, "\\$&")).maybeSingle();
-  return must(r as { data: PieceRow | null; error: { message: string } | null }, `Piece ${key}`);
+  if (UUID.test(key)) return must(await db.from("pieces").select(PIECE_COLUMNS).eq("id", key).maybeSingle() as { data: PieceRow | null; error: { message: string } | null }, `Piece ${key}`);
+  // A star would stand for any text in the search below.
+  if (key.includes("*")) throw new WritError(`Piece ${key}: not found (or you don't have access).`);
+  const [, code, version] = /^(.*?)(?:\s+v(\d+))?$/i.exec(key)!;
+  const found = must(await db.from("pieces").select(PIECE_COLUMNS).ilike("code", code.replace(/[\\%_]/g, "\\$&")) as unknown as { data: PieceRow[] | null; error: { message: string } | null }, `Piece ${key}`);
+  if (!found.length) throw new WritError(`Piece ${key}: not found (or you don't have access).`);
+  const rows = [...found].sort((a, b) => a.version - b.version);
+  const name = rows[0].code;
+  const companies = [...new Set(rows.map((r) => r.company_id))];
+  // Two companies can use the same code. The version alone may still tell them apart, but a guess could change the wrong piece.
+  if (companies.length > 1) {
+    const names = must(await db.from("companies").select("id, name").in("id", companies), "Could not read your companies") as { id: string; name: string }[];
+    const each = companies.map((c) => {
+      const mine = rows.filter((r) => r.company_id === c);
+      const one = (version && mine.find((r) => r.version === Number(version))) || mine[mine.length - 1];
+      return `${names.find((n) => n.id === c)?.name ?? "a company"} (id ${one.id})`;
+    });
+    throw new WritError(`${name} exists in more than one company: ${each.join(", ")}. Use the piece id.`);
+  }
+  if (!version) return rows[rows.length - 1];
+  const hit = rows.find((r) => r.version === Number(version));
+  if (!hit) throw new WritError(`${name} has no v${Number(version)}. Versions: ${rows.map((r) => `v${r.version}`).join(", ")}.`);
+  return hit;
+}
+
+/** Every version of a piece, the oldest first. */
+export async function versionsOf(db: SupabaseClient, piece: Pick<PieceRow, "company_id" | "code">) {
+  const rows = must(await db.from("pieces").select("id, version, stage").eq("company_id", piece.company_id).eq("code", piece.code), "Could not read the versions") as { id: string; version: number; stage: string }[];
+  return [...rows].sort((a, b) => a.version - b.version);
+}
+
+/** The newest signed-off version, when this one is not signed off itself. */
+export async function signedOffVersion(db: SupabaseClient, piece: Pick<PieceRow, "company_id" | "code" | "stage">) {
+  if (piece.stage === "done") return null;
+  return (await versionsOf(db, piece)).filter((v) => v.stage === "done").pop() ?? null;
+}
+
+/** For a tool that needs a signed-off piece: the refusal names the version that would work. */
+export async function mustBeSignedOff(db: SupabaseClient, piece: PieceRow, otherwise: string) {
+  if (piece.stage === "done") return;
+  const older = await signedOffVersion(db, piece);
+  throw new WritError(older ? `${piece.code} v${piece.version} is not signed off yet (it is at ${piece.stage}). The signed-off version is ${piece.code} v${older.version}: name it to use that one.` : otherwise);
+}
+
+type Linked = { id: string; code: string; version: number; title: string; stage: string; company_id: string };
+
+/** What a piece was made from and what was made from it, over all its versions: a link belongs to the version it was made with. A source with a newer signed-off version says so. */
+export async function relatedPieces(db: SupabaseClient, versionIds: string[]) {
+  const [into, from] = await Promise.all([
+    db.from("piece_links").select("from_piece, to_piece, kind").in("from_piece", versionIds),
+    db.from("piece_links").select("from_piece, to_piece, kind").in("to_piece", versionIds),
+  ]);
+  type Link = { from_piece: string; to_piece: string; kind: string };
+  const made = (must(into, "Could not read the linked pieces") as Link[]).filter((l) => l.kind !== "revision");
+  const came = (must(from, "Could not read the linked pieces") as Link[]).filter((l) => l.kind !== "revision");
+  const ids = [...new Set([...made.map((l) => l.to_piece), ...came.map((l) => l.from_piece)])];
+  if (!ids.length) return { made_from: [], made_into: [] };
+  const pieces = must(await db.from("pieces").select("id, code, version, title, stage, company_id").in("id", ids), "Could not read the linked pieces") as Linked[];
+  const sources = pieces.filter((p) => came.some((l) => l.from_piece === p.id));
+  const newer = sources.length ? must(await db.from("pieces").select("id, company_id, code, version, stage").in("code", sources.map((s) => s.code)).eq("stage", "done"), "Could not read the versions") as VersionRow[] : [];
+  const once = (links: Link[], end: "from_piece" | "to_piece") => links.filter((l, i) => links.findIndex((x) => x[end] === l[end] && x.kind === l.kind) === i);
+  const show = (id: string, kind: string) => {
+    const p = pieces.find((x) => x.id === id);
+    return p ? [{ code: p.code, version: p.version, title: p.title, kind, id: p.id }] : [];
+  };
+  return {
+    made_from: once(came, "from_piece").flatMap((l) => show(l.from_piece, l.kind).map((s) => {
+      const src = pieces.find((p) => p.id === s.id)!;
+      const latest = Math.max(0, ...newer.filter((n) => n.company_id === src.company_id && n.code === src.code && n.version > src.version).map((n) => n.version));
+      return latest ? { ...s, newer_version: latest } : s;
+    })),
+    made_into: once(made, "to_piece").flatMap((l) => show(l.to_piece, l.kind)),
+  };
 }
 
 /**
@@ -47,12 +157,25 @@ export async function getPiece(db: SupabaseClient, ref: string) {
     sectionRows(db, piece.id, "id, position, heading, purpose, status, expectation_ids, content, ai_draft, points, structure"),
   ]);
   const rows = must(sections as { data: unknown; error: { message: string } | null }, "Could not read the outline") as unknown as Pick<SectionRow, "id" | "position" | "level" | "depth" | "heading" | "purpose" | "status" | "expectation_ids" | "content" | "ai_draft" | "points" | "structure">[];
-  const ip = await db.from("pieces").select("image_prompts").eq("id", piece.id).maybeSingle();
+  const versions = await versionsOf(db, piece);
+  const [ip, dates, related] = await Promise.all([
+    db.from("pieces").select("image_prompts").eq("id", piece.id).maybeSingle(),
+    db.from("pieces").select("review_due_at, last_reviewed_at").eq("id", piece.id).maybeSingle(),
+    relatedPieces(db, versions.map((v) => v.id)),
+  ]);
+  const review = must(dates, "Could not read the review dates") as { review_due_at?: string | null; last_reviewed_at?: string | null };
+  const signed = piece.stage === "done" ? null : versions.filter((v) => v.stage === "done").pop();
   const savedPrompts = (ip.error ? null : (ip.data as { image_prompts?: SavedImagePrompts | null } | null)?.image_prompts) ?? null;
   return {
     code: piece.code,
+    version: piece.version,
+    ...(signed ? { version_note: `v${piece.version} is in progress. v${signed.version} is the signed-off version.` } : {}),
     title: piece.title,
     stage: piece.stage,
+    versions,
+    review_due_at: review.review_due_at ?? null,
+    last_reviewed_at: review.last_reviewed_at ?? null,
+    ...related,
     topic: piece.topic,
     primary_keyword: piece.primary_keyword,
     goal: piece.goal,

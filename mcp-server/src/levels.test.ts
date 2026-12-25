@@ -40,7 +40,7 @@ function fake(opts: { old?: boolean } = {}) {
               if (table === "piece_sections" && opts.old && /\b(level|depth)\b/.test(cols)) {
                 return resolve({ data: null, error: { message: "column piece_sections.level does not exist" } });
               }
-              return resolve({ data: table === "piece_sections" ? all : [], error: null });
+              return resolve({ data: table === "piece_sections" ? all : table === "pieces" ? [tables.pieces] : [], error: null });
             };
           }
           return () => q;
@@ -111,7 +111,7 @@ function outlineDb(existing: unknown[] = []) {
       const q: Record<string | symbol, unknown> = new Proxy({}, {
         get(_t, prop) {
           if (prop === "maybeSingle") return async () => ({ data: tables[table] ?? null, error: null });
-          if (prop === "then") return (resolve: (v: unknown) => void) => resolve({ data: table === "piece_sections" ? existing : [], error: null });
+          if (prop === "then") return (resolve: (v: unknown) => void) => resolve({ data: table === "piece_sections" ? existing : table === "pieces" ? [tables.pieces] : [], error: null });
           return () => q;
         },
       });
@@ -215,6 +215,7 @@ function checkDb(opts: { piece?: Record<string, unknown>; sections?: Record<stri
             return (resolve: (v: unknown) => void) => {
               if (table === opts.fail) return resolve({ data: null, error: { message: "boom" } });
               if (table === "piece_sections" && opts.old && /\b(level|depth)\b/.test(cols)) return resolve({ data: null, error: { message: "column piece_sections.level does not exist" } });
+              if (table === "pieces") return resolve({ data: [tables.pieces], error: null });
               if (table === "edit_locks") return resolve({ data: opts.locks ?? [], error: null });
               if (table === "piece_sections") return resolve({ data: sections, error: null });
               if (table === "research_items") return resolve({ data: [{ status: "approved" }, { status: "approved" }, { status: "unreviewed" }], error: null });
@@ -271,6 +272,7 @@ function lockDb(acquire: unknown, opts: { error?: { code?: string; message: stri
       const q: Record<string | symbol, unknown> = new Proxy({}, {
         get(_t, prop) {
           if (prop === "maybeSingle") return async () => ({ data: { id: PIECE, code: "SI-0001", piece_id: PIECE, stage: "outline", company_id: "c", recipe: {} }, error: null });
+          if (prop === "then") return (resolve: (v: unknown) => void) => resolve({ data: [{ id: PIECE, code: "SI-0001", version: 1, stage: "outline", company_id: "c", recipe: {} }], error: null });
           return () => q;
         },
       });
@@ -379,6 +381,7 @@ function versionDb() {
               ? state.missing ? { data: null, error: { code: "42P01", message: 'relation "step_versions" does not exist' } } : { data: { version: state.version, changed_by_label: state.by }, error: null }
               : { data: { id: PIECE, code: "SI-0001", piece_id: PIECE }, error: null };
           }
+          if (prop === "then") return (resolve: (v: unknown) => void) => resolve({ data: [{ id: PIECE, code: "SI-0001", version: 1 }], error: null });
           return () => q;
         },
       });
@@ -445,6 +448,7 @@ describe("step versions: Claude does not save over what changed after it read", 
           get(_t, prop) {
             if (prop === "eq") return (c: string, v: string) => { f[c] = v; return q; };
             if (prop === "maybeSingle") return async () => ({ data: table === "step_versions" ? rows.get(`${f.scope}|${f.section_id}`) ?? null : { id: PIECE, code: "SI-0001", piece_id: PIECE }, error: null });
+            if (prop === "then") return (resolve: (v: unknown) => void) => resolve({ data: [{ id: PIECE, code: "SI-0001", version: 1 }], error: null });
             return () => q;
           },
         });

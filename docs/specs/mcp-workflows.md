@@ -30,8 +30,8 @@ Why this comes before the UI: [mcp-and-backend-first](../decisions/mcp-and-backe
 | 6 | Finish a piece | All sections written | Signed off | Built, without the comparison and the voice rules |
 | 7 | Export a piece | Signed off | The text, or a WordPress draft | Built, see [mcp-export](mcp-export.md) |
 | 8 | Image prompts | A caption is ready | Saved prompts | Exists |
-| 9 | Keep a piece current | A review date, or a change | Confirmed as accurate, or a new version | Missing, backend exists |
-| 10 | Repurpose | One or more finished pieces | New pieces with their research | Missing, backend exists |
+| 9 | Keep a piece current | A review date, or a change | Confirmed as accurate, or a new version | Built, see [mcp-finished-pieces](mcp-finished-pieces.md) |
+| 10 | Repurpose | One or more finished pieces | New pieces with their research | Built, see [mcp-finished-pieces](mcp-finished-pieces.md) |
 
 A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in the web app. A post has beats, not sections.
 
@@ -156,9 +156,7 @@ Exists in full: read the input, write three prompts, approve, save. It only need
 3. Writer: confirms that it is still accurate, or starts a new version and chooses which research to keep.
 4. A new version goes through workflows 4 to 7.
 
-**Exists:** the database functions for both choices, and the review dates.
-
-**Missing tools:** read a finished piece with its versions and review date, `writ_confirm_still_accurate`, `writ_revise_piece`.
+**Built** ([mcp-finished-pieces](mcp-finished-pieces.md)): `writ_get_finished_piece`, `writ_confirm_still_accurate`, `writ_revise_piece`, and a list of the pieces that are due. A small correction keeps the scope and outline.
 
 **UI later:** nothing new.
 
@@ -168,9 +166,7 @@ Exists in full: read the input, write three prompts, approve, save. It only need
 3. Writer: approves. Writ: creates the pieces with their approved research.
 4. Each new piece goes through workflows 4 to 7.
 
-**Exists:** the plan table and the function that creates the pieces. Members can save a plan.
-
-**Missing tools:** `writ_save_repurpose_plan`, `writ_create_from_plan`.
+**Built** ([mcp-finished-pieces](mcp-finished-pieces.md)): `writ_save_repurpose_plan`, `writ_create_from_plan`.
 
 **UI later:** nothing new.
 

@@ -48,6 +48,11 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `correct_quote` | `item, new_quote, writer_approved` (needs `20261230000000_planning.sql`) |
 | `reopen_step` | `target_piece, step` (needs `20261230000000_planning.sql`) |
 | `update_brief` | `target_piece, changes` (needs `20261230000000_planning.sql`) |
+| `revise_piece` | `source_piece, use_current_recipe, carry` |
+| `correct_piece` | `source_piece, open_sections, leave_out` (needs `20261231000000_finished_pieces.sql`) |
+| `mark_reviewed` | `target_piece, note` |
+| `repurpose_plan_basis` | `plan` (needs `20261231000000_finished_pieces.sql`) |
+| `create_from_plan` | `plan, entries, expected_basis` (needs `20261231000000_finished_pieces.sql`) |
 | `confirm_outline` | `target_piece` |
 | `use_piece_item` | `item, target_section` |
 | `complete_section_research` | `target_section` |
@@ -62,10 +67,10 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `add_library_source` | `target_company, source_url, source_title, source_published, source_text, source_tags, replace_text` (needs `20261229000000_knowledge.sql`) |
 | `search_material` | `target_company, q, n, only_kinds, exclude_code` (it returns `kind, ref_id, piece_id, label, title, body`, and the kinds `piece`, `card`, `house`, `research`, `library`) |
 
-It calls three edge functions: `publish`, with `{ action: "wordpress_draft", piece_id, site_url, title, html, excerpt }`, and `fetch-url`, with `{ company_id, url }`. The second answers `{ ok: true, title, text, published }` or `{ ok: false, reason, redirect }`. The third is `check-quotes`, with `{ piece_id, items, seconds }`. It answers `{ results: [{ item, result, reason }] }`.
+It calls three edge functions: `publish`, with `{ action: "wordpress_draft", piece_id, site_url, title, html, excerpt }`, and `fetch-url`, with `{ company_id, url }`. The second answers `{ ok: true, title, text, published }` or `{ ok: false, reason, redirect }`. The third is `check-quotes`, with `{ piece_id, items, seconds }`. It answers `{ saved, results: [{ item, result, reason }] }`; for a signed-off piece `saved` is false, and nothing is stored.
 | `add_answer_to_research` | `target_piece, card, item_quote` |
 
-It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`, `sources` (it updates only `tags` and `in_library`).
+It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`, `piece_links` (read only), `repurpose_plans`, `sources` (it updates only `tags` and `in_library`).
 
 **Migration dependency:** `writ_get_sign_off` and `writ_sign_off` need `20261226000000_finish_through_apps.sql`; `deploy.sh` applies it first. `writ_add_research` needs `20261127000000_add_research_findings.sql` in the Writ app repo (it is not committed there yet). Anyone whose Writ project lacks it gets a clear message, but nothing else is affected. `writ_save_alignment_check` needs `20261225000000_outline_alignment.sql` in the same way.
 

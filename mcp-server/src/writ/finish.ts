@@ -3,6 +3,7 @@ import { CLIENT_ID } from "../client-id.js";
 import { UUID, WritError, must, type SectionRow } from "./core.js";
 import { flagOn } from "./checks.js";
 import { findPiece, sectionRows } from "./read.js";
+import { madeFromEarlier } from "./finished.js";
 import { lockedSection } from "./locks.js";
 import { type Recipe } from "./setup.js";
 
@@ -16,7 +17,7 @@ export async function markSections(db: SupabaseClient, ref: string, sectionIds: 
   const ids = [...new Set(sectionIds.map((x) => x.trim()))];
   if (!ids.length || !ids.every((id) => UUID.test(id))) throw new WritError("section_ids must be ids shown by writ_get_piece.");
   const piece = await findPiece(db, ref);
-  if (piece.stage === "done") throw new WritError("This piece is signed off, so its sections cannot change. A new version can be made in Writ (Revise).");
+  if (piece.stage === "done") throw new WritError("This piece is signed off, so its sections cannot change. Start a new version with writ_revise_piece.");
   if (piece.stage !== "writing") throw new WritError(`The outline must be confirmed first (this piece is at ${piece.stage}).`);
   const all = must(await sectionRows(db, piece.id, "id, heading, status") as { data: unknown; error: { message: string } | null }, "Could not read the sections") as unknown as Pick<SectionRow, "id" | "heading" | "status">[];
   const marked: string[] = [];
@@ -138,9 +139,11 @@ export async function signOff(db: SupabaseClient, ref: string, basis: string, cl
   const piece = await findPiece(db, ref);
   const r = await db.rpc("sign_off", { target_piece: piece.id, expected_basis: basis });
   if (r.error) throw new WritError(/text changed/.test(r.error.message) ? changed : `Not signed off: ${r.error.message}`);
+  const earlier = await madeFromEarlier(db, piece);
   return {
     signed_off: true, code: now.code, title: now.title,
-    note: "The text is final now. A later change makes a new version (Revise, in Writ). It can be exported now with writ_export_piece (Markdown or HTML), or sent to the company's WordPress site as a draft. A Word file is on the piece's Sign-off page in Writ.",
+    note: "The text is final now. A later change makes a new version (writ_revise_piece). It can be exported now with writ_export_piece (Markdown or HTML), or sent to the company's WordPress site as a draft. A Word file is on the piece's Sign-off page in Writ.",
+    ...(earlier ? { made_from_earlier_versions: earlier } : {}),
   };
 }
 
