@@ -75,7 +75,7 @@ export function TeamPage() {
   const link = (token: string) => `${window.location.origin}/invite/${token}`;
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">Settings</span>
         <h1>Team</h1>

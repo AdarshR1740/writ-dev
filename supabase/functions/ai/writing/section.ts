@@ -3,7 +3,7 @@
 
 import { UserError } from "../../_shared/cors.ts";
 import { admin } from "../../_shared/supabase.ts";
-import { type Piece, type SectionRow, approvedItems, sectionTexts, contextFor, on, requireStep, setting, logEvent } from "../../_shared/context.ts";
+import { type Piece, type SectionRow, approvedItems, sectionTexts, contextFor, formatName, on, requireStep, setting, logEvent } from "../../_shared/context.ts";
 import { type Prepared } from "../prepared.ts";
 import { promptSet } from "../../_shared/prompt-overrides.ts";
 import { type FamilyRow, isOneSection, sectionFamily } from "../../_shared/outline.ts";
@@ -18,13 +18,13 @@ You write the brief for ONE section of a piece. The writer will write the sectio
 
 WHAT YOU RECEIVE
 - <section>: the heading, its purpose, the contract expectations it owes, and sometimes its planned structure (blocks such as answer, bullets, table).
-- <outline>, <analysis>: the whole piece's plan and what the research found.
+- <outline>: the whole piece's plan.
 - <section_research>: numbered approved items, [1], [2], and so on.
 
 STEPS
 1. Read the expectations this section owes. Each one must be covered by at least one bullet.
 2. Read the approved items. Pick the facts this section needs.
-3. If the analysis shows a tension, or a company insight that contradicts the consensus, and it belongs in this section, add a bullet for it.
+3. If the research shows a tension, or a company insight that contradicts the consensus, and it belongs in this section, add a bullet for it.
 4. Write 4 to 10 bullets in a sensible order. Put the "answer:" bullet first.
 5. If <section> lists a planned structure, cover each planned block with at least one bullet, in the same order. Use the block type as the label (for example "table: rows = three tools; columns = cost, setup time").
 
@@ -59,10 +59,10 @@ export async function prepareBrief(userId: string, body: AiBody): Promise<Prepar
   const single = isOneSection(setting<string>(piece, "outline.mode"));
   // Single-section formats have no section research: brief from the piece-level research.
   const items = await approvedItems(piece.id, single ? undefined : section.id);
-  // Wiring: section, outline, analysis, the approved research. No voice: bullets carry content only.
+  // Wiring: section, outline, the approved research. No voice: bullets carry content only.
   const context = single
     ? await contextFor(piece, ["brief", "piece_items"], section)
-    : await contextFor(piece, ["outline", "analysis", "section_items"], section);
+    : await contextFor(piece, ["outline", "section_items"], section);
   const prompts = await promptSet(piece.company_id);
   const system = single
     ? `${prompts("brief.base", BRIEF_SYSTEM)}\n\n${prompts("brief.short", BRIEF_SHORT)}`
@@ -128,6 +128,9 @@ const sectionPointsSchema = obj({
   thin: list(str),
 });
 
+/** The same for a section with no content plan: nothing to group by, and no extra parts to suggest. */
+const plainPointsSchema = obj({ titles: list(str), points: list(obj({ point: str, direction: str, evidence: str, refs: list({ type: "integer" }) })), thin: list(str) });
+
 /** Whether a section is a main heading whose sub-headings are written as their own sections. */
 async function hasSubHeadings(piece: Piece, section: Awaited<ReturnType<typeof sectionFor>>["section"]): Promise<boolean> {
   if (section.level === 3) return false;
@@ -137,15 +140,15 @@ async function hasSubHeadings(piece: Piece, section: Awaited<ReturnType<typeof s
 
 type PointsData = {
   titles: string[];
-  points: { point: string; direction: string; evidence: string; refs: number[]; sub_section: string }[];
-  extra_sub_sections: { heading: string; why: string }[];
+  points: { point: string; direction: string; evidence: string; refs: number[]; sub_section?: string }[];
+  extra_sub_sections?: { heading: string; why: string }[];
   thin: string[];
 };
 type NumberedItem = Awaited<ReturnType<typeof approvedItems>>[number] & { scope: "section" | "piece"; n: number };
 
 /** Checks the model's talking points, saves them on the section (with the brief that follows from them) and moves it on to writing. */
 async function savePoints(
-  piece: Piece, section: SectionRow, userId: string, parent: boolean,
+  piece: Piece, section: SectionRow, userId: string, parent: boolean, planned: boolean,
   sectionItems: Awaited<ReturnType<typeof approvedItems>>, all: NumberedItem[],
   data: PointsData, cost: number | null, model: string,
 ) {
@@ -173,13 +176,13 @@ async function savePoints(
     const point = p.point.trim();
     if (!point) continue;
     const refs = [...new Set((await Promise.all([...new Set(p.refs)].map(idOf))).filter((x): x is string => Boolean(x)))];
-    points.push({ point, direction: p.direction.trim(), evidence: p.evidence.trim(), refs, sub_section: p.sub_section.trim() });
+    points.push({ point, direction: p.direction.trim(), evidence: p.evidence.trim(), refs, sub_section: planned ? (p.sub_section ?? "").trim() : "" });
   }
   if (!points.length) throw new UserError("The AI didn't return any talking points. Try again.");
   const stored = {
     titles: [...new Set(data.titles.map((t) => t.trim()).filter((t) => t && t !== section.heading))].slice(0, 4),
     points,
-    extra_sub_sections: (parent ? [] : data.extra_sub_sections).map((e) => ({ heading: e.heading.trim(), why: e.why.trim() })).filter((e) => e.heading).slice(0, 5),
+    extra_sub_sections: (parent || !planned ? [] : data.extra_sub_sections ?? []).map((e) => ({ heading: e.heading.trim(), why: e.why.trim() })).filter((e) => e.heading).slice(0, 5),
     thin: data.thin.map((t) => t.trim()).filter(Boolean).slice(0, 12),
     prepared_at: new Date().toISOString(),
   };
@@ -198,6 +201,7 @@ async function savePoints(
 export async function prepareSectionPoints(userId: string, body: AiBody): Promise<Prepared> {
   const { piece, section } = await sectionFor(userId, body);
   const parent = await hasSubHeadings(piece, section);
+  const planned = Boolean(section.structure?.length);
   requireStep(piece, !isOneSection(setting<string>(piece, "outline.mode")), "Section talking points");
   if (section.status === "written") throw new UserError("This section is already written. Reopen it to prepare it again.");
   // Research for this section, then the piece's own approved research, as one numbered list.
@@ -220,8 +224,10 @@ export async function prepareSectionPoints(userId: string, body: AiBody): Promis
   return task<PointsData>(
     "section_points", "reason", piece, userId, (await promptSet(piece.company_id))("section_points", SECTION_POINTS_SYSTEM) + `\n\n${POINTS_WHY_NOTE}` + (parent ? `
 
-${POINTS_PARENT_NOTE}` : ""), user, sectionPointsSchema, 3500,
-    (data, cost, model) => savePoints(piece, section, userId, parent, sectionItems, all, data, cost, model));
+${POINTS_PARENT_NOTE}` : planned ? "" : `
+
+${POINTS_NO_PLAN_NOTE}`), user, parent || planned ? sectionPointsSchema : plainPointsSchema, 3500,
+    (data, cost, model) => savePoints(piece, section, userId, parent, planned, sectionItems, all, data, cost, model));
 }
 
 // ---------------------------------------------------------------------------
@@ -323,6 +329,23 @@ This piece is one short post. <section> lists its beats in order: each has a nam
 The names are the writer's own labels. Never write a beat's name in the text.
 Write no headings at all: never start a line with "#" and a space. Hashtags are allowed where the format calls for them. The title is added separately: never write it. This replaces every rule above about headings.`;
 
+/**
+ * Added to the draft prompt when the section has no content plan: the AI chooses the form. Never for the opening of a main
+ * heading with sub-headings, and never for a piece that is one section. Mirrored in mcp-server/src/prompts.ts (DRAFT_RULES).
+ */
+export const DRAFT_FORM_NOTE = `FORM
+This section has no planned structure, so you choose its form. This replaces the rule "Without a planned structure, write prose". Let the content of each part decide:
+- a comparison of two or more things on the same points: a markdown table
+- a procedure the reader follows in order: a numbered list
+- parallel points of the same kind: a "- " list
+- an argument, an explanation or a story: prose
+Prose carries the section, and most sections need no more than one table or list. Never add one only for variety, and never to break up an argument.
+Slides, thread posts and scripts keep the form of their format: no table or list that the format does not use.`;
+
+/** Added to the points prompt when the section has no content plan: its points are one list, with no parts to group them by. */
+export const POINTS_NO_PLAN_NOTE = `NO PLANNED SUB-SECTIONS
+This section has no planned sub-sections. Work out its points from its heading, its purpose and the expectations it owes, in the order the reader needs them. This replaces steps 2 and 6: do not group the points by part, and do not suggest sub-sections. Leave "sub_section" and "extra_sub_sections" out of the answer.`;
+
 /** Added to every draft prompt: sources are linked in the text, so the writer can open each one and decide whether to keep it. */
 export const DRAFT_LINKS_NOTE = `INLINE SOURCES
 When the text uses a fact, figure or finding from a research item, link it in line as a markdown link, [text](URL), on the source's name or on the phrase that carries the fact. Take the URL from that item's "url" line in <section_research>. Use only URLs given there and never invent one. Link a source once per paragraph at most. An item with no url is not linked.`;
@@ -363,8 +386,11 @@ export async function prepareDraft(userId: string, body: AiBody): Promise<Prepar
   const { points: hasPoints, guide } = await sectionGuide(piece, section);
   const points = hasPoints ? [true] : null;
   const parent = await hasSubHeadings(piece, section);
+  // With no content plan the AI chooses the form, so it is told the format: a script or a thread has no tables.
+  const form = !single && !parent && !section.structure?.length;
+  const format = form ? await formatName(piece) : "";
   const user = `${context}\n\n${guide}`;
-  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${beats ? DRAFT_BEATS_NOTE : single ? DRAFT_ONE_SECTION_NOTE : section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
+  const draftSystem = (await promptSet(piece.company_id))("draft", DRAFT_SYSTEM) + `\n\n${beats ? DRAFT_BEATS_NOTE : single ? DRAFT_ONE_SECTION_NOTE : section.level === 3 ? DRAFT_SUBHEADING_NOTE : parent ? DRAFT_PARENT_NOTE : DRAFT_HEADINGS_NOTE}\n\n${DRAFT_PROSE_NOTE}\n\n${DRAFT_LINKS_NOTE}` + (form ? `\n\n${DRAFT_FORM_NOTE}${format ? `\nThis piece's format: ${format}.` : ""}` : "") + (points ? `\n\n${DRAFT_POINTS_NOTE}` : "") + `\n\n${COMPANY_RULES_NOTE}`;
   return task<{ text: string }>("section_draft", "write", piece, userId, draftSystem, user, obj({ text: str }), parent ? 1500 : points ? 3500 : 2500,
     async (data, cost, model) => {
       const patch: Record<string, unknown> = { ai_draft: data.text };

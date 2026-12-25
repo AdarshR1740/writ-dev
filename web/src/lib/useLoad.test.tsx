@@ -51,7 +51,7 @@ describe("useLoad", () => {
     const load = () => new Promise<string>((res) => { resolvers.push(res); });
     const { result } = renderHook(() => useLoad(load, []));
     await waitFor(() => expect(resolvers).toHaveLength(1));
-    let second!: Promise<void>;
+    let second!: Promise<unknown>;
     act(() => { second = result.current.reload(); });
     await waitFor(() => expect(resolvers).toHaveLength(2));
     await act(async () => { resolvers[1]!("new"); await second; });

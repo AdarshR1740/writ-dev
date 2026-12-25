@@ -25,7 +25,8 @@ Drafts often give each planning note one flat sentence, with no reason and no li
 5. When the reason is not in the text, notes or research, the replacement is empty and the issue asks the writer a question. The check never invents a reason or a fact.
    Test: prompt text only (golden prose_check). What the model does with it: none.
 6. The writer can accept or ignore each flag. A flag with no replacement can only be ignored. Nothing changes without a click.
-   Test: `web/src/components/writing/SectionChecks.test.tsx`
+   An ignored flag stays ignored after a reload, until the check runs again (since 25 Dec 2026, see [writing-redesign](writing-redesign.md), criteria 42 to 45).
+   Test: `web/src/components/writing/SectionChecks.test.tsx`, `supabase/tests/database/20_ignored_flags.test.sql`
 7. The result is tied to the text version it ran on. After an edit, the check shows "Edited since the last check. Check again."
    Test: `web/src/components/writing/SectionChecks.test.tsx`, `mcp-server/src/writ.test.ts` (stale text refused)
 8. The switch is "Reads well" (`checks.prose`) in the format's workflow. It is on by default. It is off for slides, threads, scripts and webinar outlines, where short lines are normal. A workflow saved before the switch existed counts as on, whatever its format, until someone switches it off.
@@ -43,4 +44,3 @@ One new column, `piece_sections.prose_check`. It holds the flags, which quote th
 - Style profiles from published posts (next piece of work).
 - Changing or redrafting existing articles.
 - A whole-piece prose check.
-- Remembering ignored flags after the page is reloaded.

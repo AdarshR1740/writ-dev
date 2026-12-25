@@ -7,7 +7,7 @@ export type TaskType = "extract" | "research" | "reason" | "write";
 export const TASK_TYPES: Record<TaskType, string> = {
   extract: "Extracting and classifying (cards, tagging, format checks)",
   research: "Search and source summaries",
-  reason: "Reasoning (contract, outline, analysis, style profiles)",
+  reason: "Reasoning (contract, outline, alignment check, style profiles)",
   write: "Writing and consolidating documents",
 };
 

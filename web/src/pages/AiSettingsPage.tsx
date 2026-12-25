@@ -25,8 +25,10 @@ const TASK_NAMES: Record<string, string> = {
   contract_suggest: "Scope",
   research_search: "Web research",
   research_extract: "Source findings",
+  // Removed, but the usage list still has its old runs.
   analysis: "Research analysis",
   outline_suggest: "Outline",
+  alignment_check: "Outline alignment check",
   section_brief: "Section brief",
   section_draft: "AI draft",
   grammar_check: "Grammar check",
@@ -110,7 +112,7 @@ export function AiSettingsPage() {
   const groups = usageByPiece(data.usage);
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">Settings</span>
         <h1>AI provider &amp; models</h1>

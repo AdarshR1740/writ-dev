@@ -126,7 +126,7 @@ export const PROVIDER_LABELS: Record<Provider, string> = {
 export const TASK_TYPE_LABELS: Record<TaskType, { name: string; detail: string }> = {
   extract: { name: "Extracting", detail: "Insight cards, tagging, format checks" },
   research: { name: "Research", detail: "Search and source summaries" },
-  reason: { name: "Reasoning", detail: "Style profiles, contracts, outlines, analysis" },
+  reason: { name: "Reasoning", detail: "Style profiles, contracts, outlines, alignment check" },
   write: { name: "Writing", detail: "Consolidating documents, drafting" },
 };
 
@@ -167,6 +167,19 @@ export interface ImagePromptsData {
   cost_usd: number;
 }
 
+/** The last alignment check of an outline. The same shape as in supabase/functions/ai/writing/alignment.ts, which makes it. */
+export interface Alignment {
+  checked_at: string;
+  verdict: "matches" | "mostly" | "pulls_away";
+  /** Null when the piece has no core question. */
+  core_question: { status: "answered" | "partly" | "not_answered"; text: string } | null;
+  problems: { section_id: string; title: string; text: string }[];
+  /** What the piece does not have, so the check could not use it. */
+  skipped: ("goal" | "core_question" | "points")[];
+  /** What outline_basis() gave when the check read the piece. A different answer now means the result is out of date. */
+  basis: { outline: string; scope: string };
+}
+
 export interface Piece {
   id: string;
   company_id: string;
@@ -185,15 +198,14 @@ export interface Piece {
   audience_notes: string;
   section_timing: "just_in_time" | "up_front";
   stage: Stage;
-  analysis: Analysis | null;
   recipe: unknown;
   image_prompts?: ImagePromptsData | null;
   brief_extra: { customer?: string; approval_contact?: string; offer?: string; cta?: string };
   customer_approval: { approver: string; note: string; recorded_at: string } | null;
   outline_confirmed_at: string | null;
+  outline_alignment?: Alignment | null;
   final_check: { checked_at: string; results: CheckResult[] } | null;
   final_text: string | null;
-  seo_geo_outline: import("../components/SeoGeoPanel").SeoGeoResult | null;
   seo_geo_final: import("../components/SeoGeoPanel").SeoGeoResult | null;
   memory_check: import("../components/MemoryPanel").MemoryResult | null;
   signed_off_by: string | null;
@@ -294,6 +306,8 @@ export interface FactFlag {
   kind: "unsupported" | "mismatch";
   issue: string;
   item_id: string | null;
+  /** The writer chose "Ignore". It lasts until the check runs again. */
+  ignored?: boolean;
 }
 
 /** A passage that reads as planning notes. An empty replacement means only the writer can supply what is missing. */
@@ -302,6 +316,8 @@ export interface ProseFlag {
   original: string;
   issue: string;
   replacement: string;
+  /** As on a fact flag. */
+  ignored?: boolean;
 }
 
 export interface Section {
@@ -340,47 +356,6 @@ export interface SectionPoints {
   extra_sub_sections: { heading: string; why: string }[];
   thin: string[];
   prepared_at: string;
-}
-
-export interface Analysis {
-  /** Whether the scope and research still match the topic the piece started with. Missing on results from before this check. */
-  alignment?: { verdict: "aligned" | "partly" | "drifted"; summary: string };
-  /** `ignored`: the writer dismissed this point as not relevant. `resolved`: a fix the writer applied settled it. */
-  /** `verify_note`: why a finding is still open after the check was run again on it. */
-  drift?: { text: string; items: number[]; points?: number[]; ignored?: boolean; resolved?: boolean; verify_note?: string }[];
-  /** `researched`: how many research items a search for this gap added, still to be reviewed and re-checked. */
-  gaps: { text: string; expert_question: string; points?: number[]; ignored?: boolean; resolved?: boolean; researched?: number; sectioned?: boolean; verify_note?: string }[];
-  contract_suggestions?: { change: string; why: string; ignored?: boolean; resolved?: boolean; verify_note?: string }[];
-  /** Set once fixes were applied: the scope or research moved on, so this check can't propose more. Run it again for that. */
-  fixes_applied?: boolean;
-  /** The writer finalized the outline step's benchmark: the check is hidden and the outline editor shown. */
-  benchmark_done?: boolean;
-  /** The ids behind the item and point numbers above, as they were when the check ran. Missing on older results. */
-  item_ids?: string[];
-  point_ids?: string[];
-}
-
-/** One change the AI proposed after the alignment check, with the ids the screen needs to apply it. */
-export interface FixProposal {
-  id: string;
-  type: "reject_item" | "edit_point" | "remove_point" | "add_point" | "add_section" | "research_gap";
-  why: string;
-  item_id?: string;
-  item_text?: string;
-  point_id?: string;
-  point_text?: string;
-  /** New wording for edit_point, or the text of the point add_point creates. */
-  text?: string;
-  /** add_point: the id the new point will have. */
-  new_point_id?: string;
-  /** A new outline section, for add_section or add_point. */
-  heading?: string;
-  purpose?: string;
-  point_ids?: string[];
-  /** The findings this change settles: "drift-0", "suggestion-1", "gap-2" (positions in the saved check). */
-  resolves?: string[];
-  /** research_gap: the gap the search is for. `text` is the search question. */
-  gap_text?: string;
 }
 
 export interface PieceLink {

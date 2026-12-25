@@ -13,8 +13,7 @@ export type Recipe = {
   brief?: Record<string, boolean>;
   contract?: { mode?: string };
   research?: { web_search?: boolean; review?: boolean; serp?: boolean };
-  analysis?: { enabled?: boolean; gaps?: boolean; contract_suggestions?: boolean };
-  outline?: { mode?: string; template?: string[]; seo_geo_check?: boolean };
+  outline?: { mode?: string; template?: string[] };
   sections?: { timing?: string; research?: boolean };
   writing?: { ai_draft?: boolean };
   image_prompts?: { enabled?: boolean };
@@ -31,9 +30,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
   return {
     scope: r.contract?.mode ?? "full",
     research: { web_search: r.research?.web_search ?? true, review: r.research?.review ?? true, serp: r.research?.serp === true },
-    gap_analysis: { on: r.analysis?.enabled === true, gaps: r.analysis?.gaps === true, scope_suggestions: r.analysis?.contract_suggestions === true },
     outline: r.outline?.mode ?? "free",
-    outline_seo_geo_check: r.outline?.seo_geo_check === true,
     section_research: r.sections?.research === true,
     checks: {
       grammar: r.checks?.grammar === true, fact: r.checks?.fact === true,

@@ -7,12 +7,11 @@
 1. **Brief.** Title, keyword, format, topic, goal.
 2. **Scope.** The writer states the core question and the expectations the piece must meet. The AI suggests in a thread.
 3. **Piece research.** Web search with quoted passages, then a mandatory review.
-4. **Analysis.** Where sources disagree, and open gaps.
-5. **Outline.** Each section owes some of the scope's expectations.
-6. **Each section:** research, review, a bullet brief, then writing by hand.
-7. **Checks while writing:** grammar, facts against approved research, scope.
-8. **Final check and sign-off,** with a provenance summary and an audit export.
-9. **Learn from the piece.** Voice rules from your edits. You choose which to keep.
+4. **Outline.** One line of direction for each section, linked to the scope's points. A check says whether it still matches the idea.
+5. **Each section:** research, review, a bullet brief, then writing by hand.
+6. **Checks while writing:** grammar, facts against approved research, scope.
+7. **Final check and sign-off,** with a provenance summary and an audit export.
+8. **Learn from the piece.** Voice rules from your edits. You choose which to keep.
 
 Every feature is described in [docs/reference/features.md](docs/reference/features.md).
 
@@ -58,7 +57,7 @@ You need Node 20 or newer and a free project at [supabase.com](https://supabase.
 
 ## Test
 
-CI runs these jobs on every pull request (`.github/workflows/ci.yml`). Run each by hand:
+CI runs these jobs on every pull request (`.github/workflows/ci.yml`). Run them all on your computer with `./scripts/check.sh` (needs Docker or Podman), or run each by hand:
 
 | Job | Covers | Command |
 |---|---|---|

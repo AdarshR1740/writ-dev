@@ -13,7 +13,7 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
   onLibrary: (inLibrary: boolean) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  // Compact unless the card is the one being reviewed (focused) or being edited.
+  // Compact unless the card is the open one (focused) or being edited. A locked card opens too, to read it.
   const expanded = focused || editing !== null;
   const src = item.sources;
   // Items from cards added earlier may still carry a quote that repeats the statement.
@@ -22,6 +22,8 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
   const quoteText = shownQuote && !item.card_id && !/^["“]/.test(shownQuote.trim()) ? `“${shownQuote.trim()}”` : shownQuote;
   const quoteChecked = item.quote_status === "verified"
     && <span className="tag ok" title="The model quoted it and we found it word for word in the source">✓ Quote checked</span>;
+  const quoteAdvice = item.status === "approved" ? " Check the source before you use it."
+    : locked ? "" : " Open the source and check before approving.";
   const link = src?.url && item.quote
     ? `${src.url}#:~:text=${encodeURIComponent(item.quote.split(" … ")[0].slice(0, 120))}`
     : src?.url ?? null;
@@ -44,8 +46,8 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
         )}
       </div>
       {editing === null ? (
-        expanded || locked
-          ? <p className={`claim${expanded ? "" : " clamp"}`}>{item.statement}</p>
+        expanded
+          ? <p className="claim">{item.statement}</p>
           // The click reaches the card, which opens it.
           : <button type="button" className="claim claim-open"><span className="claim clamp">{item.statement}</span></button>
       ) : (
@@ -59,7 +61,7 @@ export function ItemView({ item, focused, locked, onFocus, onReview, onLibrary }
       )}
       {expanded && quoteText && <blockquote className="quote">{quoteText}</blockquote>}
       {item.quote_status === "unverified" && (
-        <p className="small flag-text">This quote wasn't found word for word in the source. Open the source and check before approving.</p>
+        <p className="small flag-text">This quote wasn't found word for word in the source.{quoteAdvice}</p>
       )}
       {expanded && <div className="meta">
         {item.card_id ? <span>From your insight cards</span> : link ? <a href={link} target="_blank" rel="noreferrer">{src?.title || src?.url}</a> : <span>{src?.title}</span>}

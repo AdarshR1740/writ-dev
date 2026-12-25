@@ -178,12 +178,12 @@ export function ScopeStep({ piece, recipe, onAdvanced, onReopened, next }: {
             </span>
           </header>
           {(banner || actionError) && <div className="scope-part">{banner}<ErrorText>{actionError}</ErrorText></div>}
-          <div className="scope-part">
+          <div className="scope-part scope-row">
             <h3 className="scope-label">Core question</h3>
             <p className="scope-question">{contract.core_question}</p>
           </div>
-          <div className="scope-part">
-            <div className="row"><h3 className="scope-label">Key points to include</h3><span className="spacer" /><span className="small muted">{plural(contract.expectations.length)}</span></div>
+          <div className="scope-part scope-row">
+            <div className="scope-side"><h3 className="scope-label">Key points to include</h3><span className="small muted">{plural(contract.expectations.length)}</span></div>
             <ol className="scope-points">
               {contract.expectations.map((e, i) => <li key={e.id}><span className="scope-n" aria-hidden="true">{i + 1}</span><span>{e.text}</span></li>)}
             </ol>
@@ -205,28 +205,30 @@ export function ScopeStep({ piece, recipe, onAdvanced, onReopened, next }: {
           <div className="stack scope-part" style={{ gap: 20 }}>
             {banner}
             {lite && <p className="small muted">A short format: one point to land, plus up to two more to cover.</p>}
-            <label className="field">
+            <label className="scope-row">
               <span className="scope-label">Core question</span>
               <GrowTextarea className="scope-question" value={draft.core_question} disabled={lockedOut} placeholder="The one question a reader wants answered"
                 onChange={(e) => setDraft({ ...draft, core_question: e.target.value.replace(/\n+/g, " ") })} />
             </label>
-            <div className="field">
-              <div className="row"><span className="scope-label">Key points to include</span><span className="spacer" />{draft.expectations.length > 1 && <span className="small muted">Drag to reorder</span>}</div>
-              <ol className="scope-edit" {...drag.list}>
-                {draft.expectations.map((e, i) => (
-                  <li key={e.id} {...drag.row(e.id)}>
-                    <DragGrip {...drag.grip(e.id)} disabled={lockedOut} />
-                    <span className="scope-n" aria-hidden="true">{i + 1}</span>
-                    <GrowTextarea value={e.text} autoFocus={e.id === added} onFocus={() => { if (e.id === added) setAdded(null); }} disabled={lockedOut} onChange={(ev) => setExp(e.id, ev.target.value)} placeholder="e.g. A checklist to test whether your messaging is ready" aria-label={`Point ${i + 1}`} />
-                    <button type="button" className="btn btn-quiet btn-small scope-remove" disabled={lockedOut} aria-label={`Remove point ${i + 1}`} title="Remove"
-                      onClick={() => setDraft({ ...draft, expectations: draft.expectations.filter((x) => x.id !== e.id) })}>×</button>
-                  </li>
-                ))}
-              </ol>
-              <div>
-                <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut || draft.expectations.length >= maxExpectations}
-                  title={draft.expectations.length >= maxExpectations ? `This format takes up to ${maxExpectations} points` : undefined}
-                  onClick={() => { const id = newId(); setAdded(id); setDraft({ ...draft, expectations: [...draft.expectations, { id, text: "" }] }); }}>+ Add point</button>
+            <div className="scope-row">
+              <div className="scope-side"><span className="scope-label">Key points to include</span>{draft.expectations.length > 1 && <span className="small muted">Drag to reorder</span>}</div>
+              <div className="stack" style={{ gap: 6 }}>
+                <ol className="scope-edit" {...drag.list}>
+                  {draft.expectations.map((e, i) => (
+                    <li key={e.id} {...drag.row(e.id)}>
+                      <DragGrip {...drag.grip(e.id)} disabled={lockedOut} />
+                      <span className="scope-n" aria-hidden="true">{i + 1}</span>
+                      <GrowTextarea value={e.text} autoFocus={e.id === added} onFocus={() => { if (e.id === added) setAdded(null); }} disabled={lockedOut} onChange={(ev) => setExp(e.id, ev.target.value)} placeholder="e.g. A checklist to test whether your messaging is ready" aria-label={`Point ${i + 1}`} />
+                      <button type="button" className="btn btn-quiet btn-small scope-remove" disabled={lockedOut} aria-label={`Remove point ${i + 1}`} title="Remove"
+                        onClick={() => setDraft({ ...draft, expectations: draft.expectations.filter((x) => x.id !== e.id) })}>×</button>
+                    </li>
+                  ))}
+                </ol>
+                <div>
+                  <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut || draft.expectations.length >= maxExpectations}
+                    title={draft.expectations.length >= maxExpectations ? `This format takes up to ${maxExpectations} points` : undefined}
+                    onClick={() => { const id = newId(); setAdded(id); setDraft({ ...draft, expectations: [...draft.expectations, { id, text: "" }] }); }}>+ Add point</button>
+                </div>
               </div>
             </div>
             <ErrorText>{actionError}</ErrorText>

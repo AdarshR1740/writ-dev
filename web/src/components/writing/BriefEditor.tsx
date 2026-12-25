@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { type BriefBullet, type Section } from "../../lib/types";
+import { type BriefBullet, type ResearchItem, type Section } from "../../lib/types";
 import { AiAction, ErrorText } from "../ui";
 import { ItemList } from "./ItemList";
-import { useItems } from "./useItems";
 
-export function BriefEditor({ section, scope, blocked, onConfirmed }: { section: Section; scope: string | null; blocked: string | null; onConfirmed: () => void }) {
+export function BriefEditor({ section, items, blocked, onConfirmed }: { section: Section; items: ResearchItem[] | null; blocked: string | null; onConfirmed: () => void }) {
   const [bullets, setBullets] = useState<BriefBullet[]>(section.brief ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { data: items } = useItems(section.piece_id, scope);
   const number = (id: string) => (items ?? []).findIndex((i) => i.id === id) + 1;
 
   return (
@@ -22,7 +20,7 @@ export function BriefEditor({ section, scope, blocked, onConfirmed }: { section:
         <div className="stack" style={{ padding: "18px 20px 22px" }}>
           {blocked && <p className="notice info">{blocked}</p>}
           {bullets.length === 0 ? (
-            <p className="muted small">Ask the AI for a brief from this section's approved research and the analysis, or write the bullets yourself.</p>
+            <p className="muted small">Ask the AI for a brief from this section's approved research, or write the bullets yourself.</p>
           ) : (
             <ul className="brief-edit">
               {bullets.map((b, i) => (

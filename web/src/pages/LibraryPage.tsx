@@ -28,7 +28,7 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">{company.name}</span>
         <h1>Source library</h1>

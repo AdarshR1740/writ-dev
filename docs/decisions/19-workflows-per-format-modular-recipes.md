@@ -1,5 +1,7 @@
 # §19. Workflows per format (modular recipes)
 
+> **Changed on 24 Dec 2026** (see [ui-redesign.md](ui-redesign.md), "Outline step"). The Analysis step, the outline's SEO/GEO check and their settings were removed.
+
 ### 19.1 The problem (user)
 A LinkedIn post doesn't need the full workflow of a blog post or a case study.
 

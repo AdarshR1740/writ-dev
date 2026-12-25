@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankMainWithSubs, groupEnd, moveGroup, moveSub, setLevel, type Draft } from "./outlineRows";
+import { blankMainWithSubs, coverage, dragRow, groupEnd, moveGroup, moveSub, sectionNumbers, setLevel, type Draft } from "./outlineRows";
 
 const row = (heading: string, level: 2 | 3 = 2, ids: string[] = []): Draft => ({ key: heading, level, depth: level === 3 ? "deep" : "standard", heading, purpose: "", expectation_ids: ids, structure: [] });
 const names = (list: Draft[]) => list.map((r) => r.heading);
@@ -70,5 +70,33 @@ describe("outline rows: main headings and sub-headings", () => {
     // a blank main heading with nothing under it is simply dropped when saving
     expect(blankMainWithSubs([row("A"), row("a1", 3), row("")])).toBe(false);
     expect(blankMainWithSubs(list)).toBe(false);
+  });
+
+  it("drags a main heading with its sub-headings past a whole group, never into the middle of one", () => {
+    expect(names(dragRow(list, 0, 4))).toEqual(["B", "b1", "A", "a1", "a2"]);
+    expect(names(dragRow(list, 3, 0))).toEqual(["B", "b1", "A", "a1", "a2"]);
+    // over B itself, whose sub-heading is still to come
+    expect(dragRow(list, 0, 3)).toBe(list);
+    // over a sub-heading of the group above
+    expect(dragRow(list, 3, 1)).toBe(list);
+    // over its own sub-headings
+    expect(dragRow(list, 0, 2)).toBe(list);
+  });
+
+  it("drags a sub-heading inside its group and into another one, but never above the first main heading", () => {
+    expect(names(dragRow(list, 1, 2))).toEqual(["A", "a2", "a1", "B", "b1"]);
+    expect(names(dragRow(list, 2, 3))).toEqual(["A", "a1", "B", "a2", "b1"]);
+    expect(names(dragRow(list, 4, 3))).toEqual(["A", "a1", "a2", "b1", "B"]);
+    expect(dragRow(list, 1, 0)).toBe(list);
+  });
+
+  it("numbers the main headings only", () => {
+    expect([...sectionNumbers(list)]).toEqual([["A", 1], ["B", 2]]);
+  });
+
+  it("says which sections cover each point, and leaves out a section with no heading", () => {
+    const points = [{ id: "e1", text: "One" }, { id: "e2", text: "Two" }];
+    const l = [row("A", 2, ["e1"]), row("a1", 3), row("B", 2, ["e1"]), { ...row("C", 2, ["e2"]), heading: " " }];
+    expect(coverage(l, points)).toEqual([{ id: "e1", text: "One", sections: [1, 2] }, { id: "e2", text: "Two", sections: [] }]);
   });
 });

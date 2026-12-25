@@ -38,7 +38,7 @@ export function PiecesPage() {
 
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">{company.name}</span>
         <div className="row" style={{ alignItems: "center" }}>

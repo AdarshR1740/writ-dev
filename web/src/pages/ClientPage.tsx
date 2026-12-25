@@ -16,7 +16,7 @@ export function ClientPage() {
   const log = useLoad(async () => (isOwner ? must<Visit[]>(await supabase.rpc("client_access_log")) : []), [isOwner]);
 
   return (
-    <div className="stack">
+    <div className="page page-text">
       <div className="row">
         <h1>Your client</h1>
         <span className="spacer" />

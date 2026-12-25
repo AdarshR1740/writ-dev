@@ -59,7 +59,7 @@ export function OverviewPage() {
   const doneCount = required.filter((i) => i.done).length;
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow">{company.name}</span>
         <h1>House file</h1>

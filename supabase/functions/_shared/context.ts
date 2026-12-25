@@ -16,9 +16,10 @@ export type Block =
   | "core_voice"
   | "visual_style"
   | "format_profile"
-  | "analysis"
   | "outline"
   | "piece_items"
+  /** With "piece_items": the approved search findings go in a block of their own, as background, and not among the research. */
+  | "search_background"
   /** Approved research as numbered statements only: no source type or source name, for checks that must not weigh sources. */
   | "piece_items_plain"
   | "section_items"
@@ -38,6 +39,7 @@ export interface Piece {
   recipe: Record<string, Record<string, unknown>>;
   brief_extra: Record<string, string>;
   origin_notes?: string;
+  outline_confirmed_at?: string | null;
 }
 
 /** Read a recipe switch, e.g. on(piece, "checks.fact"). */
@@ -137,14 +139,17 @@ function itemsText(items: Awaited<ReturnType<typeof approvedItems>>): string {
   return items.map((i) => `[${i.n}] (${i.source_type}${i.source ? `; ${i.source}` : ""}) ${i.statement}${i.url ? `\n    url: ${i.url}` : ""}`).join("\n");
 }
 
+/** The piece's format by name, with its description when it has one. Empty when the piece has no format. */
+export async function formatName(piece: Piece): Promise<string> {
+  if (!piece.format_id) return "";
+  const { data } = await admin.from("formats").select("name, description").eq("id", piece.format_id).maybeSingle();
+  return data ? `${data.name}${data.description ? ` (${data.description})` : ""}` : "";
+}
+
 export async function contextFor(piece: Piece, blocks: Block[], section?: SectionRow): Promise<string> {
   const parts: string[] = [];
   if (blocks.includes("brief")) {
-    let format = "";
-    if (piece.format_id) {
-      const { data } = await admin.from("formats").select("name, description").eq("id", piece.format_id).maybeSingle();
-      if (data) format = `${data.name}${data.description ? ` (${data.description})` : ""}`;
-    }
+    const format = await formatName(piece);
     parts.push(`<brief>
 Working title: ${piece.title}
 Topic: ${piece.topic || "(same as title)"}
@@ -192,23 +197,6 @@ Audience notes: ${piece.audience_notes || "(none)"}${
       .maybeSingle();
     if (data?.content?.trim()) parts.push(`<format_profile>\n${data.content.trim()}\n</format_profile>`);
   }
-  if (blocks.includes("analysis")) {
-    const { data } = await admin.from("pieces").select("analysis").eq("id", piece.id).single();
-    if (data?.analysis) {
-      // Findings the writer ignored, or that a fix already settled, are not shown to the AI. Each one left gets a
-      // "ref" so a fix can say which finding it answers.
-      const shown = { ...data.analysis } as Record<string, unknown>;
-      const prefix: Record<string, string> = { gaps: "gap", drift: "drift", contract_suggestions: "suggestion" };
-      for (const k of ["gaps", "drift", "contract_suggestions"]) {
-        if (Array.isArray(shown[k])) {
-          shown[k] = (shown[k] as { ignored?: boolean; resolved?: boolean }[])
-            .map((x, i) => ({ ref: `${prefix[k]}-${i}`, ...x }))
-            .filter((x) => !x.ignored && !x.resolved);
-        }
-      }
-      parts.push(`<analysis>\n${JSON.stringify(shown, null, 1)}\n</analysis>`);
-    }
-  }
   if (blocks.includes("outline")) {
     const { data } = await sectionTexts<OutlineRowDb>(piece.id, "position, heading, purpose");
     if (data?.length) {
@@ -217,8 +205,10 @@ Audience notes: ${piece.audience_notes || "(none)"}${
     }
   }
   if (blocks.includes("piece_items")) {
-    const items = await approvedItems(piece.id);
-    parts.push(`<approved_research>\n${itemsText(items) || "(none)"}\n</approved_research>`);
+    const all = await approvedItems(piece.id);
+    const found = blocks.includes("search_background") ? all.filter((i) => i.source_type === "serp") : [];
+    parts.push(`<approved_research>\n${itemsText(all.filter((i) => !found.includes(i))) || "(none)"}\n</approved_research>`);
+    if (found.length) parts.push(`<search_background>\n${found.map((i) => `- ${i.statement}`).join("\n")}\n</search_background>`);
   }
   if (blocks.includes("piece_items_plain")) {
     const items = await approvedItems(piece.id);

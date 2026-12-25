@@ -189,15 +189,12 @@ Deno.test("aiLockPlan: tasks that only propose need no lock", async () => {
   assert.equal(await aiLockPlan("", {}), null);
 });
 
-Deno.test("aiLockPlan: outline tasks lock the outline", async () => {
-  for (const task of ["analysis", "analysis_verify", "seo_geo_verify"]) {
-    assert.deepEqual(await aiLockPlan(task, { piece_id: "p1" }), { pieceId: "p1", needs: [{ scope: "outline" }] }, task);
-  }
+Deno.test("aiLockPlan: the alignment check locks the outline", async () => {
+  assert.deepEqual(await aiLockPlan("alignment_check", { piece_id: "p1" }), { pieceId: "p1", needs: [{ scope: "outline" }] });
 });
 
-Deno.test("aiLockPlan: seo_geo_check locks the final step when asked for it, the outline otherwise", async () => {
+Deno.test("aiLockPlan: seo_geo_check locks the final step", async () => {
   assert.deepEqual((await aiLockPlan("seo_geo_check", { piece_id: "p1", scope: "final" }))?.needs, [{ scope: "final" }]);
-  assert.deepEqual((await aiLockPlan("seo_geo_check", { piece_id: "p1" }))?.needs, [{ scope: "outline" }]);
 });
 
 Deno.test("aiLockPlan: section tasks lock the section; section_points also locks the research", async () => {
@@ -220,5 +217,5 @@ Deno.test("aiLockPlan: finds the piece from the section when the request names n
   fakeSections({ s1: "p9" });
   assert.equal((await aiLockPlan("section_draft", { section_id: "s1" }))?.pieceId, "p9");
   assert.equal(await aiLockPlan("section_draft", { section_id: "unknown" }), null);
-  assert.equal(await aiLockPlan("analysis", {}), null);
+  assert.equal(await aiLockPlan("alignment_check", {}), null);
 });

@@ -104,20 +104,23 @@ export function SourceLinks({ text, items, disabled, onChange }: {
 }) {
   const links = findLinks(text);
   if (links.length === 0) return null;
+  const itemOf = (l: TextLink) => (items ?? []).find((i) => i.sources?.url && same(i.sources.url, l.url));
+  // Until the research has loaded, nothing can be said about a link.
+  const unknown = items ? links.filter((l) => !itemOf(l)).length : 0;
   return (
-    <details className="source-links" open>
-      <summary><strong>Sources linked in this section ({links.length})</strong></summary>
+    <details className="fold-card source-links">
+      <summary>Sources linked in this section ({links.length}){unknown > 0 && <span className="tag flag">{unknown} not in the research</span>}</summary>
       <p className="small muted">Open each one to check it. Remove any link you don't want to keep; the words stay.</p>
       <ul>
         {links.map((l) => {
-          const item = (items ?? []).find((i) => i.sources?.url && same(i.sources.url, l.url));
+          const item = itemOf(l);
           return (
             <li key={l.start}>
               <div className="stack" style={{ gap: 2, minWidth: 0 }}>
                 <span><strong>{l.label}</strong> <span className="faint small">· {host(l.url)}</span></span>
                 {item
                   ? <span className="small muted">{item.statement}</span>
-                  : <span className="small" style={{ color: "var(--flag)" }}>Not in this section's research. Check this link before you keep it.</span>}
+                  : items && <span className="small" style={{ color: "var(--flag)" }}>Not in this section's research. Check this link before you keep it.</span>}
               </div>
               <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                 <a className="btn btn-small" href={l.url} target="_blank" rel="noreferrer">Open</a>

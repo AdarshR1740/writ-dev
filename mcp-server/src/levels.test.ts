@@ -132,7 +132,7 @@ describe("saveOutline with sub-headings (additive)", () => {
     ]);
   });
 
-  it("passes level and depth through, and gives a sub-heading no scope points", async () => {
+  it("passes the level through, gives a sub-heading no scope points, and ignores a depth that an older prompt sends", async () => {
     const { db, rpcs } = outlineDb();
     await saveOutline(db, "SI-0001", [
       { heading: "Emerging technologies", level: 2, covers: [1] },
@@ -140,15 +140,14 @@ describe("saveOutline with sub-headings (additive)", () => {
     ]);
     expect(rpcs[0].args.sections).toEqual([
       { heading: "Emerging technologies", purpose: "", expectation_ids: ["e1"], level: 2 },
-      { heading: "Quantum", purpose: "", expectation_ids: [], level: 3, depth: "deep" },
+      { heading: "Quantum", purpose: "", expectation_ids: [], level: 3 },
     ]);
   });
 
-  it("refuses a first sub-heading, a bad level or depth, and raises the cap only when sub-headings are used", async () => {
+  it("refuses a first sub-heading, a bad level, and raises the cap only when sub-headings are used", async () => {
     const { db } = outlineDb();
     await expect(saveOutline(db, "SI-0001", [{ heading: "A", level: 3 }])).rejects.toThrow(/start with a main heading/);
     await expect(saveOutline(db, "SI-0001", [{ heading: "A", level: 4 }])).rejects.toThrow(/level is 2/);
-    await expect(saveOutline(db, "SI-0001", [{ heading: "A", depth: "huge" }])).rejects.toThrow(/depth is short/);
     await expect(saveOutline(db, "SI-0001", Array.from({ length: 13 }, (_, i) => ({ heading: `S${i}` })))).rejects.toThrow(/1 to 12/);
     const many = [{ heading: "Main", level: 2 }, ...Array.from({ length: 20 }, (_, i) => ({ heading: `Sub ${i}`, level: 3 }))];
     await expect(saveOutline(db, "SI-0001", many)).resolves.toBeTruthy();
@@ -195,14 +194,14 @@ describe("saveOutline keeps what a kept section covers when covers is left out",
 });
 
 /** A stand-in for checkPiece: the piece, its scope, its research and its sections. `old` has no level or depth column. */
-function checkDb(opts: { piece?: Record<string, unknown>; sections?: Record<string, unknown>[]; analysis?: unknown; old?: boolean; fail?: string; locks?: unknown[] } = {}) {
+function checkDb(opts: { piece?: Record<string, unknown>; sections?: Record<string, unknown>[]; old?: boolean; fail?: string; locks?: unknown[] } = {}) {
   const sections = (opts.sections ?? [
     { position: 1, heading: "A", status: "writing", content: "one two three", points: { points: [{}] }, brief: null, ai_draft: "x", level: 2 },
     { position: 2, heading: "B", status: "writing", content: "four five", points: { points: [{}] }, brief: null, ai_draft: "x", level: 2 },
   ]).map((s) => (opts.old ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== "level" && k !== "depth")) : s));
   const tables: Record<string, unknown> = {
     pieces: { id: PIECE, code: "SI-0001", title: "T", stage: "outline", company_id: "c", format_id: null, outline_confirmed_at: null, signed_off_at: null,
-      analysis: opts.analysis ?? null, recipe: { analysis: { enabled: true }, outline: { mode: "free" }, contract: { mode: "full" }, writing: { ai_draft: true } }, ...opts.piece },
+      recipe: { outline: { mode: "free" }, contract: { mode: "full" }, writing: { ai_draft: true } }, ...opts.piece },
     piece_contracts: { expectations: [{ id: "e1" }, { id: "e2" }], confirmed_at: "2026-11-10" },
   };
   return {
@@ -235,12 +234,12 @@ describe("checkPiece", () => {
     await expect(checkPiece(checkDb({ fail: "research_items" }), "SI-0001")).rejects.toThrow(/Could not read the research: boom/);
     await expect(checkPiece(checkDb({ fail: "piece_contracts" }), "SI-0001")).rejects.toThrow(/Could not read the scope/);
   });
-  it("describes what the writer sees for a piece made here (no gap analysis, outline saved) and finds it healthy", async () => {
+  it("describes what the writer sees for a piece made here (outline saved, never checked) and finds it healthy", async () => {
     const r = await checkPiece(checkDb(), "SI-0001");
     expect(r.healthy).toBe(true);
-    expect(r.what_the_writer_sees.outline).toMatch(/outline editor with 2 sections, open for editing/);
+    expect(r.what_the_writer_sees.outline).toMatch(/outline with 2 sections, open for editing/);
     expect(r.what_the_writer_sees.research).toMatch(/locked: 2 approved/);
-    expect(r.concerns.map((c) => c.id)).toEqual(["benchmark-not-run"]);
+    expect(r.concerns).toEqual([]);
     expect(r.how_to_use).toMatch(/Tell the writer about every concern marked problem/);
   });
   it("reports a problem when writing has started without a confirmed outline", async () => {
@@ -256,10 +255,6 @@ describe("checkPiece", () => {
     expect(withSub.what_the_writer_sees.outline).toMatch(/1 section and 1 sub-heading/);
     const old = await checkPiece(checkDb({ old: true }), "SI-0001");
     expect(old.what_the_writer_sees.outline).toMatch(/2 sections/);
-  });
-  it("treats a piece with a saved analysis as having had its benchmark run", async () => {
-    const r = await checkPiece(checkDb({ analysis: { alignment: { verdict: "aligned", summary: "" }, benchmark_done: true } }), "SI-0001");
-    expect(r.concerns.map((c) => c.id)).not.toContain("benchmark-not-run");
   });
 });
 

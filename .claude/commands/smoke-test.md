@@ -23,4 +23,4 @@ You are smoke-testing the Writ web app on piece **$ARGUMENTS** with your own eye
 One line per step: OK, or what is wrong, with what you saw against what the data says it should be. Then a short list of anything confusing even if it works. Do not fix anything; say what you would change. Mention what you could not check (for example a step the piece has not reached).
 
 ## Cover these states when you have the pieces
-A piece made through the MCP server (no gap analysis); the same piece after reopening the outline; a piece with sub-headings; a one-section format; a piece with every section written. If a state is not available, say so rather than skipping it silently.
+A piece made through the MCP server (its outline never checked); the same piece after reopening the outline; a piece with sub-headings; a one-section format; a piece with every section written. If a state is not available, say so rather than skipping it silently.

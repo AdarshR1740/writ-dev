@@ -14,6 +14,14 @@ describe("isTrustedRedirect", () => {
       "https://antigravity.google.evil.com/oauth-callback", "https://google.com/oauth/callback", "https://antigravity.google/api/mcp/auth_callback",
     ]) expect(isTrustedRedirect(u), u).toBe(false);
   });
+  it("accepts Claude Code's local callback on the dev server only", () => {
+    expect(isTrustedRedirect("http://localhost:3118/callback", true)).toBe(true);
+    expect(isTrustedRedirect("http://localhost:3118/callback", false)).toBe(false);
+    for (const u of [
+      "http://localhost:3119/callback", "http://localhost/callback", "https://localhost:3118/callback", "http://localhost:3118/other",
+      "http://localhost:3118/callback?next=1", "http://127.0.0.1:3118/callback", "http://localhost:3118@evil.com/callback", "http://localhost.evil.com:3118/callback",
+    ]) expect(isTrustedRedirect(u, true), u).toBe(false);
+  });
   it("refuses look-alikes and other places", () => {
     for (const u of [
       "http://claude.ai/api/mcp/auth_callback", "https://claude.ai.evil.com/api/mcp/auth_callback", "https://evil.com/claude.ai/api/mcp/auth_callback",

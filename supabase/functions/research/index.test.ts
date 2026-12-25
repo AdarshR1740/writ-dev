@@ -155,16 +155,11 @@ Deno.test("research search: a provider that rejects the key, or rate-limits it, 
   assert.equal(bad.w.wrote("research_items").length, 0);
 });
 
-Deno.test("research search: a gap search is allowed at the outline step, keeps at most three findings and approves them", async () => {
-  const blocks = Array.from({ length: 5 }, (_, i) => cited(`[web] Finding number ${i + 1} is long enough to keep.${i ? "\n\n" : ""}`, `passage ${i}`, `https://a.test/${i}`));
-  // One block per paragraph: a blank line starts the next one.
-  const text = blocks.map((b, i) => ({ ...b, text: (i ? "\n\n" : "") + `[web] Finding number ${i + 1} is long enough to keep.` }));
-  const x = await run(search({ focus: "  evidence from retail  " }), { piece: { stage: "outline" } }, () => anthropicReply(text));
-  assert.equal(x.r.status, 200, JSON.stringify(x.r.body));
-  assert.equal(x.r.body.added, 3);
-  const items = x.w.wrote("research_items", "insert")[0].row as Record<string, unknown>[];
-  assert.equal(items.length, 3);
-  assert.ok(items.every((i) => i.status === "approved" && i.reviewed_by === USER.id));
+Deno.test("research search: a search for a gap of the removed check says so, before a lock or a model call", async () => {
+  const x = await run(search({ focus: "evidence from retail" }), { piece: { stage: "outline" } }, () => anthropicReply([]));
+  assert.equal(x.r.status, 400);
+  assert.equal(x.r.body.error, "This step was removed. Reload the page.");
+  assert.equal(x.w.writes.length, 0);
 });
 
 Deno.test("research search (OpenAI): checks each quote against the page and marks it verified or unverified", async () => {
@@ -177,13 +172,6 @@ Deno.test("research search (OpenAI): checks each quote against the page and mark
   assert.equal(x.r.body.searches, 3);
   const items = x.w.wrote("research_items", "insert")[0].row as Record<string, unknown>[];
   assert.deepEqual(items.map((i) => i.quote_status), ["verified", "unverified"]);
-});
-
-Deno.test("research search (OpenAI): a gap search keeps only findings whose quote was found", async () => {
-  const answer = `[data] Acme cut stock-outs by 18% in 2024 after moving to weekly planning.\nURL: https://a.test/case\nQUOTE: "${GOOD_QUOTE}"\n\n[web] Another retailer reports the same pattern in its own results.\nURL: https://b.test/other\nQUOTE: "This sentence is not on that page at all."`;
-  const x = await run(search({ focus: "retail evidence" }), { provider: "openai" }, (url) =>
-    host(url) === "api.openai.com" ? openaiReply(answer) : new Response(PAGE, { headers: { "Content-Type": "text/html" } }));
-  assert.equal(x.r.body.added, 1);
 });
 
 // --- extract_source ---
@@ -301,6 +289,22 @@ Deno.test("research section: a section search stores its findings against the se
   const items = x.w.wrote("research_items", "insert")[0].row as Record<string, unknown>[];
   assert.equal(items[0].scope, "section");
   assert.equal(items[0].section_key, SECTION);
+});
+
+Deno.test("research section: a prepare run keeps at most six findings and approves them", async () => {
+  const text = Array.from({ length: 8 }, (_, i) => cited(`${i ? "\n\n" : ""}[web] Finding number ${i + 1} is long enough to keep.`, `passage ${i}`, `https://a.test/${i}`));
+  const x = await run(sectionSearch({ auto: true }), {}, () => anthropicReply(text));
+  assert.equal(x.r.status, 200, JSON.stringify(x.r.body));
+  const items = x.w.wrote("research_items", "insert")[0].row as Record<string, unknown>[];
+  assert.equal(items.length, 6);
+  assert.ok(items.every((i) => i.status === "approved" && i.reviewed_by === USER.id));
+});
+
+Deno.test("research section (OpenAI): a prepare run keeps only findings whose quote was found, because no one reviews them", async () => {
+  const answer = `[data] Acme cut stock-outs by 18% in 2024 after moving to weekly planning.\nURL: https://a.test/case\nQUOTE: "${GOOD_QUOTE}"\n\n[web] Another retailer reports the same pattern in its own results.\nURL: https://b.test/other\nQUOTE: "This sentence is not on that page at all."`;
+  const x = await run(sectionSearch({ auto: true }), { provider: "openai" }, (url) =>
+    host(url) === "api.openai.com" ? openaiReply(answer) : new Response(PAGE, { headers: { "Content-Type": "text/html" } }));
+  assert.equal(x.r.body.added, 1);
 });
 
 // --- library ---

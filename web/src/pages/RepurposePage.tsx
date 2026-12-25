@@ -50,7 +50,7 @@ export function NewRepurposePage() {
   const valid = target && sources.length >= 1 && (shape === "combine" ? sources.length >= 2 : sources.length === 1);
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-text">
       <div className="page-head">
         <span className="eyebrow"><Link to="/history">History</Link></span>
         <h1>Repurpose</h1>

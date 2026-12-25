@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readReviseRequest, usableEdits } from "./section.ts";
 import { type AiBody } from "../../_shared/schemas.ts";
+import { call, loadHandler, PIECE, post, SECTION, signIn, stubPublicNet, useFakeDb, USER } from "../../_shared/test-harness.ts";
+import { openaiReply, world, writeOf } from "../../_shared/test-world.ts";
+
+const handler = await loadHandler(new URL("../index.ts", import.meta.url).href);
 
 const body = (b: Record<string, unknown>) => b as unknown as AiBody;
 const TEXT = "Weekly planning cut stock-outs. Weekly planning also sped up reorders.";
@@ -44,4 +48,61 @@ Deno.test("revise edits: sorted by position, overlaps dropped, and a part keeps 
     { original: "sped up reorders", replacement: "quickened reorders", reason: "outside" },
   ], { text: TEXT, scope: "part", excerpt: "Weekly planning cut stock-outs." });
   assert.deepEqual(part.map((e) => e.reason), ["inside"]);
+});
+
+async function writing(task: string, section: Record<string, unknown>, reply: unknown, opts: { mode?: string; under?: boolean; override?: string } = {}) {
+  signIn(USER);
+  const w = await world({
+    provider: "openai", section: { status: "writing", ...section },
+    piece: { stage: "writing", format_id: "f1", recipe: { outline: { mode: opts.mode ?? "free" }, writing: { ai_draft: true } } },
+    tables: {
+      formats: { name: "Video script", description: "" },
+      prompt_overrides: opts.override ? [{ prompt_key: "draft", text: opts.override }] : [],
+      piece_sections: (q) => (writeOf(q) || q.single ? undefined : { data: [{ position: 1, level: 2, heading: "Why weekly" }, ...(opts.under ? [{ position: 2, level: 3, heading: "Under it" }] : [])] }),
+    },
+  });
+  useFakeDb(w.answer, w.rpc);
+  const net = stubPublicNet(() => openaiReply(JSON.stringify(reply)));
+  try {
+    const r = await call(handler, post({ task, piece_id: PIECE, section_id: SECTION, client: "tab-1" }));
+    return { r, w, system: String(JSON.parse(String(net.calls[0]?.init?.body ?? "{}")).input?.[0]?.content ?? "") };
+  } finally {
+    net.restore();
+  }
+}
+const PLAN = [{ type: "table", note: "Weekly against monthly" }];
+const FORM = /you choose its form/;
+
+Deno.test("section_draft: with no content plan the AI chooses the form, and is told the format; a company's own prompt gets it too", async () => {
+  const plain = await writing("section_draft", {}, { text: "Text." });
+  assert.equal(plain.r.status, 200, JSON.stringify(plain.r.body));
+  assert.match(plain.system, FORM);
+  assert.match(plain.system, /This piece's format: Video script\./);
+  const own = await writing("section_draft", {}, { text: "Text." }, { override: "Our own draft prompt." });
+  assert.match(own.system, /^Our own draft prompt\./);
+  assert.match(own.system, FORM);
+});
+
+Deno.test("section_draft: a plan, sub-headings under it, or a one-section piece keep their own rules", async () => {
+  assert.doesNotMatch((await writing("section_draft", { structure: PLAN }, { text: "T" })).system, FORM);
+  assert.doesNotMatch((await writing("section_draft", {}, { text: "T" }, { under: true })).system, FORM);
+  for (const mode of ["off", "beats"]) assert.doesNotMatch((await writing("section_draft", {}, { text: "T" }, { mode })).system, FORM, mode);
+});
+
+Deno.test("section_points: parts and extra parts are kept only when the section has a plan", async () => {
+  const reply = { titles: [], points: [{ point: "P", direction: "D", evidence: "", refs: [], sub_section: "table" }], extra_sub_sections: [{ heading: "More", why: "x" }], thin: [] };
+  const saved = async (section: Record<string, unknown>, answer: unknown = reply) => {
+    const x = await writing("section_points", section, answer);
+    assert.equal(x.r.status, 200, JSON.stringify(x.r.body));
+    return (x.w.wrote("piece_sections", "update")[0].row as { points: { points: { sub_section: string }[]; extra_sub_sections: unknown[] } }).points;
+  };
+  const planned = await saved({ structure: PLAN });
+  assert.equal(planned.points[0].sub_section, "table");
+  assert.equal(planned.extra_sub_sections.length, 1);
+  const plain = await saved({ structure: null });
+  assert.equal(plain.points[0].sub_section, "");
+  assert.equal(plain.extra_sub_sections.length, 0);
+  // What the AI returns when the two fields are not asked for.
+  const bare = await saved({ structure: null }, { titles: [], points: [{ point: "P", direction: "D", evidence: "", refs: [] }], thin: [] });
+  assert.equal(bare.points[0].sub_section, "");
 });

@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { UUID, WritError, must, type PieceRow } from "./core.js";
 import { findPiece, sectionRows } from "./read.js";
-import { readAnalysis, type Analysis, writeAnalysis } from "./analysis.js";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Research, outline and section preparation. As with the scope, the stage changes go through Writ's own functions
@@ -37,31 +36,16 @@ export interface Finding { url: string; title?: string; statement: string; quote
 
 /** Stores what Claude found, as unreviewed items with unchecked quotes, through Writ's add_research_findings function. */
 export async function addResearch(db: SupabaseClient, ref: string, findings: Finding[], sectionId?: string, auto = false, gap?: string) {
+  if (gap?.trim()) throw new WritError("Gap searches were removed. Add research at the Research step, or to a section.");
   const piece = await findPiece(db, ref);
   if (sectionId && !UUID.test(sectionId.trim())) throw new WritError("section_id must be the id shown by writ_get_piece.");
-  if (gap && !/^gap-\d+$/.test(gap)) throw new WritError(`"${gap}" is not a gap id. Use gap-0, gap-1 (the position in the saved analysis).`);
-  if (gap && sectionId) throw new WritError("A gap search is piece-level research: leave out section_id.");
-  // Check the analysis first, so a search for a gap that cannot be recorded never saves items it cannot count.
-  if (gap) {
-    const analysis = await readAnalysis(db, piece.id);
-    if (!analysis.gaps?.[Number(gap.slice(4))]) throw new WritError(`There is no ${gap} in the saved analysis.`);
-  }
-  const r = await db.rpc("add_research_findings", { target_piece: piece.id, findings, target_section: sectionId?.trim() || null, auto, gap_search: Boolean(gap) });
+  const r = await db.rpc("add_research_findings", { target_piece: piece.id, findings, target_section: sectionId?.trim() || null, auto, gap_search: false });
   if (r.error) {
     if (r.error.code === "PGRST202" || /could not find the function/i.test(r.error.message)) throw new WritError(MIGRATION_HINT);
     if (/reader contract/i.test(r.error.message)) throw new WritError(`Could not save the research: ${r.error.message}. If this format skips the scope step, research has to be added in Writ.`);
     throw new WritError(`Could not save the research: ${r.error.message}`);
   }
   const out = r.data as { item_ids?: string[]; added?: number } & Record<string, unknown>;
-  // A search aimed at one gap counts toward that gap, as in the web app.
-  if (gap && out.added) {
-    const analysis = await readAnalysis(db, piece.id);
-    const entry = analysis.gaps?.[Number(gap.slice(4))];
-    if (entry) {
-      entry.researched = Number(entry.researched ?? 0) + out.added;
-      await writeAnalysis(db, piece.id, analysis);
-    }
-  }
   // When the format has research review off, Writ approves new items as they are saved. Say so instead of claiming otherwise.
   let autoApproved = 0;
   if (out.item_ids?.length) {
@@ -100,9 +84,6 @@ export async function completeResearch(db: SupabaseClient, ref: string) {
 
 const MAX_OUTLINE_SECTIONS = 12;
 
-/** Saves the outline draft. "covers" lists the numbers (1-based) of the scope points a section serves. Open outlines only. */
-const DEPTHS = ["short", "standard", "deep"];
-
 type Beat = { name: string; line?: string };
 
 /** Saves a post's beats. The database keeps the limits, and never touches the text of the post. */
@@ -114,6 +95,10 @@ async function saveBeats(db: SupabaseClient, piece: Pick<PieceRow, "id" | "code"
   return { saved: true, code: piece.code, beats: structure.map((b) => ({ name: b.name, line: b.note })), confirmed: false };
 }
 
+/**
+ * Saves the outline draft. "covers" lists the numbers (1-based) of the scope points a section serves. Open outlines only. "depth" was
+ * removed: older saved prompts may still send it, and it is ignored.
+ */
 export async function saveOutline(db: SupabaseClient, ref: string, sections: { heading: string; purpose?: string; covers?: number[]; id?: string; level?: number; depth?: string }[] | undefined, beats?: Beat[]) {
   const piece = await findPiece(db, ref);
   if (piece.stage !== "outline") throw new WritError(`The outline is not open (this piece is at ${piece.stage}).`);
@@ -124,7 +109,6 @@ export async function saveOutline(db: SupabaseClient, ref: string, sections: { h
   if (beats) throw new WritError("This format has no beats. Send sections.");
   if (!sections?.length) throw new WritError(`Give 1 to ${MAX_OUTLINE_SECTIONS} sections.`);
   if (sections.some((s) => s.level !== undefined && s.level !== 2 && s.level !== 3)) throw new WritError("A level is 2 (main heading) or 3 (sub-heading).");
-  if (sections.some((s) => s.depth !== undefined && !DEPTHS.includes(s.depth))) throw new WritError("A depth is short, standard or deep.");
   if (sections[0].level === 3) throw new WritError("The outline has to start with a main heading (level 2).");
   const contract = await db.from("piece_contracts").select("expectations").eq("piece_id", piece.id).maybeSingle();
   if (contract.error) throw new WritError(`Could not read the scope: ${contract.error.message}`);
@@ -160,17 +144,11 @@ export async function saveOutline(db: SupabaseClient, ref: string, sections: { h
     // A section sent without a level keeps the one it has (a new one is a main heading), so older callers are unchanged.
     return {
       ...(keep ? { id: keep } : {}), heading, purpose: (s.purpose ?? "").trim(), expectation_ids: ids, ...(Array.isArray(structure) ? { structure } : {}),
-      ...(s.level === 2 || s.level === 3 ? { level: s.level } : {}), ...(s.depth ? { depth: s.depth } : {}),
+      ...(s.level === 2 || s.level === 3 ? { level: s.level } : {}),
     };
   });
   const r = await db.rpc("save_outline", { target_piece: piece.id, sections: payload });
   if (r.error) throw new WritError(`Could not save the outline: ${r.error.message}`);
-  // The web app hides the benchmark and shows the outline editor once an outline has been made from it; do the same.
-  const prior = await db.from("pieces").select("analysis").eq("id", piece.id).maybeSingle();
-  const analysis = (prior.data as { analysis?: Analysis | null } | null)?.analysis;
-  if (analysis && typeof analysis === "object" && "alignment" in analysis && analysis.benchmark_done !== true) {
-    await db.from("pieces").update({ analysis: { ...analysis, benchmark_done: true } }).eq("id", piece.id);
-  }
   const saved = must(await db.from("piece_sections").select("id, position, heading, purpose").eq("piece_id", piece.id).order("position"), "Could not read the outline");
   const uncovered = exp.map((e, i) => ({ n: i + 1, text: e.text })).filter((e) => !covered.has(e.n));
   // A fixed outline is the format's own list of sections. Saving different ones is allowed (the writer may want that), but say so.
@@ -180,4 +158,24 @@ export async function saveOutline(db: SupabaseClient, ref: string, sections: { h
     saved: true, code: piece.code, sections: saved, scope_points_not_covered: uncovered, confirmed: false,
     ...(changed ? { differs_from_fixed_outline: true, fixed_outline: fixed, note: "This format has a fixed outline, and these sections differ from it. Check that the writer wants that." } : {}),
   };
+}
+
+/**
+ * Records what the writer knows from their own work as a piece of research: a card in the company's insights, added
+ * to the piece's approved research through Writ's add_answer_to_research. This is the writer's own knowledge, so it is approved.
+ */
+export async function addExpertAnswer(db: SupabaseClient, ref: string, answer: string) {
+  const text = answer.trim();
+  if (!text) throw new WritError("The answer is empty.");
+  const piece = await findPiece(db, ref);
+  const who = await db.auth.getUser();
+  const uid = who.data.user?.id;
+  if (!uid) throw new WritError("Could not tell who is signed in.");
+  const card = await db.from("cards").insert({
+    company_id: piece.company_id, type: "opinion", claim: text.slice(0, 400), detail: text.length > 400 ? text : "", citation: "internal", origin: "manual", created_by: uid,
+  }).select("id").maybeSingle();
+  must(card, "Could not save the answer");
+  const r = await db.rpc("add_answer_to_research", { target_piece: piece.id, card: (card.data as { id: string }).id, item_quote: text.length > 400 ? text : "" });
+  if (r.error) throw new WritError(`Saved the answer as an insight, but could not add it to the research: ${r.error.message}`);
+  return { added: true, note: "Added to the piece's approved research as the writer's own knowledge." };
 }

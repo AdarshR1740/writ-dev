@@ -25,16 +25,13 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_add_research` | Saves findings Claude found as unreviewed items (quotes are **not** checked against the pages). Needs the `add_research_findings` migration in Writ |
 | `writ_review_research` | Records the writer's approve / reject decisions, through Writ's `review_item` |
 | `writ_complete_research` | Finishes the research step through Writ's `complete_piece_research` (moves the piece to the outline) |
-| `writ_save_outline` | Saves the outline draft (headings, purposes, which scope points each serves). Open outlines only |
+| `writ_save_outline` | Saves the outline draft (headings, a line of direction, which scope points each serves). Open outlines only |
 | `writ_confirm_outline` | Confirms the outline through Writ's `confirm_outline` (moves the piece to writing) |
 | `writ_use_research` | Copies approved piece research into a section so its points can cite it |
 | `writ_save_section_points` | Saves a section's talking points, then has Writ finish the section's research and confirm its brief so it is ready to draft |
-| `writ_get_check_input` | Everything one check needs, numbered the way the save tools expect: the gap analysis, the outline's SEO/GEO check, one section's checks (with its `content_rev`), or the final checks on the whole piece |
-| `writ_save_analysis` | Saves the gap analysis (verdict, drift, up to 4 gaps with an expert question each, scope suggestions) in the piece's own field, with the ids of the research and scope points it was run on |
-| `writ_mark_findings` | Records the writer's decisions on analysis findings: ignored, resolved, or open again |
-| `writ_apply_alignment_fixes` | Applies the writer's chosen fixes through Writ's `apply_alignment_fixes`: reject research, edit, remove or add scope points, add sections |
-| `writ_add_expert_answer` | Saves the writer's own answer to a gap's expert question as an insight card and approved research (Writ's `add_answer_to_research`) |
-| `writ_save_outline_checks` | Saves the outline's SEO and GEO check in `seo_geo_outline` |
+| `writ_get_check_input` | Everything one check needs, numbered the way the save tools expect: the outline's alignment check (with its rules and a `basis`), one section's checks (with its `content_rev`), or the final checks on the whole piece |
+| `writ_save_alignment_check` | Saves the alignment check of the outline (`outline_alignment`): does it still fit the idea, and answer the core question? Refused when the outline, scope or brief changed since it was read. Needs the `outline_alignment` migration in Writ |
+| `writ_add_expert_answer` | Saves something the writer knows from their own work as an insight card and approved research (Writ's `add_answer_to_research`) |
 | `writ_save_section_checks` | Saves a section's grammar, fact, Reads well and scope check results in the app's fields, stamped with the text version they were run on |
 | `writ_save_final_checks` | Saves the final scope check and the final SEO/GEO check (with meta title and description) |
 | `writ_save_section_draft` | Saves a draft as the section's AI draft (and as its text if the writer has none yet). Never overwrites the writer's text |
@@ -58,9 +55,33 @@ The local stdio server (`node dist/index.js`) has no sign-in and its tools answe
 
 Then run the `onboarding` prompt for a guided tour, or ask Claude, for example: *"Use the write_section prompt for section … of SI-0012"*, or *"Show my Writ pieces."*
 
+## Run it locally
+
+To try changes to the server in Claude Code before they are deployed. It sits beside the hosted connector under its own name, `writ-local`, and signs in the same way. It works on the **real cloud data**, so make changes only on test pieces.
+
+Once:
+
+1. In the Supabase dashboard (Authentication, OAuth Apps), create an app named "Claude local": type **Public**, redirect URI `http://localhost:3118/callback`.
+2. Create `mcp-server/.env` (never in git) from `.env.example`, with `HOST=127.0.0.1`, `WRIT_PUBLIC_URL=http://localhost:3100`, the project's URL and anon key, and the new app's client ID in `WRIT_OAUTH_CLIENT_IDS`.
+3. Add it to Claude Code, from the repo folder:
+
+   ```bash
+   claude mcp add --transport http --client-id <client-id> --callback-port 3118 writ-local http://localhost:3100/mcp
+   ```
+
+4. Start the server (below) and the web app (`cd web && npm run dev`). In a new Claude Code session type `/mcp`, choose `writ-local` and sign in. Supabase opens the consent page at the project's Site URL, which is the live site, and the live site refuses a localhost address. Don't press Refuse: change the start of the address to `http://127.0.0.1:5173`, keep the rest, sign in to Writ if it asks, and press Allow there. Use the number, not `localhost`: Supabase answers "unauthorized request origin" to `localhost`. Only the dev server accepts the connector's return address.
+
+Each time:
+
+```bash
+npm run dev
+```
+
+It rebuilds and restarts the server after each edit in `src/`. A restart ends open sessions, so reconnect `writ-local` from `/mcp`.
+
 ## Formats and the workflow
 
-Every format gets the full blog workflow, with every step switched on: scope, research (with web search and the SERP landscape), the gap analysis, the outline (with its SEO and GEO check), section research and talking points, writing, the grammar, fact and contract checks, and a review of the whole draft. The writer decides which steps to follow in each piece, and Claude fast-forwards when told to. Claude runs the gap analysis and the checks itself, and saves the results in the same fields the web app uses, in the same shapes, so Writ shows them. They are advisory: none of them moves a stage. A section check is stamped with the section's text version, so the web app shows it as out of date once the text changes. The standard formats are switched on during onboarding. They come from `src/format-presets.ts`, which is **generated** from the Writ app's own presets (`node scripts/export-format-presets.mjs <path to the app repo>`). Each format keeps only what makes it that format: its brief fields (a case study's customer, a promotion's offer), a fixed outline's sections (carousels, threads, scripts, case study, webinar), the customer-approval check and its sign-off settings. The one step a fixed-outline format loses is the outline's AI thread, because the app's own rules say that needs a free outline. The script checks every recipe with the app's own validation. Run it again when the app's presets change.
+Every format gets the full blog workflow, with every step switched on: scope, research (with web search and the SERP landscape), the outline (with an optional alignment check), section research and talking points, writing, the grammar, fact and contract checks, and a review of the whole draft. The writer decides which steps to follow in each piece, and Claude fast-forwards when told to. Claude runs the checks itself, and saves the results in the same fields the web app uses, in the same shapes, so Writ shows them. They are advisory: none of them moves a stage. A section check is stamped with the section's text version, so the web app shows it as out of date once the text changes. The standard formats are switched on during onboarding. They come from `src/format-presets.ts`, which is **generated** from the Writ app's own presets (`node scripts/export-format-presets.mjs <path to the app repo>`). Each format keeps only what makes it that format: its brief fields (a case study's customer, a promotion's offer), a fixed outline's sections (carousels, threads, scripts, case study, webinar), the customer-approval check and its sign-off settings. The script checks every recipe with the app's own validation. Run it again when the app's presets change.
 
 ## What works today, and what doesn't yet
 

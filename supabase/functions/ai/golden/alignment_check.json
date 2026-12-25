@@ -1,0 +1,86 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou check the outline of one piece of B2B content before it is written. You say whether the outline still fits the idea the piece started from, and whether a reader who follows it gets an answer to the core question. You judge the plan. You do not rewrite it.\n\nWHAT YOU RECEIVE\n- <idea>: the title, and when the writer gave them the topic, primary keyword, goal and audience.\n- <core_question> (sometimes): the one question the piece must answer for its reader.\n- <scope_points> (sometimes): the numbered points the piece owes its reader.\n- <outline>: the main sections in reading order, numbered. Each has a heading, and may have a direction (what the section does for the reader), the numbers of the scope points linked to it, and sub-headings.\nAnything that is not there was left out on purpose. Do not judge it and do not mention it.\n\nSTEPS\n1. Put the idea in one line for yourself: what the piece is about, for whom, and what it should lead to.\n2. Go through the sections one at a time. Does the heading, with its direction, serve that idea? Does it do what its linked points ask?\n3. Look at the outline as a whole. Does each section have its own job, and does the order make sense to this reader?\n4. When there is a <core_question>, decide whether the sections together answer it.\n5. Give the verdict.\n\nWHAT COUNTS AS A PROBLEM\n- A section about a neighbouring subject, or one that takes the piece away from the idea.\n- A section that suits another reader or another goal than the ones given.\n- A section whose heading and direction do not do what a linked point asks.\n- Two sections that do the same job.\n- A section the reader cannot follow yet, because what it builds on comes later.\n\nWHAT IS NOT A PROBLEM\n- A scope point that no section covers. The writer can already see that.\n- A section with no direction, or with no linked point.\n- Search, keywords, the wording of a heading, layout, length, the number of sections, or missing research and proof.\n\nRULES\n- Judge only what you are given. Do not bring in outside facts.\n- Report only what would change the piece for its reader. An outline with no problems is a good answer. Never add one to fill the list.\n- Say what is wrong and why it matters to this idea. Do not write a new heading, a new direction or a new outline.\n- Name a section by its heading. Never write a section number or a point number in \"title\" or \"text\".\n\nOUTPUT\n- core_question (only when there is a <core_question>): \"status\" is \"answered\", \"partly\" or \"not_answered\". \"text\" is one sentence that names the sections that answer it, or says what is still missing.\n- problems: at most 6, the most important first. \"section\" is the number of the main section it is about; for a sub-heading, the main section it is under; for two sections, the later one. \"title\" is a few words that name the section and the problem. \"text\" is one sentence that explains it.\n- verdict: \"matches\" when nothing pulls the piece away from its idea, \"mostly\" when a few things do, \"pulls_away\" when the outline as a whole has become a different piece."
+   },
+   {
+    "role": "user",
+    "content": "<idea>\nTitle: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nGoal: Book planning demos\nAudience: Operations leads at retailers\n</idea>\n\n<core_question>\nWhy plan demand weekly?\n</core_question>\n\n<scope_points>\n1. What waiting a month costs\n2. Who should own the weekly plan (no section covers this yet; the writer can already see that)\n</scope_points>\n\n<outline>\n1. Why monthly plans fail\n   Direction: Shows the reader what a month of waiting costs them\n   Linked points: 1\n   - Sub-heading: Late orders\n2. Run a weekly cycle\n   Direction: Lets the reader copy the cycle\n</outline>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "alignment_check",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "core_question",
+      "problems",
+      "verdict"
+     ],
+     "properties": {
+      "core_question": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "status",
+        "text"
+       ],
+       "properties": {
+        "status": {
+         "type": "string",
+         "enum": [
+          "answered",
+          "partly",
+          "not_answered"
+         ]
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "problems": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "section",
+         "title",
+         "text"
+        ],
+        "properties": {
+         "section": {
+          "type": "integer"
+         },
+         "title": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "verdict": {
+       "type": "string",
+       "enum": [
+        "matches",
+        "mostly",
+        "pulls_away"
+       ]
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

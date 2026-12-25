@@ -6,7 +6,7 @@ import type { Section } from "../lib/types";
 const ai = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../lib/supabase", async (orig) => ({ ...(await orig<typeof import("../lib/supabase")>()), callFunction: ai.call }));
 
-import { AiWritePanel, StartChoice } from "./SectionPrep";
+import { AiWritePanel, PreparePanel, StartChoice } from "./SectionPrep";
 
 const section = (id: string, position: number, over: Partial<Section> = {}): Section => ({
   id, piece_id: "p1", position, level: 2, depth: "standard", heading: `Part ${id}`, purpose: "", expectation_ids: [], status: "writing",
@@ -26,8 +26,9 @@ afterEach(cleanup);
 
 describe("a post planned in beats", () => {
   it("is offered as one text, with no talk of sections", () => {
-    const { container } = render(<StartChoice post canUseAi onStart={() => {}} onAi={() => {}} onAll={() => {}} />);
-    expect(screen.getByRole("heading", { name: "Your beats are ready" })).toBeTruthy();
+    const { container } = render(<StartChoice post canUseAi count={1} onStart={() => {}} onAi={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Ready to write" })).toBeTruthy();
+    expect(screen.getByText("Your beats and sources are ready.")).toBeTruthy();
     expect(container.textContent).not.toMatch(/section|talking point|prepared/i);
   });
   it("is written, and fails, with no talk of sections", async () => {
@@ -38,6 +39,59 @@ describe("a post planned in beats", () => {
     expect(container.textContent).not.toMatch(/section|prepared/i);
     await act(async () => fail(new Error("Busy")));
     expect(screen.getByRole("alert").textContent).toBe("The post was not written: Busy");
+  });
+});
+
+describe("StartChoice", () => {
+  it("says how many sections are ready, and offers both ways", () => {
+    const onStart = vi.fn();
+    const onAi = vi.fn();
+    render(<StartChoice canUseAi count={8} onStart={onStart} onAi={onAi} />);
+    expect(screen.getByText("8 sections have talking points and sources.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Write it myself" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write using AI" }));
+    expect([onStart.mock.calls.length, onAi.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("has only the writer's way when the format does not use AI drafts", () => {
+    render(<StartChoice canUseAi={false} count={1} onStart={() => {}} onAi={() => {}} />);
+    expect(screen.getByText("This section has talking points and sources.")).toBeTruthy();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Write it myself"]);
+  });
+});
+
+describe("PreparePanel", () => {
+  const todo = (id: string, position: number) => section(id, position, { status: "research" });
+  function prepare(sections: Section[], manual: string[] = []) {
+    const on = { onRunningChange: vi.fn(), onProgress: vi.fn(), onFinished: vi.fn(), onManual: vi.fn() };
+    render(<PreparePanel openId="b" frame={(body) => <div data-testid="frame">{body}</div>} sections={sections} manual={new Set(manual)} {...on} />);
+    return on;
+  }
+
+  it("says what it does, and leaves out sections done by hand from its number", () => {
+    const { onManual } = prepare([section("a", 1), todo("b", 2), todo("c", 3), todo("d", 4)], ["d"]);
+    expect(screen.getByText("This section is not prepared")).toBeTruthy();
+    expect(screen.getByText("Writ searches the web and writes talking points for it.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Prepare 2 sections" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Do it by hand" }));
+    expect(onManual).toHaveBeenCalledWith("b");
+    cleanup();
+    prepare([section("a", 1), todo("b", 2)]);
+    expect(screen.getByRole("button", { name: "Prepare 1 section" })).toBeTruthy();
+  });
+
+  it("shows its progress in place of the section while it runs, and the error with Try again after a failure", async () => {
+    let fail: (e: Error) => void = () => {};
+    ai.call.mockResolvedValueOnce({}).mockImplementationOnce(() => new Promise((_ok, no) => { fail = no; }));
+    const { onFinished } = prepare([section("a", 1), todo("b", 2)]);
+    fireEvent.click(screen.getByRole("button", { name: "Prepare 1 section" }));
+    expect(await screen.findByText("Working out the talking points…")).toBeTruthy();
+    expect(screen.queryByTestId("frame")).toBeNull();
+    await act(async () => fail(new Error("Busy.")));
+    expect(screen.getByRole("alert").textContent).toContain("Stopped at section 2: Busy.");
+    expect(onFinished).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
   });
 });
 

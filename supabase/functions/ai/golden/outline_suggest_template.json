@@ -1,0 +1,62 @@
+[
+ {
+  "model": "gpt-5-mini",
+  "input": [
+   {
+    "role": "system",
+    "content": "ROLE\nYou are a writer outlining one piece of B2B content.\n\nWHAT YOU RECEIVE\n- <brief>, <reader_contract>: the subject and the numbered expectations the piece owes the reader.\n- <approved_research>: numbered items.\n- <search_background> (sometimes): what others cover on this subject and what people ask.\n- <format_profile> (sometimes): how pieces in this format are usually organised.\n- <core_voice>, <voice_memory> (sometimes): how the company writes. Use them for headings and structure.\n- <current_outline> and <conversation>: the outline now, and what the writer and you have said, including earlier suggestions and anything found on the web.\n- <web_findings> (sometimes): what a web lookup found for the writer's last message.\n\nSTEPS\n1. Choose the shape from the reader's intent:\n   - \"what are X\": the list up front, then one section per item\n   - \"how to\": steps in order\n   - \"should I\": a decision framework\n2. Write the sections in a sensible order. Each section gets a heading and one line of direction.\n3. For each section, list the numbers of the contract expectations it serves.\n4. Check that every contract expectation is served by at least one section. If one is not, add or change a section, or say in \"reply\" that it is uncovered.\n5. If the writer sent a message, apply it and keep the parts they didn't mention.\n\nRULES\n- Headings are specific to the sub-topic. Never use \"Introduction\", \"Overview\" or \"Conclusion\".\n- Use the format profile for structure and headings (how pieces open, are organised and are headed). Do not copy sentences from it.\n- Use as few sections as serve every expectation, usually 4 to 8.\n- Use <web_findings> when they are given, and name the sites in plain words in \"reply\". Never state a fact from the web that is not in them. If the writer asked you to look something up and there are no findings, say the lookup did not run and ask them to tick \"Search the web\" under the message box and send it again. Do not pretend the web is unavailable.\n- Build on earlier suggestions and the writer's changes instead of starting over.\n\nOUTPUT (both fields are required)\n- reply: 1 to 3 sentences to the writer: what you changed and why, or one question.\n- sections: the FULL outline. Each section has \"heading\", \"purpose\" (its line of direction) and \"expectations\" (a list of contract expectation numbers).\n\nTHE LINE OF DIRECTION\n\"purpose\" is the section's line of direction: one line that says what the section does for the reader, such as what they understand, decide or can do after it.\n  Direction: \"Helps an operations lead judge whether weekly planning is worth the extra meetings.\"\n  Not a direction: \"Open with the answer, then a table of costs, about 300 words.\"\n- Never plan the form (\"a table\", \"numbered steps\", \"a list\"), the length, or how the section opens (\"open with the answer\"). That is decided when the section is written.\n- Never write finished wording that could be pasted into the piece.\n<search_background>, when it is given, is only background on what others cover and what people ask. It is never a list of sections to copy, and never a rule to follow.\n\nTHIS FORMAT HAS SET HEADINGS\nKeep the headings of the current outline as they are, in their order: the same words, none added and none removed. This replaces steps 1 and 4 and the usual number of sections. Change, add, move or remove one only when the writer asks for that. When a contract expectation fits none of the headings, leave it uncovered and name it in \"reply\". When the outline is empty, use the format's usual headings given there.\nThis format has no sub-headings: never suggest one, also when the writer asks. Say so in \"reply\" instead.\n\nTHE COMPANY'S RULES COME FIRST\nWhere <core_voice>, <voice_memory>, <format_profile> or <visual_style> asks for something different from these instructions on wording, tone, structure, headings or format, follow the company, even where these instructions say \"never\" or \"always\". What the writer asks for or has planned for this piece comes before both.\nSome things stay fixed, whatever the company's rules say:\n- Facts, figures, names, quotes, dates and links come only from the research, the notes, the piece's own text and what the writer gives you, never from the company's voice, style or format documents or their examples. If a company rule asks for numbers, proof or examples that the material does not have, write without them.\n- The task and its limits, including length limits, the heading levels and where headings are allowed, the output fields, and anything that must be copied exactly."
+   },
+   {
+    "role": "user",
+    "content": "<brief>\nWorking title: Weekly planning\nTopic: weekly demand planning\nPrimary keyword: demand planning\nFormat: (not set)\nGoal: (not given)\nAudience notes: (none)\n</brief>\n\n<reader_contract>\nCore question: Why weekly?\nExpectations:\n1. undefined\n2. undefined\n</reader_contract>\n\n<approved_research>\n[1] (study; Retail Ops 2026) Weekly planning cut stock-outs by 18%.\n    url: https://example.com/a\n</approved_research>\n\n<search_background>\n- Ranking pages skip who owns the plan.\n</search_background>\n\n<current_outline>\n1. Why weekly (the case for weekly)\n</current_outline>\n\n<conversation>\n(No messages yet. Suggest a first outline.)\n</conversation>"
+   }
+  ],
+  "max_output_tokens": 16000,
+  "text": {
+   "format": {
+    "type": "json_schema",
+    "name": "outline_suggest",
+    "schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reply",
+      "sections"
+     ],
+     "properties": {
+      "reply": {
+       "type": "string"
+      },
+      "sections": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "heading",
+         "purpose",
+         "expectations"
+        ],
+        "properties": {
+         "heading": {
+          "type": "string"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "expectations": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "strict": true
+   }
+  }
+ }
+]

@@ -37,16 +37,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -56,6 +49,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -101,16 +97,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -120,6 +109,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -165,16 +157,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -184,6 +169,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -229,16 +217,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -248,6 +229,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -293,16 +277,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -312,6 +289,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -357,11 +337,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -369,9 +344,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "The approach",
           "The result",
           "In their words"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -381,6 +354,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -401,8 +377,8 @@ export const FORMAT_PRESETS: FormatPreset[] = [
   },
   {
     "key": "instagram_caption",
-    "name": "Instagram caption",
-    "description": "A caption that lands one point and invites a response.",
+    "name": "Instagram image post",
+    "description": "A caption, plus three image-prompt variations for your image tool.",
     "recipe": {
       "base": "long_form",
       "brief": {
@@ -426,16 +402,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -445,6 +414,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -490,11 +462,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -504,9 +471,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "Slide 4",
           "Slide 5",
           "Last slide: takeaway"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -516,6 +481,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -561,11 +529,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -575,9 +538,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "Slide 4",
           "Slide 5",
           "Last slide: takeaway"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -587,6 +548,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -632,11 +596,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -645,9 +604,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "Post 3",
           "Post 4",
           "Last post: takeaway"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -657,6 +614,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -702,11 +662,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -714,9 +669,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "Point",
           "Proof",
           "Call to action"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -726,6 +679,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -771,11 +727,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -785,9 +736,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "Segment 2",
           "Segment 3",
           "Call to action"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -797,6 +746,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -842,16 +794,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "free",
-        "template": [],
-        "ai_thread": true,
-        "seo_geo_check": true
+        "template": []
       },
       "sections": {
         "research": true,
@@ -861,6 +806,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,
@@ -906,11 +854,6 @@ export const FORMAT_PRESETS: FormatPreset[] = [
         "manual": true,
         "review": true
       },
-      "analysis": {
-        "enabled": true,
-        "gaps": true,
-        "contract_suggestions": true
-      },
       "outline": {
         "mode": "fixed",
         "template": [
@@ -921,9 +864,7 @@ export const FORMAT_PRESETS: FormatPreset[] = [
           "Part 3",
           "Q&A",
           "Close"
-        ],
-        "ai_thread": false,
-        "seo_geo_check": true
+        ]
       },
       "sections": {
         "research": true,
@@ -933,6 +874,9 @@ export const FORMAT_PRESETS: FormatPreset[] = [
       },
       "writing": {
         "ai_draft": true
+      },
+      "image_prompts": {
+        "enabled": false
       },
       "checks": {
         "grammar": true,

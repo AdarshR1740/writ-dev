@@ -2,6 +2,8 @@
 Status: built
 Size: large
 
+> **Changed on 24 Dec 2026** ([outline-redesign](outline-redesign.md)). The benchmark, the outline's conversation setting and the outline's SEO/GEO check were removed, with their settings. So criterion 4 now turns off only section research and the bullet brief, and two messages of criterion 5 are gone: "Beats can't be used with a benchmark." and "Beats can't be used with the outline SEO/GEO check."
+
 ## Goal
 In a short format, the writer agrees the scope and the order of the post before writing it, without the blog-only steps.
 
@@ -85,7 +87,7 @@ These test files are new: `RecipeEditor.test.tsx`, `BeatsStep.test.tsx`, `beats.
 ### Writing step
 19. After confirming, Writing shows the present choice of writing by hand or using AI. There is no prepare screen, no web search and no bullet brief.
     Check: `web/src/components/WritingStep.test.tsx`
-20. The one section uses the full-width page. The panel behind "Show points and sources" shows the beats under "Beats", as name and line, and the piece's approved research.
+20. The one section uses the full-width page. The panel "Points and sources" shows the beats under "Beats", as name and line, and the piece's approved research.
     Check: same file.
 21. AI drafts, AI edits and the checks receive each beat as its name and line. AI drafts and AI edits follow the beats in order, use the piece's approved research, and write no headings and no beat names. The editor offers no heading buttons.
     Check: `prompts.golden.test.ts` and `web/src/lib/headingRule.test.ts`. That the AI obeys: one real draft per format, read by hand.

@@ -73,6 +73,8 @@ body,
 #root {
   height: 100%;
 }
+/* Keeps the scrollbar's space on short pages too, so centred pages do not shift sideways between them. */
+html { scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -155,6 +157,7 @@ a { color: var(--pencil); }
 .field small { color: var(--faint); font-size: 12.5px; }
 
 input[type="text"],
+input[type="search"],
 input[type="email"],
 input[type="password"],
 input[type="url"],
@@ -198,7 +201,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pencil); ou
   font-size: 14px;
 }
 /* Advice and blockers: neutral, so amber keeps meaning "act on this". */
-.notice.info, .notice.quiet { border-left-color: var(--rule-strong); background: var(--sunken); }
+.notice.info { border-left-color: var(--rule-strong); background: var(--sunken); }
 
 .card {
   background: var(--surface);
@@ -294,10 +297,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pencil); ou
 .sidebar-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rule); display: grid; gap: 6px; font-size: 13px; }
 
 .main { padding: 28px 36px 80px; min-width: 0; }
-/* Pages start beside the sidebar. Only a piece is centred, so a wide screen has even space on both sides of it. */
-.page { max-width: 1080px; display: grid; gap: 28px; }
-.piece-page { gap: 16px; margin: 0 auto; }
-.page-narrow { max-width: 720px; }
+/* Every page is centred at one width, so a wide screen has even space on both sides and the left edge stays put between pages. */
+.page { max-width: 1080px; margin: 0 auto; display: grid; gap: 28px; }
+.piece-page { gap: 16px; }
+/* Lists and tables use the whole width. Running text and forms stop at a readable line. */
+.page-text :is(p:not(.notice), .lede, .field, textarea, form) { max-width: 720px; }
+/* A new client owner sees the Client page inside the narrow sign-in box, before there is a sidebar. */
+.auth-box .page { margin: 0; gap: 14px; }
 
 .page-head { display: grid; gap: 6px; }
 .page-head h1 { font-size: 24px; }
@@ -321,7 +327,6 @@ details.notes-strip[open] summary { margin-bottom: 6px; }
 }
 .rail-link:hover { background: var(--sunken); color: var(--ink); }
 .rail-link.active { background: var(--pencil-soft); color: var(--pencil); }
-.rail-link.rail-primary { color: var(--pencil); }
 .rail-link:focus-visible { outline: 2px solid var(--pencil); outline-offset: 1px; }
 .rail-small { width: 28px; height: 28px; border: 1px solid var(--rule); border-radius: var(--radius); }
 .rail-badge { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--flag); }
@@ -333,7 +338,8 @@ details.notes-strip[open] summary { margin-bottom: 6px; }
 .mobile-bar { display: none; }
 
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
+  /* The top bar keeps its own height; the page takes the rest. */
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
@@ -435,29 +441,12 @@ details.notes-strip[open] summary { margin-bottom: 6px; }
 .search-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
 .search-bar > .stack { flex: 1; min-width: 220px; }
 .refs { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.ref-link { background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 999px; padding: 1px 9px; font: 500 12px var(--font-ui); color: var(--ink); text-decoration: none; cursor: pointer; }
-.ref-link:hover { border-color: var(--pencil); color: var(--pencil); }
 .refs > .faint { border: 1px solid var(--rule); border-radius: 999px; padding: 1px 9px; font: 500 12px var(--font-ui); }
-.finding-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.finding { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
-.finding p { margin: 0; }
-.finding.is-ignored { opacity: 0.65; }
-.finding-actions { gap: 8px; }
 .applying { display: grid; justify-items: center; gap: 8px; padding: 28px 12px; text-align: center; }
 .applying-ring { position: relative; width: 64px; height: 64px; border-radius: 50%; border: 5px solid var(--rule); border-top-color: var(--pencil); animation: applying-spin 0.9s linear infinite; }
 .applying-ring span { position: absolute; inset: 16px; border-radius: 50%; background: var(--pencil); opacity: 0.85; animation: applying-pulse 1.8s ease-in-out infinite; }
 @keyframes applying-spin { to { transform: rotate(360deg); } }
 @keyframes applying-pulse { 0%, 100% { transform: scale(0.7); opacity: 0.4; } 50% { transform: scale(1); opacity: 0.9; } }
-.proposal.is-off { opacity: 0.6; }
-.proposal-title { font-weight: 600; }
-.proposal-title.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.proposal-why { padding-top: 2px; }
-.apply-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; margin-top: 4px; background: var(--surface); border-top: 1px solid var(--rule); }
-.finalize-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
-.modal-footer { position: sticky; bottom: -1px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0 2px; background: var(--surface); border-top: 1px solid var(--rule); }
-.finding-top { gap: 8px; align-items: center; flex-wrap: nowrap; }
-.fix-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.fix-bar > p { margin: 0; flex: 1 1 auto; min-width: 0; }
 .claim.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rail h3 { font: 600 12px var(--font-ui); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 @media (max-width: 1100px) { .signoff-bench.is-done > .rail { order: -1; } }
@@ -778,9 +767,6 @@ blockquote.quote {
 
 /* ---------- outline & writing ---------- */
 
-.outline-list li { row-gap: 6px; }
-.outline-list .heading-input { font: 600 16px var(--font-doc); }
-.owed { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -797,31 +783,7 @@ blockquote.quote {
 .chip.on { background: var(--pencil-soft); border-color: var(--pencil); color: var(--pencil); }
 .chip:focus-within { outline: 2px solid var(--pencil); outline-offset: 2px; }
 
-.analysis ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; }
-.analysis h3 { font: 600 13px var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 
-.writing { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
-@media (max-width: 1100px) { .writing { grid-template-columns: 1fr; } }
-.section-nav { display: grid; gap: 2px; position: sticky; top: 16px; }
-@media (max-width: 1100px) { .section-nav { position: static; } }
-.section-link {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  text-align: left;
-  border: 0;
-  background: none;
-  padding: 8px 10px;
-  border-radius: 6px;
-  font: 14px var(--font-ui);
-  color: var(--muted);
-  cursor: pointer;
-}
-.section-link .dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; border: 1.5px solid var(--rule-strong); flex: none; }
-.section-link .dot.done { background: var(--ins-ink); border-color: var(--ins-ink); }
-.section-link .dot.pending { background: var(--pencil); border-color: var(--pencil); }
-.section-link:hover { background: var(--sunken); color: var(--ink); }
-.section-link.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 ul.owes { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
 
 ul.brief-edit { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -830,31 +792,22 @@ ul.brief-edit input { flex: 1; }
 .refs { display: flex; gap: 3px; }
 ul.brief-view { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 ul.brief-view li { display: flex; gap: 4px; flex-wrap: wrap; align-items: baseline; padding: 6px 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; }
-ul.brief-view a.tag { text-decoration: none; }
-.brief-rail { position: static; }
-@media (max-width: 1100px) { .brief-rail { position: static; max-height: none; } }
 ol.item-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: item; }
 ol.item-list li { counter-increment: item; display: grid; grid-template-columns: 26px 1fr; column-gap: 6px; row-gap: 2px; }
 ol.item-list li::before { content: "[" counter(item) "]"; font: 500 12px var(--font-mono); color: var(--faint); padding-top: 2px; }
 ol.item-list li > * { grid-column: 2; }
-ol.item-list li:target { background: var(--pencil-soft); border-radius: 4px; }
+ol.item-list li:focus { background: var(--pencil-soft); border-radius: 4px; outline: none; }
 
 textarea.writer { min-height: 460px; }
-.checks { display: grid; gap: 12px; }
-.check { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; }
-ul.fixes, ul.flags { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.fixes li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; background: var(--sunken); border-radius: 6px; }
 ul.fixes li .faint { grid-column: 1; }
 ul.fixes li .row { grid-column: 2; grid-row: 1 / span 2; }
 ul.fixes del { background: var(--del-bg); color: var(--del-ink); }
 ul.fixes ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; }
-ul.flags li { display: grid; gap: 4px; padding: 8px 10px; border-left: 3px solid var(--flag); background: var(--flag-soft); border-radius: 0 6px 6px 0; }
-ul.flags q { font: 14px/1.5 var(--font-doc); }
 .ok-text { color: var(--ins-ink); }
 .check-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .check-head strong { font-size: 15px; }
-a.flag-jump { text-decoration: none; }
-a.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
 
 ul.contract-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 ul.contract-results li { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: start; padding: 10px 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; font-size: 14px; }
@@ -875,16 +828,12 @@ ul.memory li { display: flex; gap: 8px; align-items: center; padding: 12px 14px;
 .number-label { display: flex; align-items: center; gap: 8px; }
 .number-label input { width: 72px; padding: 4px 8px; }
 .recipe-control.has-issue { border-left: 2px solid var(--danger); padding-left: 8px; }
-.writing.single { grid-template-columns: 1fr; }
-/* The text keeps a readable line length on the full-width page. Padding, not a width, so a click beside the text still lands in it. */
-.writing.single .rich-body .ProseMirror { padding-right: max(20px, calc(100% - 820px)); }
 .check-label { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
 .check-label input[type="checkbox"] { margin-top: 3px; }
 
 /* ---------- history & repurposing ---------- */
 .lineage { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
 .lineage a.tag { text-decoration: none; }
-.notice.quiet { border-left-color: var(--rule-strong); background: var(--sunken); }
 ul.carry-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
 label.choice { display: grid; gap: 4px; cursor: pointer; }
 label.choice input { position: absolute; opacity: 0; pointer-events: none; }
@@ -911,8 +860,6 @@ table.history a.tag { text-decoration: none; }
   .stage { white-space: nowrap; }
 }
 
-/* "Write" is where most of the work happens: the one tinted nav item. */
-.nav-link.nav-primary { color: var(--pencil); font-weight: 600; }
 .nav-icon { width: 7px; display: inline-flex; justify-content: center; font-size: 13px; }
 
 /* Piece list: search, filters and format groups. */
@@ -1061,41 +1008,27 @@ textarea.prompt-edit {
 .step-nav .btn { text-decoration: none; }
 
 ol.how-steps { list-style: none; counter-reset: step; display: grid; gap: 8px; padding: 0; margin: 0; }
-ol.how-steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 14px; color: var(--muted); }
-ol.how-steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--rule-strong); font-size: 12px; font-weight: 600; color: var(--muted); }
+/* Not a grid: the bold words and the plain text after them must stay one line of text. */
+ol.how-steps li { counter-increment: step; position: relative; padding: 1px 0 1px 38px; min-height: 24px; font-size: 14px; color: var(--muted); }
+ol.how-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--rule-strong); font-size: 12px; font-weight: 600; color: var(--muted); }
 ol.how-steps li.now { color: var(--ink); }
 ol.how-steps li.now::before { background: var(--pencil); border-color: var(--pencil); color: #fff; }
 ol.how-steps li.done::before { content: "✓"; background: var(--ok-soft, #ddf3e6); border-color: transparent; color: var(--ok, #145c38); }
 button.card.pick.picked { border-color: var(--pencil); box-shadow: inset 0 0 0 1px var(--pencil); }
 
-/* A check's state against the text as it is now: a tick only while the text hasn't changed since. */
-.check-state { font-size: 13px; color: var(--faint, #6b6b6b); margin-left: auto; }
-.check-state.current { color: var(--ins-ink); font-weight: 600; }
-.check-state.stale { color: var(--flag); }
+/* Why a tool can't be used yet. */
+.check-state { font-size: 13px; color: var(--muted); }
 .notice.ok-notice { background: var(--ins-bg); color: var(--ins-ink); border-color: transparent; align-items: center; }
 
-/* Planned blocks under an outline heading */
-details.structure { border-top: 1px dashed var(--rule); padding-top: 6px; }
-details.structure > summary { cursor: pointer; color: var(--muted); }
-ol.structure-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-ol.structure-list li { display: grid; grid-template-columns: 11rem 1fr auto; gap: 6px; align-items: center; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
-ol.structure-list li:last-child { border-bottom: 0; }
-ol.structure-list li > .fp { grid-column: 1; grid-row: 1; }
-.fp-compact .fp-button { padding: 6px 10px; font-size: 13.5px; font-weight: 500; }
-.fp-compact .fp-name { font-weight: 500; }
-.fp-desc { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
-ol.structure-list li > textarea.block-note { grid-column: 1 / -1; grid-row: 2; min-height: 0; width: 100%; resize: vertical; font: 14.5px/1.5 var(--font-ui); field-sizing: content; }
-ol.structure-list li > .block-controls { grid-column: 3; grid-row: 1; }
-/* Outline sections as cards; their sub-sections are quieter and indented. */
-/* Writing: a section's talking points beside the editor (a wider rail), and the run that prepares the sections. */
-.workbench:has(.points-list) { grid-template-columns: minmax(0, 1fr) 400px; }
-@media (max-width: 1100px) { .workbench:has(.points-list) { grid-template-columns: 1fr; } }
+/* Writing: a section's talking points, and the run that prepares the sections. */
 ol.points-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: pt; }
 ol.points-list > li { counter-increment: pt; display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
 ol.points-list > li > strong::before { content: counter(pt) ". "; color: var(--faint); font-weight: 500; }
 ol.points-list p { margin: 0; }
 .points-evidence { padding-left: 10px; border-left: 2px solid var(--rule-strong); color: var(--ink); }
-.points-evidence .tag { margin-left: 4px; text-decoration: none; }
+.source-ref { padding: 0 2px; border: 0; background: none; color: var(--pencil); font: 500 12px var(--font-mono); cursor: pointer; }
+.source-ref:hover { text-decoration: underline; }
+@media (pointer: coarse) { .source-ref { min-width: 32px; min-height: 32px; } }
 .points-titles { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .points-titles li { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .points-extra { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -1106,10 +1039,6 @@ ol.points-list p { margin: 0; }
 .revise-scope input { width: auto; margin: 3px 0 0; }
 /* Writing: a word-processor-style editor. The section's own H2 sits above it; the text keeps headings, lists, tables,
    bold, italic and links as they will look. */
-.section-h2 { display: flex; align-items: center; gap: 10px; padding: 16px 20px 2px; }
-.section-h2-tag { font: 600 11px var(--font-mono); color: var(--faint); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 5px; flex: none; }
-.section-h2 input { flex: 1; min-width: 0; font: 700 24px/1.25 var(--font-doc); border: 1px solid transparent; background: transparent; padding: 6px 8px; border-radius: 6px; }
-.section-h2 input:hover:not(:read-only) { border-color: var(--rule); }
 /* The toolbar, with the find and replace box under it, stays in view while the text scrolls. */
 .rich-top { position: sticky; top: 0; z-index: 3; }
 .rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 14px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--surface); }
@@ -1137,6 +1066,12 @@ ol.points-list p { margin: 0; }
 .rich-find label > span { width: 92px; }
 .rich-find input { width: 200px; padding: 5px 10px; }
 .rich-find-count { min-width: 72px; color: var(--muted); }
+/* Passages that the checks found. The kinds differ in shape, not only in colour. Each uses another property, so that two on the
+   same words both show: the editor then puts both classes on one element. */
+.flag-mark.grammar { text-decoration: underline wavy var(--del-ink) 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.flag-mark.fact { box-shadow: 0 2px 0 var(--flag); }
+.flag-mark.prose { border-bottom: 2px dotted var(--pencil); }
+.flag-mark.shown { background: var(--flag-soft); }
 .find-match { background: var(--flag-soft); box-shadow: 0 1px 0 var(--flag); }
 .find-match.current { outline: 2px solid var(--flag); border-radius: 2px; }
 .more-menu-list.rich-table-menu { right: auto; min-width: 0; width: max-content; padding: 10px; gap: 6px; text-align: center; }
@@ -1185,17 +1120,8 @@ ol.points-list p { margin: 0; }
 :is(.rich-body .ProseMirror, .linked-text) li > * + p { margin-top: 0.6em; }
 :is(.rich-body .ProseMirror, .linked-text) blockquote { margin: 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--rule-strong); color: var(--muted); }
 :is(.rich-body .ProseMirror, .linked-text) blockquote > :not(h2, h3, h4, h5) + :not(h2, h3, h4, h5) { margin-top: 0.9em; }
-.source-links { border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); padding: 12px 16px; display: grid; gap: 8px; }
-.source-links > summary { cursor: pointer; }
 .source-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .source-links li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--rule); }
-.owes-details > summary { cursor: pointer; }
-.owes-details[open] > summary { margin-bottom: 6px; }
-.start-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 720px) { .start-choices { grid-template-columns: 1fr; } }
-.start-choice { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
-.start-choice .btn { justify-self: start; }
-.start-choice p { margin: 0; }
 .full-draft { padding: 28px 32px; }
 .full-draft h1 { font: 700 26px var(--font-doc); margin: 0; }
 .full-draft h2 { font: 600 19px var(--font-doc); margin: 0; }
@@ -1208,30 +1134,6 @@ ol.points-list p { margin: 0; }
 .prepare-steps li.doing .prepare-mark { color: var(--pencil); }
 /* A toolbar in a document header wraps under the title on a narrow screen instead of squeezing the buttons. */
 .doc-surface header { flex-wrap: wrap; row-gap: 8px; }
-.title-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
-@media (max-width: 720px) { .title-fields { grid-template-columns: 1fr; } }
-.outline-list { gap: 24px; }
-.outline-card { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--surface); min-width: 0; }
-.section-head { display: flex; align-items: center; gap: 12px; }
-.section-head .heading-input { flex: 1 1 auto; min-width: 0; }
-/* The heading and the purpose read as text until you point at them; the card is the only frame. */
-.outline-card .heading-input, .outline-card .purpose-input { border-color: transparent; background: transparent; padding-left: 4px; padding-right: 4px; }
-.outline-card .heading-input:hover, .outline-card .purpose-input:hover:not(:disabled) { border-color: var(--rule); }
-.outline-card textarea.purpose-input { min-height: 0; resize: none; font: 15px/1.55 var(--font-doc); field-sizing: content; width: 100%; }
-.outline-card .owed { gap: 8px; }
-.outline-card .chip:not(.on) { background: transparent; border-color: var(--rule); color: var(--muted); }
-.outline-card details.structure { border-top: 1px solid var(--rule); padding-top: 14px; }
-.outline-card details.structure > summary { display: flex; gap: 8px; align-items: baseline; min-width: 0; cursor: pointer; list-style: none; }
-.outline-card details.structure > summary::-webkit-details-marker { display: none; }
-.outline-card details.structure > summary::before { content: "▸"; flex: 0 0 auto; color: var(--muted); font-size: 12px; }
-.outline-card details.structure[open] > summary::before { content: "▾"; }
-.outline-card details.structure[open] > summary { margin-bottom: 4px; }
-.outline-card .structure-title { font-weight: 600; flex: 0 0 auto; color: var(--ink); }
-.outline-card details.structure > summary .clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.outline-card ol.structure-list { margin-left: 12px; padding-left: 12px; border-left: 2px solid var(--rule); }
-.outline-card ol.structure-list li { border-bottom: 0; padding-bottom: 4px; }
-.outline-card ol.structure-list li > textarea.block-note { font-size: 13.5px; background: var(--paper, transparent); }
-@media (max-width: 720px) { ol.structure-list li { grid-template-columns: 1fr auto; } ol.structure-list li > .block-controls { grid-column: 2; } }
 
 /* Write: one search box, an In progress / Done switch, and the rest behind "Filters" */
 .list-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
@@ -1307,28 +1209,9 @@ ol.points-list p { margin: 0; }
 .rich p { margin: 0; }
 .chat-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 
-/* Sub-headings (H3): a smaller card under its main heading, joined to it by a line. */
-.outline-list li.outline-sub { margin-left: 30px; margin-top: -12px; position: relative; }
-.outline-list li.outline-sub::before { content: ""; position: absolute; left: -18px; top: -14px; height: 36px; width: 12px; border-left: 2px solid var(--rule-strong); border-bottom: 2px solid var(--rule-strong); border-bottom-left-radius: 8px; }
-.outline-card.sub { padding: 12px 16px; gap: 10px; border-color: var(--rule); }
-.outline-card.sub .heading-input { font-size: 15px; }
-.level-tag { font: 600 11px var(--font-mono); color: var(--muted); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 2px 6px; flex: none; }
-.depth-pick { display: flex; align-items: center; gap: 8px; }
-.depth-pick select { width: auto; min-width: 0; }
-.section-link.is-sub { margin-left: 18px; }
-
-/* ---------- Writing page: editor sized to its text, action bar, compact checks ---------- */
+/* ---------- Writing page: editor sized to its text, action bar ---------- */
 .doc-surface.fit .rich-body .ProseMirror { min-height: 160px; }
 .writer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--sunken); border-radius: 0 0 8px 8px; }
-.check-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.check-rows > li { padding: 10px 0; min-height: 52px; display: grid; align-content: center; }
-.check-rows > li + li { border-top: 1px solid var(--rule); }
-.check-rows > li:first-child { padding-top: 0; }
-.check-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
-@media (max-width: 560px) { .check-row { grid-template-columns: 1fr auto; } .check-row .check-state { grid-column: 1 / -1; grid-row: 2; } }
-.check-row strong { font-size: 15px; }
-.check-row .check-state { margin-left: 0; flex: 1; min-width: 0; }
-.check-rows ul.fixes, .check-rows ul.flags, .check-rows ul.contract-results { margin-top: 8px; }
 .write-like-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
 .write-like-controls select { width: 100%; max-width: 20rem; height: 28px; min-height: 0; padding: 0 28px 0 10px; font-size: 13px; }
 .write-like-run { justify-self: end; }
@@ -1337,15 +1220,9 @@ ol.points-list p { margin: 0; }
 .check-note { margin: 6px 0 0; }
 .voice-proposal { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; background: var(--sunken); border-radius: 6px; }
 .voice-proposal ul.fixes li { background: var(--surface); }
-.check-row.write-like { grid-template-columns: 11rem minmax(0, 1fr); }
-.check-row.write-like .check-state { grid-column: 2; }
-.check-row.polish { grid-template-columns: 11rem minmax(0, 1fr); }
-.check-intro { margin: 0 0 10px; }
 @media (pointer: coarse) { .write-like-controls select { height: 44px; } }
-.check-row.polish > .row { justify-content: flex-end; }
 
-/* ---------- writing page: progress, "…" menu, section header ---------- */
-.section-progress { margin: 0 0 6px; padding: 0 10px; }
+/* ---------- menus ---------- */
 .more-menu { position: relative; display: inline-flex; }
 .more-menu-list {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 150px;
@@ -1353,21 +1230,10 @@ ol.points-list p { margin: 0; }
   border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 .more-menu-list .btn { justify-content: flex-start; width: 100%; }
+.more-menu-list.left { right: auto; left: 0; }
 .page-head .more-menu > .btn { border: 1px solid var(--rule-strong); background: var(--surface); }
-.gate.page-head { display: grid; gap: 6px; align-items: start; }
 
-/* The writing workbench: stack the points rail under the editor (the page is only 1080px wide, beside the section list), so the editor never gets squeezed. */
-.workbench:not(.no-rail):has(.writer-bar) { grid-template-columns: minmax(0, 1fr); }
 .doc-surface header .more-menu > .btn { min-width: 32px; border: 1px solid var(--rule-strong); }
-
-/* A bar pinned to the top of the Writing page: progress and the way on to sign-off. */
-.writing-wrap { display: grid; gap: 16px; }
-.writing-bar {
-  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
-  background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--pencil); border-radius: 0 8px 8px 0;
-}
-.writing-wrap .rich-top { top: 56px; }
-.writing-wrap .section-nav { top: 72px; }
 
 /* Text for screen readers only. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -1391,14 +1257,26 @@ ol.points-list p { margin: 0; }
 .legal-links a { color: inherit; }
 
 /* ---------- Scope: plain text once confirmed, one row per point while editing ---------- */
-.scope-part { padding: 18px 20px; }
+.scope-part { padding: 16px; }
 .scope-part + .scope-part { border-top: 1px solid var(--rule); }
 .scope-label { margin: 0; font: 600 12px var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-p.scope-question { margin: 8px 0 0; }
-.scope-question, .field textarea.scope-question { font: 17px/1.5 var(--font-doc); color: var(--ink); }
+/* A label beside its text when there is room for both, above it when there is not. The row wraps by itself, so there is no screen size to set. */
+.scope-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 24px; }
+.scope-row > :first-child { flex: 1 1 170px; }
+.scope-row > :last-child { flex: 999 1 460px; min-width: 0; }
+.scope-row .scope-label { line-height: 24px; }
+/* While editing, the label lines up with the text inside the box: 8px padding and a 1px border. */
+.scope-row:has(textarea) > :first-child { padding-top: 9px; }
+.scope-side { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+p.scope-question { margin: 0; }
+.scope-question, .scope-row textarea.scope-question { font: 17px/1.5 var(--font-doc); color: var(--ink); }
 .scope-points, .scope-edit { margin: 0; padding: 0; list-style: none; }
 .scope-points { margin-top: 6px; }
 .scope-points > li { display: flex; gap: 12px; padding: 11px 0; font: 16px/1.5 var(--font-doc); }
+.scope-row .scope-points { margin-top: 0; }
+.scope-row .scope-points > li:first-child { padding-top: 0; }
+.scope-row .scope-points > li:last-child { padding-bottom: 0; }
+.scope-row .scope-points .scope-n { width: 14px; text-align: left; }
 .scope-points > li + li { border-top: 1px solid var(--rule); }
 .scope-points > li > span:last-child { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; }
 .scope-n { flex: none; width: 18px; text-align: right; font: 500 13px/24px var(--font-mono); color: var(--muted); }
@@ -1412,3 +1290,209 @@ p.scope-question { margin: 8px 0 0; }
 .beat-name { flex: none; width: 160px; display: grid; gap: 4px; }
 .beats-edit .scope-grip { padding-top: 10px; }
 .scope-remove { flex: none; font-size: 18px; line-height: 1; }
+
+/* ---------- Outline: one line per section, edited in place ---------- */
+/* The open row shows where the focus is, so the card needs no ring of its own. */
+.outline-page:focus-within { outline: none; }
+.outline-page { min-width: 0; }
+.outline-banners { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+.outline-first { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px; }
+.outline-rows { list-style: none; margin: 0; padding: 0; }
+.outline-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px 13px; border-bottom: 1px solid var(--rule); }
+.outline-row.dragging { opacity: 0.5; }
+.outline-row.open { background: color-mix(in srgb, var(--pencil-soft) 35%, var(--surface)); box-shadow: inset 3px 0 0 var(--pencil); }
+/* A sub-heading sits under its section, with a line down its left side and no rule between them. */
+.outline-row:has(+ .outline-row.sub) { border-bottom: 0; }
+.outline-row.sub { margin-left: 62px; padding: 6px 16px 10px 12px; border-left: 2px solid var(--rule); }
+.outline-row .scope-grip { padding: 3px 2px; line-height: 22px; }
+.outline-n { flex: none; width: 18px; text-align: right; font: 500 13px/28px var(--font-mono); color: var(--muted); }
+.outline-row.open .outline-n { color: var(--pencil); }
+.outline-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.outline-text { display: grid; gap: 2px; width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+button.outline-text { cursor: text; border-radius: 4px; }
+button.outline-text:hover .outline-heading { color: var(--pencil); }
+.outline-heading, input[type="text"].outline-heading { font: 600 16px/1.5 var(--font-doc); }
+.outline-direction, textarea.outline-direction { font: 15px/1.5 var(--font-doc); }
+span.outline-direction { color: var(--muted); }
+.outline-row.sub .outline-heading { font-size: 15px; }
+textarea.outline-direction { min-height: 0; padding: 7px 10px; resize: none; }
+.outline-covers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--muted); }
+.outline-point { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 10px; border-radius: 12px; background: var(--sunken); color: var(--ink); overflow-wrap: anywhere; }
+/* Points can be whole sentences. A closed row shows the start of each on one line, so the outline can be read at a glance. */
+.outline-row:not(.open) .outline-point { display: block; max-width: min(100%, 22em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline-row.open .outline-point { border: 1px solid var(--rule-strong); background: var(--surface); }
+.outline-point button { flex: none; width: 24px; height: 24px; margin: -2px -8px -2px 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font: 16px/1 var(--font-ui); cursor: pointer; }
+.outline-point button:hover { color: var(--ink); background: var(--sunken); }
+/* These menus list headings and points, which can be long. */
+.outline-covers .more-menu-list, .outline-coverage .more-menu-list { width: max-content; max-width: min(420px, 70vw); max-height: 300px; overflow-y: auto; }
+.outline-covers .more-menu-list .btn, .outline-coverage .more-menu-list .btn { height: auto; min-height: 28px; padding: 5px 8px; white-space: normal; text-align: left; }
+.outline-add { padding: 12px 16px; }
+.outline-coverage { padding: 14px 16px 10px; border-top: 1px solid var(--rule); scroll-margin-bottom: 64px; }
+.outline-coverage h3 { margin: 0 0 6px; font: 600 13px var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.outline-coverage ul { list-style: none; margin: 0; padding: 0; }
+.outline-coverage li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; margin: 0 -10px; border-radius: 6px; }
+.outline-coverage li.missing { background: var(--flag-soft); }
+.outline-coverage-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mark { flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--font-ui); background: var(--surface); color: var(--flag); }
+.mark.ok { background: var(--ins-bg); color: var(--ins-ink); }
+.outline-bar { position: sticky; bottom: 0; z-index: 5; }
+@media (max-width: 720px) { .outline-row.sub { margin-left: 24px; } }
+@media (pointer: coarse) { .outline-point button { width: 44px; height: 44px; margin: -10px -12px -10px 0; } }
+
+/* The title and keyword in the page header: text with a button, or a text box in the same place. */
+.edit-in-place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.edit-in-place > input[type="text"] { flex: 1 1 320px; min-width: 0; max-width: 640px; height: 28px; padding: 2px 8px; }
+.edit-in-place > .error { flex-basis: 100%; margin: 0; }
+.edit-title { flex: 1; min-height: 34px; }
+.edit-title h1 { min-width: 0; overflow-wrap: anywhere; }
+.edit-title > input[type="text"] { max-width: none; height: 34px; font: 600 20px/1.3 var(--font-ui); }
+.keyword-button { max-width: 100%; height: auto; min-height: 28px; white-space: normal; text-align: left; }
+.keyword-button strong { font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- Outline: the alignment check, a strip above the outline ---------- */
+.align-check { min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px 10px 16px; font-size: 14px; }
+.align-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.align-head > [role="status"] { min-width: 0; }
+.align-verdict { font-weight: 600; }
+.align-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.align-dot.ok { background: var(--ins-ink); }
+.align-dot.warn { background: var(--flag); }
+.align-ring { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--pencil); animation: applying-spin 0.9s linear infinite; }
+.align-note { margin: 6px 0 0 18px; }
+.align-body { margin: 8px 0 4px 18px; }
+.align-body ul { list-style: none; margin: 0; padding: 0; }
+.align-body li { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; line-height: 28px; }
+.align-body li .mark { margin-top: 5px; }
+.align-body p { margin: 8px 0 0; }
+.align-text { flex: 1; min-width: 0; padding: 3px 0; line-height: 22px; overflow-wrap: anywhere; }
+.align-text strong { font-weight: 600; }
+.mark.warn { background: var(--flag-soft); }
+
+/* ---------- Writing: the section list, the editor and what is under it ---------- */
+.writing-wrap { display: grid; gap: 16px; }
+/* The editor's toolbar has the top of the window here, so the step tabs and the bar of a narrow window scroll away. */
+.main:has(.writing) .stages, .shell:has(.writing) .mobile-bar { position: static; }
+.writing { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; }
+.writing.folded { grid-template-columns: 46px minmax(0, 1fr); }
+.writing.single { grid-template-columns: minmax(0, 1fr); }
+.writing-main { display: grid; gap: 16px; min-width: 0; }
+.writing-main .stack-lg { gap: 12px; min-width: 0; }
+.writing-done { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--ins-ink); border-radius: 8px; }
+
+.sections { position: sticky; top: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 32px); min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.sections-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--rule); }
+.sections-head > .btn { margin-left: auto; }
+.sections-progress { flex: none; height: 3px; margin-top: -1px; background: var(--rule); }
+.sections-progress > span { display: block; height: 100%; background: var(--ins-ink); }
+.sections-rows { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.sections-rows > .sub { margin-left: 20px; }
+.sections-rows button { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 14px/1.35 var(--font-ui); text-align: left; cursor: pointer; }
+.sections-rows button:hover:not(:disabled) { background: var(--sunken); color: var(--ink); }
+.sections-rows button:focus-visible { outline-offset: -2px; }
+.sections-rows button:disabled { cursor: default; }
+.sections-rows button[aria-current] { background: var(--pencil-soft); color: var(--ink); font-weight: 600; }
+.sections-text { min-width: 0; overflow-wrap: anywhere; }
+.sections-look { display: block; color: var(--flag); font-size: 13px; font-weight: 500; }
+.sections-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding: 7px 14px; border-top: 1px solid var(--rule); font-size: 13px; }
+.sections-foot .link-button[aria-current] { text-decoration: underline; }
+.sections.folded .sections-head { justify-content: center; padding: 8px 0; }
+.sections.folded .sections-head > .btn { margin: 0; }
+.sections.folded .sections-rows > .sub { margin-left: 0; }
+.sections.folded .sections-rows button { justify-content: center; padding: 8px 0; }
+.section-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font: 700 11px var(--font-ui); }
+.section-mark.written { background: var(--ins-bg); color: var(--ins-ink); }
+.section-mark.look { background: var(--flag-soft); color: var(--flag); }
+.section-mark.empty { border: 1.5px solid var(--field-border); }
+.section-mark.ready { border: 1.5px solid var(--pencil); background: radial-gradient(circle, var(--pencil) 0 3px, transparent 3.6px); }
+.sections.folded .sub .section-mark { transform: scale(0.8); }
+
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--rule); scroll-margin-top: 16px; }
+.section-head:focus { outline: none; }
+.section-head:focus-visible { outline: 2px solid var(--pencil); outline-offset: -2px; border-radius: 8px 8px 0 0; }
+.section-head .more-menu > .btn { min-width: 32px; border: 1px solid var(--rule-strong); }
+.section-arrows { display: inline-flex; gap: 4px; }
+.btn-square { width: 28px; padding: 0; justify-content: center; font-size: 16px; line-height: 1; }
+.btn.on { background: var(--pencil-soft); border-color: var(--pencil); color: var(--pencil); }
+button.flag-jump { border: 0; cursor: pointer; }
+button.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
+.section-title { display: grid; gap: 4px; padding: 16px 20px 14px; }
+.section-title h2 { font: 700 24px/1.25 var(--font-doc); overflow-wrap: anywhere; }
+.section-title textarea { min-height: 0; margin: -6px -9px 0; width: calc(100% + 18px); max-width: none; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; resize: none; overflow: hidden; font: 700 24px/1.25 var(--font-doc); }
+.section-title textarea:hover:not(:read-only) { border-color: var(--rule); }
+.section-aim { display: grid; gap: 2px; justify-items: start; color: var(--muted); font-size: 15px; }
+.section-aim p { margin: 0; overflow-wrap: anywhere; }
+.writer-note { padding: 14px 20px; border-bottom: 1px solid var(--rule); }
+.writer .rich { gap: 0; }
+.writer-foot { position: sticky; bottom: 0; z-index: 3; background: var(--surface); border-radius: 0 0 8px 8px; }
+.writer-foot > .error { margin: 0; padding: 10px 16px; border-top: 1px solid var(--rule); }
+.scroll-stop { scroll-margin-top: 16px; }
+/* One text on the whole page: its lines keep a readable length. Padding, not a width, so a click beside the text still lands in it. */
+.writing.single .rich-body .ProseMirror { padding-right: max(20px, calc(100% - 740px)); }
+.writing.single .section-title > * { max-width: 738px; }
+/* The whole toolbar on one line beside the section list. */
+.writer .rich-sep { margin: 0 2px; }
+.writer .rich-style-button { min-width: 106px; }
+/* The points and sources: beside the text, or under it when both do not fit (see lib/useSize.ts). */
+.writer-page { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.writer-page.beside { grid-template-columns: minmax(0, 1fr) clamp(280px, 36%, 360px); grid-template-rows: auto 1fr; }
+.writer-page.beside > .panel { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; max-height: calc(100vh - 32px); }
+.writer-under { display: grid; gap: 12px; min-width: 0; }
+.writer-under:empty { display: none; }
+.panel { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.panel-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; border-bottom: 1px solid var(--rule); }
+.panel-head .tabs { flex: 1; border: 0; }
+.panel-head .btn { margin-bottom: 6px; }
+.panel-body { display: grid; align-content: start; gap: 14px; min-height: 0; padding: 14px; overflow-y: auto; font-size: 14px; }
+.panel-body:focus-visible { outline: 2px solid var(--pencil); outline-offset: -2px; border-radius: 0 0 8px 8px; }
+.panel-body h3 { font: 600 13px var(--font-ui); color: var(--muted); }
+.panel-body ol.points-list > li { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.panel-body ol.points-list > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.panel-owed { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+/* Too narrow for the list and the text side by side: the list goes above it. */
+.writing.narrow { grid-template-columns: minmax(0, 1fr); }
+.writing.narrow .sections { position: static; max-height: 320px; }
+.writing.narrow .sections.folded { flex-direction: row; align-items: center; padding: 0 8px; }
+.writing.narrow .sections.folded .sections-head { border: 0; }
+.writing.narrow .sections.folded .sections-rows { display: flex; flex-wrap: wrap; }
+.writing.narrow .sections.folded .sections-rows button { width: 32px; }
+
+/* The checks, and the closed cards under them. */
+.checks, .fold-card { min-width: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+.checks { display: grid; }
+.checks-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; }
+.checks-fold { padding: 4px 0; border: 0; background: none; color: var(--ink); font: 600 15px var(--font-ui); cursor: pointer; }
+.checks-fold > span { display: inline-block; width: 14px; }
+.checks-body { padding: 0 16px 14px; }
+.check-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.check-label-button { padding: 5px 11px; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--surface); color: var(--muted); font: 500 13px var(--font-ui); cursor: pointer; }
+.check-label-button:hover { background: var(--sunken); }
+.check-label-button.fine { color: var(--ins-ink); }
+.check-label-button.look { border-color: transparent; background: var(--flag-soft); color: var(--flag); }
+.check-label-button[aria-expanded="true"] { border-color: var(--pencil); box-shadow: 0 0 0 1px var(--pencil); }
+@media (pointer: coarse) { .check-label-button, .checks-fold { min-height: 44px; } }
+.check-details:not([hidden]) { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.check-details p { margin: 0; }
+.checks > .error, .checks > .notice { margin: 0 16px 14px; }
+.check-flags { list-style: none; margin: 0; padding: 0; display: grid; }
+.check-flags > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0; }
+.check-flags > li + li { border-top: 1px solid var(--rule); }
+.check-flags > li:first-child { padding-top: 0; }
+.check-flags > li:last-child { padding-bottom: 0; }
+.check-flags > li > .row { margin-left: auto; }
+.check-gone { display: block; font-weight: 500; color: var(--flag); }
+.check-words { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; font: 15px/1.5 var(--font-doc); }
+.check-words del { background: var(--del-bg); color: var(--del-ink); }
+.check-words ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; }
+.fold-card { padding: 0 16px; }
+.fold-card > summary { padding: 13px 0; font: 600 15px var(--font-ui); cursor: pointer; }
+.fold-card > summary .tag { margin-left: 8px; }
+.fold-card[open] { padding-bottom: 14px; }
+.fold-card > p { margin: 0 0 10px; }
+.check-details .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+
+/* In the editor's place: a section that is not prepared, or the choice of how to write. */
+.section-choice { display: grid; justify-items: center; gap: 8px; padding: 40px 24px 48px; text-align: center; }
+.section-choice > strong { font-size: 16px; }
+.section-choice p { margin: 0; max-width: 60ch; }
+.section-choice > .row { justify-content: center; margin-top: 10px; }
+.section-title + .section-choice { border-top: 1px solid var(--rule); }

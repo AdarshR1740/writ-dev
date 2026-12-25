@@ -79,10 +79,10 @@ function applyBatch(base: string, edits: VoiceEdit[]): { next: string; applied: 
 }
 
 /**
- * The "Write like…" row on the Writing page's checks card: pick a leader voice, tick what to edit, and the AI proposes
+ * "Write like a leader", a closed card on the Writing page: pick a leader voice, tick what to edit, and the AI proposes
  * small wording changes to sound like them. Nothing changes until the writer accepts a change.
  */
-export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChanged, blocked }: {
+export function WriteLikeCard({ sections, currentId, text, onApplyCurrent, onChanged, blocked }: {
   sections: Section[];
   currentId: string;
   /** The current section's text as it is now, including typing that is not saved yet. */
@@ -177,9 +177,10 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
   const open = (proposals ?? []).filter((p) => p.edits.length > 0);
 
   return (
-    <li>
-      <div className="check-row write-like">
-        <strong title="Edit your text to sound like one of your company's leaders. You accept or ignore every change.">Write like…</strong>
+    <details className="fold-card">
+      <summary>Write like a leader</summary>
+      <p className="small muted">Edit your text to sound like one of your company's leaders. You accept or ignore every change.</p>
+      <div>
         {error ? <span className="check-state">Leader voices couldn't be loaded.</span>
           : !voices ? <span className="check-state">Loading voices…</span>
           : !hasVoices ? (
@@ -237,6 +238,6 @@ export function WriteLikeRow({ sections, currentId, text, onApplyCurrent, onChan
           </ul>
         </div>
       ))}
-    </li>
+    </details>
   );
 }

@@ -25,7 +25,7 @@ export function GettingStarted({ status, pieceCount, onStart }: { status: SetupS
     return (
       <div className="setup-strip" aria-label="Getting started">
         <span className="progress" style={{ width: 80 }} aria-hidden="true"><span style={{ width: `${(done / steps.length) * 100}%` }} /></span>
-        <span className="small"><strong>Setup {done} of {steps.length}.</strong> Next: {n.title.toLowerCase()}.</span>
+        <span className="small"><strong>Setup {done} of {steps.length}.</strong> Next: {n.title.charAt(0).toLowerCase() + n.title.slice(1)}.</span>
         <span className="spacer" />
         <Link to={n.to} className="btn btn-small">{n.action}</Link>
       </div>

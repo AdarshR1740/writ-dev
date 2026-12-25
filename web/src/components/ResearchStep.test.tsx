@@ -38,8 +38,8 @@ const recipe = (research: Record<string, unknown> = {}) => ({
 const piece = (over: Partial<Piece> = {}): Piece => ({
   id: "p1", company_id: "c1", code: "SI-1", version: 1, lineage_id: "l1", revised_by: null, review_due_at: null, last_reviewed_at: null, origin_notes: "",
   title: "Weekly planning", topic: "weekly planning", primary_keyword: "", format_id: null, goal: "", audience_notes: "", section_timing: "just_in_time", stage: "research",
-  analysis: null, recipe: recipe(), brief_extra: {}, customer_approval: null, outline_confirmed_at: null, final_check: null, final_text: null,
-  seo_geo_outline: null, seo_geo_final: null, memory_check: null, signed_off_by: null, signed_off_at: null, created_at: "2026-03-01T00:00:00Z", updated_at: "2026-03-01T00:00:00Z", ...over,
+  recipe: recipe(), brief_extra: {}, customer_approval: null, outline_confirmed_at: null, final_check: null, final_text: null,
+  seo_geo_final: null, memory_check: null, signed_off_by: null, signed_off_at: null, created_at: "2026-03-01T00:00:00Z", updated_at: "2026-03-01T00:00:00Z", ...over,
 });
 
 function setup(items: ResearchItem[], rpc?: (n: string, a: unknown) => { error?: { message: string } } | undefined, cards: Card[] = []) {
@@ -97,6 +97,26 @@ describe("ResearchStep", () => {
     setup([item({ quote_status: "unverified" })]);
     show(piece());
     expect(await screen.findByText(/wasn't found word for word in the source/)).toBeTruthy();
+  });
+
+  it("does not tell the writer to check before approving once the item is approved", async () => {
+    setup([item({ quote_status: "unverified", status: "approved" })]);
+    show(piece({ stage: "outline" }));
+    expect((await screen.findByText(/wasn't found word for word/)).textContent).toMatch(/Check the source before you use it\.$/);
+  });
+
+  it("keeps finished research closed until a card is clicked, then shows it without review buttons", async () => {
+    setup([item({ id: "a", status: "approved" }), item({ id: "b", status: "approved", statement: "A second approved finding." })]);
+    show(piece({ stage: "outline" }));
+    await screen.findByText("Locked");
+    expect(openCardText()).toBeUndefined();
+    expect(screen.queryByText(/Stock-outs fell 18%/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "A second approved finding." }));
+    expect(openCardText()).toBe("A second approved finding.");
+    expect(screen.getByText(/Stock-outs fell 18%/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Acme case" })).toBeTruthy();
+    for (const name of ["Edit", "Reject", "Approve", "Undo", "+ Add to library"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(document.querySelector(".research-bench")?.classList.contains("no-rail")).toBe(true);
   });
 
   it("approves an item with the review function, and shows it at once", async () => {

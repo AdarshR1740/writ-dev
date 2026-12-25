@@ -212,6 +212,13 @@ const TASKS: Record<string, (userId: string, body: AiBody) => Promise<Prepared>>
   ...MEMORY_TASKS,
 };
 
+/**
+ * Steps that were removed. A page that was open during the release may still ask for one. The SEO & GEO check and its fixes stay for
+ * the finished piece; a request without a scope came from the outline.
+ */
+const REMOVED = new Set(["analysis", "analysis_fix", "analysis_verify", "outline_structure", "seo_geo_verify"]);
+const wasRemoved = (body: AiBody) => REMOVED.has(body.task) || ((body.task === "seo_geo_check" || body.task === "seo_fix") && body.scope !== "final");
+
 Deno.serve(handle((req) => callLockScope(async () => {
   const user = await requireUser(req);
   const body = await readBody(req, aiBody);
@@ -220,6 +227,7 @@ Deno.serve(handle((req) => callLockScope(async () => {
     await requireRole(user.id, (body.company_id ?? ""), "member");
     return json({ prompts: await promptCatalog(body.company_id ?? "") });
   }
+  if (wasRemoved(body)) throw new UserError("This step was removed. Reload the page.", 400, { code: "unknown_task" });
   // A task that writes takes the edit lock first, as the person who asked and from their tab, before it spends anything on the AI.
   // An estimate writes nothing, so it takes none.
   if (body.mode !== "estimate") {

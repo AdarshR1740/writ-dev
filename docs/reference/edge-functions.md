@@ -28,7 +28,7 @@ What the web app (and anything else) can rely on when it calls Writ's edge funct
 
 `ai` reads these (all optional except `task`): `task`, `mode`, `client`, `company_id`, `piece_id`, `section_id`, `document_id`, `plan_id`,
 `voice_id`, `question`, `message`, `text`, `feedback`, `excerpt`, `source_who`, `source_where`, `source_date`, `scope`
-(`selection`, `part`, `section`, `outline`, `final`), `retry`, `web`, `include_gaps`, `only_missing`, `edits`, `where`, `original`,
+(`selection`, `part`, `section`, `outline`, `final`), `retry`, `web`, `edits`, `where`, `original`,
 `replacement`, `check`, `format` (`1:1`, `4:5`), `only` (`literal`, `metaphor`, `graphic`). Which of them a task needs is checked in that
 task's `prepare…` function in `supabase/functions/ai/`; the next sections list them. A missing one gives `invalid_input`
 or a plain message from the task.
@@ -36,20 +36,24 @@ The other functions' fields are in `schemas.ts` (`researchBody`, `publishBody`, 
 
 ## ai tasks
 
-Tasks that call a model: `consolidate`, `extract_cards`, `contract_suggest`, `analysis`, `analysis_fix`, `analysis_verify`,
-`seo_geo_verify`, `seo_geo_check`, `seo_fix`, `outline_suggest`, `outline_build`, `outline_structure`, `beats_suggest`, `section_brief`,
+Tasks that call a model: `consolidate`, `extract_cards`, `contract_suggest`, `alignment_check`,
+`seo_geo_check`, `seo_fix`, `outline_suggest`, `outline_build`, `beats_suggest`, `section_brief`,
 `section_points`, `section_draft`, `section_revise`, `section_voice`, `image_prompts`, `grammar_check`, `fact_check`, `prose_check`, `contract_check`,
 `learn_voice`, `repurpose_plan`, `ask`, `memory_check`.
 
 Tasks that call no model and cost nothing: `prompts` (lists every prompt), `seo_fix_apply` (applies one accepted edit),
 `section_revise_log` (records accepted revisions).
 
+Removed in December 2026: `analysis`, `analysis_fix`, `analysis_verify`, `outline_structure`, `seo_geo_verify`, and `seo_geo_check` and
+`seo_fix` for the outline (any `scope` but `final`). They answer 400 `unknown_task`, "This step was removed. Reload the page.", before a
+lock or a model call. The `research` search with a `focus` (a gap search) gives the same message.
+
 Tasks that write take the edit lock first, as the person asking, from their tab, before spending anything on the AI (`aiLockPlan`):
 
 | Task | Lock taken |
 |---|---|
-| `analysis`, `analysis_verify`, `seo_geo_verify` | outline |
-| `seo_geo_check` | final when `scope` is `final`, otherwise outline |
+| `alignment_check` | outline |
+| `seo_geo_check` | final |
 | `section_points` | the section, and research |
 | `section_draft`, `grammar_check`, `fact_check`, `prose_check`, `seo_fix_apply` | the section |
 | `contract_check` | the section when `section_id` is given, otherwise final |
@@ -74,13 +78,9 @@ entry (`piece_events`). Every `ai` answer from a model run also carries `cost_us
 | `prompts` | `company_id` | | `prompts` (the catalog, with company overrides) | nothing; no model, no cost, no lock |
 | `ask` | `company_id`, `question` (up to 1,500 chars; not needed for an estimate) | | `message` (with `covered`, `sources`) | `ask_messages` |
 | `memory_check` | `piece_id`, written text | | `result` (`checked_at`, `flags`, `compared`) | `pieces.memory_check` |
-| `analysis` | `piece_id`; analysis switched on; stage outline, writing or done | | `analysis` | `pieces.analysis` |
-| `analysis_fix` | `piece_id`; stage outline, not confirmed; a saved analysis | `include_gaps` | `proposals` | nothing |
-| `analysis_verify` | `piece_id`; stage outline, not confirmed; a saved analysis with an open finding | | `closed_refs`, `open` | `pieces.analysis` |
-| `seo_geo_verify` | `piece_id`; stage outline; flagged outline checks | | `closed`, `open` | `pieces.seo_geo_outline` |
-| `outline_suggest` | `piece_id`; free outline mode with the AI thread on; stage outline | `message`, `retry`, `web` | `message` | `threads`, `thread_messages` |
-| `outline_build` | `piece_id`; outline mode not off; stage outline, not confirmed | | `sections` (up to 12) | nothing |
-| `outline_structure` | `piece_id`; outline mode free or fixed; stage outline; saved sections | `only_missing` | `sections` (`position`, `blocks`) | nothing |
+| `alignment_check` | `piece_id`; outline mode free or fixed; at least one section; outline not confirmed | | `alignment` (`checked_at`, `verdict`, `core_question`, `problems`, `skipped`, `basis`) | `pieces.outline_alignment` |
+| `outline_suggest` | `piece_id`; outline mode free or fixed; stage outline | `message`, `retry`, `web` | `message` | `threads`, `thread_messages` |
+| `outline_build` | `piece_id`; outline mode free or fixed; stage outline, not confirmed | | `sections`: up to 12 in a free outline; in a fixed one, each heading the outline has (`id`, `heading`, `purpose`, `expectations`) | nothing |
 | `beats_suggest` | `piece_id`; outline mode beats; stage outline | none | `beats` (`type`, `name`, `note`) | nothing |
 | `section_brief` | `section_id`; brief step on; research done for the section | | `bullets` | nothing |
 | `section_points` | `section_id`; outline mode not off; section not written | | `points` | `piece_sections` (points, brief, status), `research_items` (section copies) |
@@ -91,8 +91,8 @@ entry (`piece_events`). Every `ai` answer from a model run also carries `cost_us
 | `fact_check` | `section_id`; fact check on; written content | | `checked_at`, `rev`, `flags` | `piece_sections.fact_check` |
 | `prose_check` | `section_id`; Reads well check on; written content | | `checked_at`, `rev`, `flags` | `piece_sections.prose_check` |
 | `contract_check` | `piece_id` (whole piece) or `section_id`; contract checks on; written text | `section_id` | `checked_at`, `rev`, `results` | `piece_sections.contract_check` or `pieces.final_check` |
-| `seo_geo_check` | `piece_id`; the outline saved (scope outline) or written text (scope final) | `scope` | `checked_at`, `checks`; with scope final also `meta_title`, `meta_description` | `pieces.seo_geo_outline` or `pieces.seo_geo_final` |
-| `seo_fix` | `piece_id`; a saved check with fixable gaps | `scope` | outline: `reply`, `summary`, `sections`; final: `reply`, `edits` (up to 8) | nothing |
+| `seo_geo_check` | `piece_id`; `scope` `final`; written text | | `checked_at`, `checks`, `meta_title`, `meta_description` | `pieces.seo_geo_final` |
+| `seo_fix` | `piece_id`; `scope` `final`; a saved check with fixable gaps | | `reply`, `edits` (up to 8) | nothing |
 | `seo_fix_apply` | `section_id`, `where` (`replace`, `start`, `end`), `replacement`; piece not signed off | `original` (needed for `replace`), `check` | `content` | `piece_sections.content`; no model, takes the section lock |
 | `section_revise_log` | `section_id` | `edits` (0 to 50) | `ok` | history entry only; no model |
 | `image_prompts` | `piece_id`; piece not signed off; some written text | `format`, `only` | `format`, `variants`, `generated_at` | `pieces.image_prompts` |
@@ -107,7 +107,7 @@ unless the call is an estimate.
 | Action | Needs | Optional | Answers | Writes |
 |---|---|---|---|---|
 | `library` | `source_id` | `in_library` (false removes) | `{ ok, in_library }`, and `saved_text` when it fetched the page | `sources` |
-| `search` (piece) | `piece_id` | `focus` (a gap, up to 600 chars), `mode` | `added`, `item_ids`, `searches`, `cost_usd`, `model` | `sources`, `research_items` |
+| `search` (piece) | `piece_id`; stage research | `mode` | `added`, `item_ids`, `searches`, `cost_usd`, `model` | `sources`, `research_items` |
 | `search` (section) | `section_id` | `auto` (approves up to 6 findings), `mode` | the same; with `auto` when already done: `{ added: 0, item_ids: [], skipped: true }` | the same |
 | `extract_source` | `piece_id` or `section_id`, and `source_id` (library) or `text` (200 to 300,000 chars) | `title`, `url`, `origin`, `published`, `mode` | `added`, `source_id`, `cost_usd`, `model`; other providers also `unverified` | `sources`, `research_items` |
 
