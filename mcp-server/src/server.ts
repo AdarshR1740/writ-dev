@@ -465,7 +465,7 @@ server.registerPrompt("onboarding", {
 
 server.registerPrompt("new_piece", {
   title: "Start a new piece",
-  description: "Takes you from idea to a finished piece: the brief, scope, research, outline, each section's talking points and draft, the final checks and sign-off, asking for your feedback at every step.",
+  description: "Takes you from idea to a finished piece: the brief, scope, research, outline, each section's talking points and draft, the final checks and sign-off, with one question per step.",
   argsSchema: { idea: z.string().optional().describe("Your idea for the piece, in a few words") },
 }, ({ idea }) => {
   const rules = `${NEW_PIECE_RULES}${DRAFT_RULES}\n${NEW_PIECE_FINISH}`;

@@ -42,12 +42,19 @@ describe("MCP server over stdio", () => {
     }
     expect(new Set(newPiece.match(/writ_[a-z_]+/g) ?? []).size).toBeGreaterThan(10);
     expect(newPiece).toContain("The writer's idea: x");
-    for (const step of ["STEP 4. OUTLINE", "STEP 6. REVIEW THE WHOLE PIECE", "STEP 7. FINAL CHECKS", "STEP 8. SIGN OFF", "writ_save_alignment_check", "writ_save_section_checks", "writ_save_final_checks", "workflow.checks.fact"]) {
+    for (const step of ["STEP 4. OUTLINE", "STEP 1. THE BRIEF, WITH THE SCOPE", "STEP 6. CHECK AND REVIEW THE WHOLE PIECE", "STEP 7. SIGN OFF", "writ_save_alignment_check", "writ_save_section_checks", "writ_save_final_checks", "workflow.checks.fact"]) {
       expect(newPiece).toContain(step);
     }
-    // Both walkthroughs end with the writer's own yes to signing off, after the checks, which come after the review.
+    // One question per step: the work comes first, and the writer is never asked whether to do it (docs/specs/mcp-short-flow.md).
+    for (const rule of [
+      "One message and one question per step", "One yes covers everything you showed in that message, and nothing that you did not show", "Create the piece with this scope?",
+      "Which should I drop? The rest is approved.", "Never approve an item that you did not list", "Go ahead with this outline?", "Happy with this section?", "do 1 to 4 without asking, then show it once",
+      "Ask before you draft only when", "The writer sets the pace", "Do not draft over it", "do 4 without changing the text, show what the checks found with your suggested fixes", "became_section_text false", "leave out 2, draft from the beats", "AI drafts are switched off for this piece (ai_drafts_allowed is false)", "When you have to write anything new for the change, show it again", "Do not change a section that the writer approved", "run the final checks again without asking",
+    ]) expect(newPiece).toContain(rule);
+    expect(newPiece).not.toMatch(/or skip( it| them)?\?"|Confirm this scope\?|Ask whether to carry on|Offer the alignment check/);
+    // Both walkthroughs end with the writer's own yes to signing off, after the review.
     for (const text of [newPiece, finish]) {
-      const at = ["STEP 6. REVIEW", "STEP 7. FINAL CHECKS", "STEP 8. SIGN OFF"].map((x) => text.indexOf(x));
+      const at = ["STEP 6. CHECK AND REVIEW", "STEP 7. SIGN OFF"].map((x) => text.indexOf(x));
       expect(at[0]).toBeGreaterThan(-1);
       expect(at).toEqual([...at].sort((a, b) => a - b));
       expect(text).toContain('An earlier "looks good" does not count');
@@ -56,12 +63,12 @@ describe("MCP server over stdio", () => {
     expect(newPiece).toContain("Never mark a section on a yes to a draft that is only in this chat");
     expect(finish).toContain("Piece: SI-0012");
     expect(finish).toContain("You are drafting ONE section");
-    // Nothing of the removed steps is left, the direction rules match the app's, and the alignment check is offered, not pushed.
+    // Nothing of the removed steps is left, the direction rules match the app's, and the outline is checked before it is shown.
     expect(newPiece).not.toMatch(/gap analysis|the benchmark|gap-0|outline_seo_geo|SEO and GEO check of the outline/i);
-    for (const rule of ["Never plan the layout", "never sections to copy", "Offer the alignment check once", "Do not insist", "If there is no planned structure and the piece has several sections", "Never add one only for variety"]) expect(newPiece).toContain(rule);
+    for (const rule of ["Never plan the layout", "never sections to copy", "Check it yourself before the writer sees it", "If there is no planned structure and the piece has several sections", "Never add one only for variety"]) expect(newPiece).toContain(rule);
     expect(newPiece).toContain("DRAFTING RULES");
     expect(newPiece).toContain("You are drafting ONE section");
-    // The drafting rules develop the notes, the points carry a reason, and the prose check is offered.
+    // The drafting rules develop the notes, the points carry a reason, and the prose check runs.
     for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "Speak to the writer directly", "A heading is not a link", "it wins over this rule", "THE COMPANY'S RULES COME FIRST", "follow it over these rules", "workflow.checks.prose"]) expect(newPiece).toContain(rule);
     await client.close();
   });

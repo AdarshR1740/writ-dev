@@ -284,7 +284,7 @@ Confirms the outline, which moves the piece on to writing. Refused, with a clear
 
 Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.
 
-- **Used:** After Claude checks the outline, if you want that check.
+- **Used:** When Claude has checked the outline, before it shows it to you.
 - **Effect:** Saves data you can still edit in Writ.
 
 | Parameter | Type | Required | What it is |
@@ -384,7 +384,7 @@ Saves three tool-neutral image prompts (literal, metaphor, graphic) for you to r
 
 Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.
 
-- **Used:** After your review of the whole piece, before sign-off.
+- **Used:** Before your review of the whole piece, and again after your last change.
 - **Effect:** Saves data you can still edit in Writ.
 
 | Parameter | Type | Required | What it is |
@@ -444,7 +444,7 @@ Start here if you're new. It checks where you stand and takes you through what i
 
 Takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, the final checks and the sign-off.
 
-Claude asks for your feedback at every step and only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.
+Claude does each step first, then shows it and asks you once. It only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.
 
 - `idea` (optional): Your idea for the piece, in a few words
 

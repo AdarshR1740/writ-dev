@@ -533,7 +533,7 @@ export const MCP_REFERENCE: McpReference = {
         {
           "name": "writ_save_alignment_check",
           "summary": "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.",
-          "when": "After Claude checks the outline, if you want that check.",
+          "when": "When Claude has checked the outline, before it shows it to you.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -755,7 +755,7 @@ export const MCP_REFERENCE: McpReference = {
         {
           "name": "writ_save_final_checks",
           "summary": "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.",
-          "when": "After your review of the whole piece, before sign-off.",
+          "when": "Before your review of the whole piece, and again after your last change.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -863,7 +863,7 @@ export const MCP_REFERENCE: McpReference = {
       "name": "new_piece",
       "command": "/writ:new_piece",
       "summary": "Takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, the final checks and the sign-off.",
-      "how": "Claude asks for your feedback at every step and only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.",
+      "how": "Claude does each step first, then shows it and asks you once. It only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.",
       "args": [
         {
           "name": "idea",

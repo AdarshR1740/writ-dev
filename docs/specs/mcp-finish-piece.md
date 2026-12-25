@@ -49,7 +49,7 @@ Not in scope: export, comparing with earlier pieces, learning voice rules, `writ
     Test: same file.
 
 ### Guidance
-13. `/writ:new_piece` goes on to sign-off. Each section is marked written when the writer approves it. The review of the whole piece comes before the final checks, so that the checks are about the final text.
+13. `/writ:new_piece` goes on to sign-off. Each section is marked written when the writer approves it. The final checks run before the review of the whole piece, and again after the last change, so that they are about the final text ([mcp-short-flow](mcp-short-flow.md)).
 14. `/writ:finish_piece` does the same for a piece that already has its text.
     Test for both: `mcp-server/src/protocol.test.ts` and `tool-docs.test.ts` (the prompts name only tools that exist).
 

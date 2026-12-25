@@ -62,7 +62,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   // --- Outline
   writ_save_outline: { group: "Outline", effect: "saves", summary: "Saves the outline: sections in order, each with a heading, a line of direction and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you have agreed the outline." },
   writ_confirm_outline: { group: "Outline", effect: "moves the piece on", summary: "Confirms the outline, which moves the piece on to writing. Refused, with a clear message, while the writer is editing it in Writ.", when: "Only after you approve the outline." },
-  writ_save_alignment_check: { group: "Outline", effect: "saves", summary: "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.", when: "After Claude checks the outline, if you want that check." },
+  writ_save_alignment_check: { group: "Outline", effect: "saves", summary: "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.", when: "When Claude has checked the outline, before it shows it to you." },
 
   // --- Sections
   writ_use_research: { group: "Sections", effect: "saves", summary: "Copies approved piece research into a section so its talking points can cite it.", when: "Before preparing a section." },
@@ -74,7 +74,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_save_image_prompts: { group: "Image prompts", effect: "saves", summary: "Saves three tool-neutral image prompts (literal, metaphor, graphic) for you to review, edit and copy on the Image prompts step. They are recorded as AI-written. One kind can be redone on its own. Works only when the step is switched on for the format.", when: "After you approve the prompts Claude wrote." },
 
   // --- Final checks
-  writ_save_final_checks: { group: "Final checks", effect: "saves", summary: "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.", when: "After your review of the whole piece, before sign-off." },
+  writ_save_final_checks: { group: "Final checks", effect: "saves", summary: "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.", when: "Before your review of the whole piece, and again after your last change." },
   writ_mark_sections: { group: "Sections", effect: "saves", summary: "Marks sections as written, or opens them again. A section that changed after Claude read it is left alone and reported.", when: "When you approve a section's text, or want to change one that is marked as written." },
   writ_record_customer_approval: { group: "Final checks", effect: "saves", summary: "Records that the customer approved the piece, and who it was. Only for formats that ask for it.", when: "When you tell Claude that the customer approved." },
   writ_get_sign_off: { group: "Final checks", effect: "reads", summary: "The whole text, what still blocks sign-off, what is worth a look, and the record of how the piece was made.", when: "Before you sign a piece off." },
@@ -92,7 +92,7 @@ export const PROMPT_DOCS: Record<string, PromptDoc> = {
   new_piece: {
     command: "/writ:new_piece",
     summary: "Takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, the final checks and the sign-off.",
-    how: "Claude asks for your feedback at every step and only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.",
+    how: "Claude does each step first, then shows it and asks you once. It only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.",
   },
   finish_piece: {
     command: "/writ:finish_piece",

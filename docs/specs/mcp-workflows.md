@@ -107,9 +107,9 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 **UI later:** show "quote checked" or "not found on the page" on research from an AI app.
 
 ## 5. Write the sections
-For each section, in order:
-1. AI app: collects the research, proposes the talking points. Writer: approves.
-2. AI app: drafts, runs the checks, and shows the text with what they found.
+For each section, in order ([mcp-short-flow](mcp-short-flow.md)):
+1. AI app: collects the research and prepares the talking points.
+2. AI app: drafts, runs the checks, and shows the points, the text and what is still open.
 3. Writer: changes or approves. AI app: saves the final text.
 4. Writer: says the section is done. Writ: marks it written.
 
@@ -119,14 +119,15 @@ For each section, in order:
 - **Save over the writer's own text, with their yes.** Today a draft never replaces text that the writer changed. That is right for a draft, but it also blocks a change that they asked for in the chat. It needs an explicit "replace", refused when the text changed after the AI app read it.
   The section must still count as started by AI in the sign-off record.
 - **Formats with AI drafts switched off.** Writ refuses a draft there, so such a piece cannot be written through MCP. Open question: is that still right, or may the AI app save text that the writer dictated?
-- **Mark as written, and open again.** New tool: `writ_complete_section`. The database allows both already.
+- **Mark as written, and open again.** Tool: `writ_mark_sections`.
 - **The record of AI drafts.** Writ's own drafts leave an entry in the piece's history. Drafts through MCP do not. This needs a small backend function.
-- **Write like a leader.** The saved leader voices cannot be read through MCP.
+- **Add a source while writing.** Not built. The research of a section closes when its points are saved, so a source that the writer asks for at the draft cannot be added.
+- **Write like a leader.** Not built. The saved leader voices cannot be read through MCP.
 
 **UI later:** show which app wrote or changed a section. Show when a section was marked written through an AI app.
 
 ## 6. Finish a piece
-1. AI app: runs the final scope check and the SEO and GEO check. Writer: decides what to fix.
+1. AI app: runs the final scope check and the SEO and GEO check, and shows them with the whole text. Writer: decides what to fix.
 2. AI app: compares the piece with earlier pieces: contradictions, repeats, links.
 3. Writer: records the customer's approval, when the format needs it.
 4. AI app: shows the whole text and the record: sources, approvals, sections started by AI.
