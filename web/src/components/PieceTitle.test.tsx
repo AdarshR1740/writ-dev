@@ -38,7 +38,7 @@ describe("the title in the page header", () => {
     expect(made.rpcs.map((r) => r.name)).toEqual(["acquire_lock", "release_lock"]);
     expect(made.rpcs[0].args).toMatchObject({ lock_scope: "outline", take_over: false });
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit title" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit title" })));
   });
 
   it("saves once when the box is left", async () => {
