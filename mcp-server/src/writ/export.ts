@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bodyHtml, fileName, markdown, type ExportPiece, type ExportSource } from "../export-text.js";
 import { WritError, must, type PieceRow } from "./core.js";
-import { findPiece, sectionRows } from "./read.js";
+import { findPiece, mustBeSignedOff, sectionRows } from "./read.js";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Export (docs/specs/mcp-export.md): the finished text as Markdown or HTML, or a WordPress draft. The text comes from the
@@ -13,7 +13,7 @@ export type ExportOptions = { sources?: boolean; disclosure?: boolean };
 /** A signed-off piece, ready to be written out, with what the writer can add to it. */
 async function finished(db: SupabaseClient, ref: string, opts: ExportOptions) {
   const piece = await findPiece(db, ref);
-  if (piece.stage !== "done") throw new WritError(`Only a signed-off piece can be exported (this piece is at ${piece.stage}). Finish it first: writ_get_sign_off says what is missing.`);
+  await mustBeSignedOff(db, piece, `Only a signed-off piece can be exported (this piece is at ${piece.stage}). Finish it first: writ_get_sign_off says what is missing.`);
   const [more, company, items, rows, target] = await Promise.all([
     db.from("pieces").select("seo_geo_final").eq("id", piece.id).maybeSingle(),
     db.from("companies").select("disclosure_line").eq("id", piece.company_id).maybeSingle(),

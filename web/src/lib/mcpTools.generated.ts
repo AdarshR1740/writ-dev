@@ -27,6 +27,12 @@ export const MCP_REFERENCE: McpReference = {
           "needsApproval": false,
           "params": [
             {
+              "name": "review_due",
+              "type": "boolean",
+              "required": false,
+              "description": "Only signed-off pieces that are due for review"
+            },
+            {
               "name": "stage",
               "type": "one of \"contract\", \"research\", \"outline\", \"writing\", \"done\"",
               "required": false,
@@ -51,7 +57,7 @@ export const MCP_REFERENCE: McpReference = {
               "name": "piece",
               "type": "string",
               "required": true,
-              "description": "The piece code (SI-0012) or id"
+              "description": "The piece code (SI-0012), the code and version (SI-0012 v1), or id"
             }
           ]
         },

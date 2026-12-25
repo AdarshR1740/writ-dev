@@ -22,8 +22,8 @@ export const errorFields = (e: unknown) => ({
   error: { name: e instanceof Error ? e.name : "Error", message: (e instanceof Error ? e.message : String(e)).slice(0, 200) },
 });
 
-/** A piece as people and tools name it: its code, or its id. */
-const PIECE_REF = /^([A-Za-z0-9]{1,12}-\d{1,8}|[0-9a-f-]{36})$/i;
+/** A piece as people and tools name it: its code, its code and version, or its id. */
+const PIECE_REF = /^([A-Za-z0-9]{1,12}-\d{1,8}(\s+v\d{1,4})?|[0-9a-f-]{36})$/i;
 
 /** Who is calling: a way to reach Writ's database as that person, and the id this connection uses for edit locks. */
 export type Ctx = { db: () => Promise<SupabaseClient>; clientId: string };
@@ -56,15 +56,15 @@ const approved = (what: string) => z.literal(true).describe(`Must be true, and o
 
 server.registerTool("writ_list_pieces", {
   title: "List Writ pieces",
-  description: "Lists the writer's pieces in Writ (code, title, stage), most recently updated first.",
-  inputSchema: { stage: z.enum(["contract", "research", "outline", "writing", "done"]).optional().describe("Only pieces at this stage"), limit: z.number().int().min(1).max(50).optional() },
+  description: "Lists the writer's pieces in Writ (code, version, title, stage, company), most recently updated first. With review_due it lists the signed-off pieces whose review date has come, the oldest date first. All versions of a piece share its code; replaced means that a newer signed-off version exists.",
+  inputSchema: { review_due: z.boolean().optional().describe("Only signed-off pieces that are due for review"), stage: z.enum(["contract", "research", "outline", "writing", "done"]).optional().describe("Only pieces at this stage"), limit: z.number().int().min(1).max(50).optional() },
   annotations: { readOnlyHint: true },
-}, ({ stage, limit }) => run((c) => listPieces(c, { stage, limit })));
+}, ({ stage, limit, review_due }) => run((c) => listPieces(c, { stage, limit, reviewDue: review_due })));
 
 server.registerTool("writ_get_piece", {
   title: "Get a Writ piece",
-  description: "A piece's brief, the reader's question and expectations, and its outline with each section's id, status and whether it is prepared. Name the piece by its code, for example SI-0012.",
-  inputSchema: { piece: z.string().describe("The piece code (SI-0012) or id") },
+  description: "A piece's brief, the reader's question and expectations, and its outline with each section's id, status and whether it is prepared. It also gives the versions, the review dates, and the pieces it was made from or made into. Name the piece by its code, for example SI-0012 (the newest version), or with a version: SI-0012 v1.",
+  inputSchema: { piece: z.string().describe("The piece code (SI-0012), the code and version (SI-0012 v1), or id") },
   annotations: { readOnlyHint: true },
 }, ({ piece }) => run(async (c) => { await noteReadPiece(c, ctx.clientId, piece); return getPiece(c, piece); }));
 

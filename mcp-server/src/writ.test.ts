@@ -89,7 +89,7 @@ function fakeFlow(opts: { piece?: Record<string, unknown>; companies?: unknown[]
       Object.assign(q, {
         select: chain, eq: chain, ilike: chain, order: chain,
         maybeSingle: async () => ({ data: table === "pieces" ? piece : null, error: null }),
-        then: (res: (v: unknown) => void) => res({ data: rows[table] ?? [], error: null }),
+        then: (res: (v: unknown) => void) => res({ data: table === "pieces" ? [piece] : rows[table] ?? [], error: null }),
         update: (patch: unknown) => { updates.push({ table, patch }); return { eq: () => ({ select: async () => ({ data: [{ piece_id: ID }], error: null }) }) }; },
       });
       return q;
@@ -220,7 +220,7 @@ function fakeWrite(opts: WriteOpts = {}) {
       Object.assign(q, {
         select: chain, eq: chain, ilike: chain, order: chain, in: chain,
         maybeSingle: async () => ({ data: table === "pieces" ? piece : table === "piece_contracts" ? contract : table === "piece_sections" ? section : null, error: null }),
-        then: (res: (v: unknown) => void) => res({ data: table === "piece_sections" ? (opts.sections ?? [{ id: SEC, position: 1, heading: "H", purpose: "" }]) : research, error: null }),
+        then: (res: (v: unknown) => void) => res({ data: table === "piece_sections" ? (opts.sections ?? [{ id: SEC, position: 1, heading: "H", purpose: "" }]) : table === "pieces" ? [piece] : research, error: null }),
         update: (patch: Record<string, unknown>) => {
           updates.push({ table, patch });
           const u: Record<string, unknown> = { eq: () => u, is: () => u, select: async () => ({ data: opts.updateMiss ? [] : [{ id: SEC }], error: null }) };
@@ -1130,7 +1130,7 @@ describe("image prompts", () => {
             data: table === "pieces" ? { ...piece, image_prompts: o.saved ?? null } : table === "context_documents" ? (o.style ? { content: o.style } : null) : null,
             error: null,
           }),
-          then: (res: (v: unknown) => void) => res({ data: table === "piece_sections" ? (o.caption ?? ["A caption."]).map((content) => ({ content })) : [], error: null }),
+          then: (res: (v: unknown) => void) => res({ data: table === "piece_sections" ? (o.caption ?? ["A caption."]).map((content) => ({ content })) : table === "pieces" ? [piece] : [], error: null }),
         });
         return q;
       },

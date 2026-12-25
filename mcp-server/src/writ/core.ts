@@ -18,6 +18,8 @@ export function must<T>(r: { data: T | null; error: { message: string } | null }
 export interface PieceRow {
   id: string;
   code: string;
+  /** All versions of a piece share its code. */
+  version: number;
   title: string;
   topic: string;
   primary_keyword: string;

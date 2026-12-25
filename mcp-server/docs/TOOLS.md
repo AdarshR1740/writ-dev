@@ -15,6 +15,7 @@ Lists your pieces with their code, title and stage, most recently updated first.
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
+| `review_due` | boolean | no | Only signed-off pieces that are due for review |
 | `stage` | one of "contract", "research", "outline", "writing", "done" | no | Only pieces at this stage |
 | `limit` | whole number | no |  |
 
@@ -27,7 +28,7 @@ A piece's brief, its scope, and its outline with each section's id, level, statu
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
-| `piece` | string | yes | The piece code (SI-0012) or id |
+| `piece` | string | yes | The piece code (SI-0012), the code and version (SI-0012 v1), or id |
 
 ### `writ_get_section`
 
