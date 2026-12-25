@@ -14,6 +14,18 @@ describe("isTrustedRedirect", () => {
       "https://antigravity.google.evil.com/oauth-callback", "https://google.com/oauth/callback", "https://antigravity.google/api/mcp/auth_callback",
     ]) expect(isTrustedRedirect(u), u).toBe(false);
   });
+  it("accepts ChatGPT's callback addresses, and nothing else on that site", () => {
+    expect(isTrustedRedirect("https://chatgpt.com/connector/oauth/a1B2_c-3")).toBe(true);
+    expect(isTrustedRedirect("https://chatgpt.com/connector_platform_oauth_redirect")).toBe(true);
+    for (const u of [
+      "https://chatgpt.com/connector/oauth/", "https://chatgpt.com/connector/oauth/a/b", "https://chatgpt.com/connector/oauth/../../g/evil", "https://chatgpt.com/connector/oauth/a%2F..%2Fb",
+      "https://chatgpt.com/g/connector/oauth/a", "https://chatgpt.com.evil.com/connector/oauth/a", "https://evil.com/connector/oauth/a", "http://chatgpt.com/connector/oauth/a",
+      "https://user@chatgpt.com/connector/oauth/a", "https://chatgpt.com:8443/connector/oauth/a", "https://chat.openai.com/connector/oauth/a", `https://chatgpt.com/connector/oauth/${"a".repeat(200)}`,
+    ]) expect(isTrustedRedirect(u), u).toBe(false);
+  });
+  it("does not accept Google's shared address of the Gemini app", () => {
+    expect(isTrustedRedirect("https://oauth-redirect.googleusercontent.com/r/any-project")).toBe(false);
+  });
   it("accepts Claude Code's local callback on the dev server only", () => {
     expect(isTrustedRedirect("http://localhost:3118/callback", true)).toBe(true);
     expect(isTrustedRedirect("http://localhost:3118/callback", false)).toBe(false);

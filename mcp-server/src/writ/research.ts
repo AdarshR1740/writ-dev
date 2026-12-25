@@ -7,7 +7,7 @@ import { findPiece, sectionRows } from "./read.js";
 // (complete_piece_research, confirm_outline, complete_section_research, confirm_brief); nothing here writes a stage.
 // ---------------------------------------------------------------------------------------------------------------------
 
-const MIGRATION_HINT = "Saving research from Claude needs one database change in Writ that is not applied yet (migration 20261127000000_add_research_findings.sql). Ask whoever runs Writ's database to apply it.";
+const migrationHint = (file: string) => `Saving this research needs one database change in Writ that is not applied yet (migration ${file}). Ask whoever runs Writ's database to apply it.`;
 
 /** Research items of a piece (or of one section), with their sources, so they can be shown, reviewed and cited. */
 export async function getResearch(db: SupabaseClient, ref: string, sectionId?: string) {
@@ -34,18 +34,25 @@ export async function getResearch(db: SupabaseClient, ref: string, sectionId?: s
 
 export interface Finding { url: string; title?: string; statement: string; quote?: string; source_type: string; secondary?: boolean; published?: string }
 
-/** Stores what Claude found, as unreviewed items with unchecked quotes, through Writ's add_research_findings function. */
-export async function addResearch(db: SupabaseClient, ref: string, findings: Finding[], sectionId?: string, auto = false, gap?: string) {
+/**
+ * Stores what Claude found, with unchecked quotes, through Writ's add_research_findings function: as unreviewed items, or as approved
+ * ones when the writer has seen them and said yes. Only those can still be added to a section that is being written.
+ */
+export async function addResearch(db: SupabaseClient, ref: string, findings: Finding[], sectionId?: string, auto = false, gap?: string, approved = false) {
   if (gap?.trim()) throw new WritError("Gap searches were removed. Add research at the Research step, or to a section.");
   const piece = await findPiece(db, ref);
   if (sectionId && !UUID.test(sectionId.trim())) throw new WritError("section_id must be the id shown by writ_get_piece.");
-  const r = await db.rpc("add_research_findings", { target_piece: piece.id, findings, target_section: sectionId?.trim() || null, auto, gap_search: false });
+  const r = await db.rpc("add_research_findings", { target_piece: piece.id, findings, target_section: sectionId?.trim() || null, auto, gap_search: false, ...(approved ? { approved: true } : {}) });
   if (r.error) {
-    if (r.error.code === "PGRST202" || /could not find the function/i.test(r.error.message)) throw new WritError(MIGRATION_HINT);
+    if (r.error.code === "PGRST202" || /could not find the function/i.test(r.error.message)) throw new WritError(migrationHint(approved ? "20261228000000_late_source.sql" : "20261127000000_add_research_findings.sql"));
     if (/reader contract/i.test(r.error.message)) throw new WritError(`Could not save the research: ${r.error.message}. If this format skips the scope step, research has to be added in Writ.`);
+    if (approved && /by search is switched off/i.test(r.error.message)) throw new WritError("This format takes no sources, only what the company knows. Save what the writer says in their own words with writ_add_expert_answer. Nothing was saved.");
+    if (/piece-level research is finished/i.test(r.error.message) && piece.stage === "writing") throw new WritError("This piece is being written, so a new source belongs to a section. Show it to the writer, and on their yes call this again with the section_id and approved_by_writer true. Nothing was saved.");
+    if (!approved && /research is already finished|already being written|switched off for this piece/i.test(r.error.message)) throw new WritError(`Could not save the research: ${r.error.message}. A source that the writer has seen and agreed to can still be added: show it to them, and on their yes call this again with approved_by_writer true (with section_id when the piece is being written).`);
     throw new WritError(`Could not save the research: ${r.error.message}`);
   }
   const out = r.data as { item_ids?: string[]; added?: number } & Record<string, unknown>;
+  if (approved) return { ...out, note: "Saved as approved, on the writer's yes. Quotes are not checked against the pages. Read the section again (writ_get_section) before you use it: it is the last item in its research." };
   // When the format has research review off, Writ approves new items as they are saved. Say so instead of claiming otherwise.
   let autoApproved = 0;
   if (out.item_ids?.length) {

@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describePiece, type PieceFacts } from "../step-views.js";
 import { CLIENT_ID } from "../client-id.js";
-import { UUID, WritError, must, type SectionRow } from "./core.js";
-import { findPiece, sectionResearch, sectionRows } from "./read.js";
+import { UUID, WritError, must, type PieceRow, type SectionRow } from "./core.js";
+import { findPiece, researchForDraft, sectionRows } from "./read.js";
 import { type Recipe, words } from "./setup.js";
 import { type LockScope } from "./locks.js";
 
@@ -98,10 +98,10 @@ export async function saveSectionPoints(db: SupabaseClient, sectionId: string, p
   const s = must(await db.from("piece_sections").select("id, piece_id, heading, status").eq("id", id).maybeSingle(), "Section") as
     Pick<SectionRow, "id" | "piece_id" | "heading" | "status">;
   if (s.status === "written") throw new WritError("This section is already marked as written.");
-  const piece = must(await db.from("pieces").select("stage").eq("id", s.piece_id).maybeSingle(), "Piece") as { stage: string };
+  const piece = must(await db.from("pieces").select("id, stage, recipe").eq("id", s.piece_id).maybeSingle(), "Piece") as Pick<PieceRow, "id" | "stage" | "recipe">;
   if (piece.stage !== "writing") throw new WritError(`The outline must be confirmed first (this piece is at ${piece.stage}).`);
   if (!points.length || points.length > 12) throw new WritError("Give 1 to 12 points.");
-  const research = await sectionResearch(db, s.piece_id, s.id);
+  const research = await researchForDraft(db, piece, s.id);
   const rows = points.map((p) => {
     const text = p.point.trim();
     if (!text) throw new WritError("Each point needs text.");

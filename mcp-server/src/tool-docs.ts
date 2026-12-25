@@ -28,6 +28,7 @@ export const GROUPS = [
   "Sections",
   "Image prompts",
   "Final checks",
+  "Export",
 ] as const;
 
 export const TOOL_DOCS: Record<string, ToolDoc> = {
@@ -54,7 +55,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_confirm_scope: { group: "Start a piece and its scope", effect: "moves the piece on", summary: "Confirms the scope, which moves the piece on to research.", when: "Only after you approve the scope." },
 
   // --- Research
-  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found as unreviewed research items with their sources. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
+  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
   writ_review_research: { group: "Research", effect: "saves", summary: "Records your approve or reject decision on each research item.", when: "When you have reviewed the findings." },
   writ_add_expert_answer: { group: "Research", effect: "saves", summary: "Saves something you know from your own work as an insight card, and adds it to the piece's approved research. Refused, with a clear message, while someone is editing the research in Writ.", when: "When you tell Claude something only you or your company can know." },
   writ_complete_research: { group: "Research", effect: "moves the piece on", summary: "Finishes the research step, which moves the piece on to the outline.", when: "Only after you approve." },
@@ -62,19 +63,30 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   // --- Outline
   writ_save_outline: { group: "Outline", effect: "saves", summary: "Saves the outline: sections in order, each with a heading, a line of direction and the scope points it serves, and (for free outlines) sub-headings. For a post it saves the beats instead: a name and a line for each part. Sections you keep keep their text and research. Refused, with a clear message, while the writer is editing it in Writ.", when: "When you have agreed the outline." },
   writ_confirm_outline: { group: "Outline", effect: "moves the piece on", summary: "Confirms the outline, which moves the piece on to writing. Refused, with a clear message, while the writer is editing it in Writ.", when: "Only after you approve the outline." },
-  writ_save_alignment_check: { group: "Outline", effect: "saves", summary: "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.", when: "After Claude checks the outline, if you want that check." },
+  writ_save_alignment_check: { group: "Outline", effect: "saves", summary: "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.", when: "When Claude has checked the outline, before it shows it to you." },
 
   // --- Sections
   writ_use_research: { group: "Sections", effect: "saves", summary: "Copies approved piece research into a section so its talking points can cite it.", when: "Before preparing a section." },
   writ_save_section_points: { group: "Sections", effect: "saves", summary: "Saves a section's talking points, then has Writ finish the section's research step and confirm its brief. That moves the section to writing, so it is ready to draft. Refused, with a clear message, while the writer is editing it in Writ.", when: "When the points for a section are agreed." },
-  writ_save_section_draft: { group: "Sections", effect: "saves", summary: "Saves a drafted section as an AI draft for you to review in Writ. It becomes the section's text only if you have written none (or the text is still exactly the previous AI draft, untouched), and never overwrites text you wrote. Refused, with a clear message, while the writer is editing it in Writ.", when: "After Claude drafts a section." },
+  writ_save_section_draft: { group: "Sections", effect: "saves", summary: "Saves a drafted section as an AI draft for you to review in Writ. It becomes the section's text only if you have written none (or the text is still exactly the previous AI draft, untouched), and never overwrites text you wrote, unless you say yes to it. Refused, with a clear message, while the writer is editing it in Writ.", when: "After Claude drafts a section." },
   writ_save_section_checks: { group: "Sections", effect: "saves", summary: "Saves a section's grammar, fact and scope check results, stamped with the text version they were run on.", when: "After Claude checks a section." },
 
   // --- Image prompts
   writ_save_image_prompts: { group: "Image prompts", effect: "saves", summary: "Saves three tool-neutral image prompts (literal, metaphor, graphic) for you to review, edit and copy on the Image prompts step. They are recorded as AI-written. One kind can be redone on its own. Works only when the step is switched on for the format.", when: "After you approve the prompts Claude wrote." },
 
   // --- Final checks
-  writ_save_final_checks: { group: "Final checks", effect: "saves", summary: "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.", when: "After the last section, before your review." },
+  writ_save_final_checks: { group: "Final checks", effect: "saves", summary: "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.", when: "Before your review of the whole piece, and again after your last change." },
+  writ_mark_sections: { group: "Sections", effect: "saves", summary: "Marks sections as written, or opens them again. A section that changed after Claude read it is left alone and reported.", when: "When you approve a section's text, or want to change one that is marked as written." },
+  writ_record_customer_approval: { group: "Final checks", effect: "saves", summary: "Records that the customer approved the piece, and who it was. Only for formats that ask for it.", when: "When you tell Claude that the customer approved." },
+  writ_get_sign_off: { group: "Final checks", effect: "reads", summary: "The whole text, what still blocks sign-off, what is worth a look, and the record of how the piece was made.", when: "Before you sign a piece off." },
+  writ_sign_off: { group: "Final checks", effect: "moves the piece on", summary: "Signs the piece off in your name. The text is final after it; a later change makes a new version. Refused when anything still blocks it, or when the text changed after Claude showed it to you. The history says that it was done through the app.", when: "Only after you say yes to signing off this piece." },
+
+  // --- Workflows
+  writ_get_workflow: { group: "Look things up", effect: "reads", summary: "The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.", when: "Before a piece is started, written, finished or exported, in an app without commands." },
+
+  // --- Export
+  writ_export_piece: { group: "Export", effect: "saves", summary: "Gives the finished text of a signed-off piece as Markdown or HTML, the same text as the export in Writ. The export is noted in the piece's history.", when: "When you want the text of a finished piece." },
+  writ_send_to_wordpress: { group: "Export", effect: "creates", summary: "Sends a signed-off piece to your company's connected WordPress site as a draft. It never publishes, and it goes only to the site that you agreed to.", when: "Only after you say yes to sending it to that site." },
 };
 
 export interface PromptDoc {
@@ -87,8 +99,13 @@ export interface PromptDoc {
 export const PROMPT_DOCS: Record<string, PromptDoc> = {
   new_piece: {
     command: "/writ:new_piece",
-    summary: "Takes a piece from idea to a first draft: the brief, scope, research, outline, then each section's talking points and draft.",
-    how: "Claude asks for your feedback at every step and only confirms a step when you approve. There is no sign-off in chat: the draft stays in Writ for your review.",
+    summary: "Takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, the final checks and the sign-off.",
+    how: "Claude does each step first, then shows it and asks you once. It only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.",
+  },
+  finish_piece: {
+    command: "/writ:finish_piece",
+    summary: "Takes a piece that has its text to sign-off: a review of the whole piece, the final checks and the sign-off.",
+    how: "Give it the piece code. Use it to carry on with a piece that you started earlier, in chat or in Writ.",
   },
   onboarding: {
     command: "/writ:onboarding",

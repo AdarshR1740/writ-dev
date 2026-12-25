@@ -1,4 +1,4 @@
-export { WritError } from "./writ/core.js";
+export { UUID, WritError } from "./writ/core.js";
 export { listPieces, findPiece, getPiece, getVoice, getSection, saveSectionDraft } from "./writ/read.js";
 export { workflowOf, HOUSE_KINDS, REQUIRED_HOUSE_KINDS, getSetup, createCompany, addFormats, getContextDocuments, saveContextDocument } from "./writ/setup.js";
 export type { HouseKind } from "./writ/setup.js";
@@ -11,4 +11,6 @@ export { lockedMessage, AI_LEASE_SECONDS, noteRead, noteReadPiece, noteReadSecti
 export type { LockScope } from "./writ/locks.js";
 export { checkPiece, confirmOutline, useResearch, saveSectionPoints } from "./writ/prepare.js";
 export { getCheckInput, saveSectionChecks, saveFinalChecks } from "./writ/checks.js";
+export { markSections, getSignOff, signOff, recordCustomerApproval } from "./writ/finish.js";
+export { exportPiece, sendToWordpress } from "./writ/export.js";
 export { getAlignmentInput, saveAlignmentCheck, getReviewInput } from "./writ/alignment.js";

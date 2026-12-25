@@ -32,5 +32,8 @@ A writer can run the Writ workflow from Claude. Claude acts as the signed-in wri
 11. Claude can check whether the outline still matches the idea, and save the result in the same shape as the app. The save is refused when the outline, scope or brief changed after Claude read it, and when the outline is confirmed.
     Test: `mcp-server/src/writ.test.ts` (the alignment check of the outline)
 
+12. A piece can be finished: sections marked as written, the customer's approval, and sign-off of exactly the text that was shown.
+    Tests and details: [mcp-finish-piece](mcp-finish-piece.md)
+
 ## Out of scope
 - Deleting a piece through Claude. Not built.

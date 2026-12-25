@@ -230,3 +230,41 @@ Deno.test("publish wordpress_draft: a lost history entry does not turn a sent dr
     assert.ok(Array.isArray(r.body.warnings) && r.body.warnings.length > 0);
   } finally { net.restore(); }
 });
+
+Deno.test("publish wordpress_draft: an AI app's own id goes in the history entry, and the web app has none", async () => {
+  const claims = btoa(JSON.stringify({ sub: USER.id, client_id: "0a000000-0000-4000-8000-000000000001" })).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const token = `h.${claims}.s`;
+  const body = { action: "wordpress_draft", piece_id: PIECE, html: "<p>Hello</p>" };
+  for (const [t, id] of [[token, "0a000000-0000-4000-8000-000000000001"], ["good-token", undefined]] as const) {
+    signIn(USER, t);
+    const log = draftDb(piece(), await targetRow());
+    const net = stubPublicNet(() => jsonResponse({ id: 5 }));
+    try {
+      assert.equal((await call(handler, post(body, { token: t }))).status, 200);
+      const event = arg(log.find((q) => q.table === "piece_events")!, "upsert")![0] as { detail: Record<string, unknown> };
+      assert.equal(event.detail.client_id, id);
+    } finally { net.restore(); }
+  }
+});
+
+Deno.test("publish wordpress_draft: nothing goes to another site than the one that was agreed to", async () => {
+  signIn(USER);
+  draftDb(piece(), await targetRow());
+  const net = stubPublicNet(() => jsonResponse({ id: 5 }));
+  try {
+    assert.match(String((await call(handler, draft({ site_url: "https://old.example.com" }))).body.error), /connected site is now https:\/\/blog\.example\.com\. Nothing was sent/);
+    assert.equal(net.calls.length, 0);
+    assert.equal((await call(handler, draft({ site_url: "https://blog.example.com" }))).status, 200);
+  } finally { net.restore(); }
+});
+
+Deno.test("publish wordpress_draft: no answer from the site does not say that nothing was sent", async () => {
+  signIn(USER);
+  draftDb(piece(), await targetRow());
+  const net = stubPublicNet(() => { throw new Error("timed out"); });
+  try {
+    const r = await call(handler, draft());
+    assert.equal(r.status, 502);
+    assert.match(String(r.body.error), /may be there already\. Look in WordPress/);
+  } finally { net.restore(); }
+});

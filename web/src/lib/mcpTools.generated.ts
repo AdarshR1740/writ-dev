@@ -14,7 +14,7 @@ export interface McpPrompt { name: string; command: string; summary: string; how
 export interface McpReference { version: string; groups: { name: string; tools: McpTool[] }[]; prompts: McpPrompt[] }
 
 export const MCP_REFERENCE: McpReference = {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "groups": [
     {
       "name": "Look things up",
@@ -183,6 +183,45 @@ export const MCP_REFERENCE: McpReference = {
               "type": "string",
               "required": true,
               "description": "The piece code (SI-0012) or id"
+            }
+          ]
+        },
+        {
+          "name": "writ_get_workflow",
+          "summary": "The steps, the writing rules and the questions of a workflow. The same text as the commands below, for an AI app that does not show commands.",
+          "when": "Before a piece is started, written, finished or exported, in an app without commands.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "workflow",
+              "type": "one of \"onboarding\", \"new_piece\", \"finish_piece\", \"write_section\", \"write_image_prompts\"",
+              "required": false,
+              "description": "Leave it out for the list"
+            },
+            {
+              "name": "piece",
+              "type": "string",
+              "required": false,
+              "description": "The piece code (SI-0012) or id. Needed for finish_piece, write_section and write_image_prompts"
+            },
+            {
+              "name": "section_id",
+              "type": "string",
+              "required": false,
+              "description": "The section id from writ_get_piece. Needed for write_section"
+            },
+            {
+              "name": "format",
+              "type": "one of \"4:5\", \"1:1\"",
+              "required": false,
+              "description": "For write_image_prompts: 4:5 (feed, the default) or 1:1 (square)"
+            },
+            {
+              "name": "idea",
+              "type": "string",
+              "required": false,
+              "description": "For new_piece: the writer's idea, in a few words"
             }
           ]
         }
@@ -395,7 +434,7 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_add_research",
-          "summary": "Saves findings Claude found as unreviewed research items with their sources. Quotes are not checked against the pages.",
+          "summary": "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
           "when": "After searching the web for the piece or for one section.",
           "effect": "saves",
           "needsApproval": false,
@@ -429,6 +468,12 @@ export const MCP_REFERENCE: McpReference = {
               "type": "string",
               "required": false,
               "description": "No longer used: gap searches were removed. Leave it out"
+            },
+            {
+              "name": "approved_by_writer",
+              "type": "boolean",
+              "required": false,
+              "description": "True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise"
             }
           ]
         },
@@ -533,7 +578,7 @@ export const MCP_REFERENCE: McpReference = {
         {
           "name": "writ_save_alignment_check",
           "summary": "Saves the outline's alignment check: whether it still matches your idea and answers the core question, with at most 6 things to look at. It only advises. Refused, with a clear message, when the outline, scope or brief changed after Claude read it, or while the writer is editing the outline in Writ.",
-          "when": "After Claude checks the outline, if you want that check.",
+          "when": "When Claude has checked the outline, before it shows it to you.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -618,7 +663,7 @@ export const MCP_REFERENCE: McpReference = {
         },
         {
           "name": "writ_save_section_draft",
-          "summary": "Saves a drafted section as an AI draft for you to review in Writ. It becomes the section's text only if you have written none (or the text is still exactly the previous AI draft, untouched), and never overwrites text you wrote. Refused, with a clear message, while the writer is editing it in Writ.",
+          "summary": "Saves a drafted section as an AI draft for you to review in Writ. It becomes the section's text only if you have written none (or the text is still exactly the previous AI draft, untouched), and never overwrites text you wrote, unless you say yes to it. Refused, with a clear message, while the writer is editing it in Writ.",
           "when": "After Claude drafts a section.",
           "effect": "saves",
           "needsApproval": false,
@@ -634,6 +679,12 @@ export const MCP_REFERENCE: McpReference = {
               "type": "string",
               "required": true,
               "description": "The section text as Markdown"
+            },
+            {
+              "name": "replace_text",
+              "type": "boolean",
+              "required": false,
+              "description": "True only after the writer saw this exact version and said yes to putting it in place of the text they changed themselves. Leave it out otherwise"
             }
           ]
         },
@@ -681,6 +732,33 @@ export const MCP_REFERENCE: McpReference = {
               "description": ""
             }
           ]
+        },
+        {
+          "name": "writ_mark_sections",
+          "summary": "Marks sections as written, or opens them again. A section that changed after Claude read it is left alone and reported.",
+          "when": "When you approve a section's text, or want to change one that is marked as written.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "section_ids",
+              "type": "list of string",
+              "required": true,
+              "description": "The section ids from writ_get_piece"
+            },
+            {
+              "name": "status",
+              "type": "one of \"written\", \"writing\"",
+              "required": true,
+              "description": "written: the writer approved the text. writing: open it again to change it"
+            }
+          ]
         }
       ]
     },
@@ -722,7 +800,7 @@ export const MCP_REFERENCE: McpReference = {
         {
           "name": "writ_save_final_checks",
           "summary": "Saves the final scope check and the final SEO/GEO check for the whole piece, with the meta title and description.",
-          "when": "After the last section, before your review.",
+          "when": "Before your review of the whole piece, and again after your last change.",
           "effect": "saves",
           "needsApproval": false,
           "params": [
@@ -743,6 +821,146 @@ export const MCP_REFERENCE: McpReference = {
               "type": "{ checks: list of { area: one of \"seo\", \"geo\", check: string, label?: string, status: one of \"fine\", \"improve\", \"n/a\", evidence?: string, fix?: string }, meta_title?: string, meta_description?: string }",
               "required": false,
               "description": ""
+            },
+            {
+              "name": "basis",
+              "type": "string",
+              "required": false,
+              "description": "The basis from writ_get_check_input, copied exactly. It ties the result to the text you checked"
+            }
+          ]
+        },
+        {
+          "name": "writ_record_customer_approval",
+          "summary": "Records that the customer approved the piece, and who it was. Only for formats that ask for it.",
+          "when": "When you tell Claude that the customer approved.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "approver",
+              "type": "string",
+              "required": true,
+              "description": "The name of the person at the customer who approved it, as the writer gave it"
+            },
+            {
+              "name": "note",
+              "type": "string",
+              "required": false,
+              "description": "How or when they approved it, if the writer said so"
+            }
+          ]
+        },
+        {
+          "name": "writ_get_sign_off",
+          "summary": "The whole text, what still blocks sign-off, what is worth a look, and the record of how the piece was made.",
+          "when": "Before you sign a piece off.",
+          "effect": "reads",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            }
+          ]
+        },
+        {
+          "name": "writ_sign_off",
+          "summary": "Signs the piece off in your name. The text is final after it; a later change makes a new version. Refused when anything still blocks it, or when the text changed after Claude showed it to you. The history says that it was done through the app.",
+          "when": "Only after you say yes to signing off this piece.",
+          "effect": "moves the piece on",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "basis",
+              "type": "string",
+              "required": true,
+              "description": "The basis from writ_get_sign_off, copied exactly"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Export",
+      "tools": [
+        {
+          "name": "writ_export_piece",
+          "summary": "Gives the finished text of a signed-off piece as Markdown or HTML, the same text as the export in Writ. The export is noted in the piece's history.",
+          "when": "When you want the text of a finished piece.",
+          "effect": "saves",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "format",
+              "type": "one of \"markdown\", \"html\", \"details\"",
+              "required": true,
+              "description": "markdown: with the title, for documents and most editors. html: the body without the title, for a CMS. details: no text, only the rest (the WordPress site, the sources that can be added, the meta title); this is not noted as an export"
+            },
+            {
+              "name": "sources",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add a list of the piece's sources at the end. Off unless the writer asks"
+            },
+            {
+              "name": "disclosure",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add the company's disclosure line at the end. Off unless the writer asks"
+            }
+          ]
+        },
+        {
+          "name": "writ_send_to_wordpress",
+          "summary": "Sends a signed-off piece to your company's connected WordPress site as a draft. It never publishes, and it goes only to the site that you agreed to.",
+          "when": "Only after you say yes to sending it to that site.",
+          "effect": "creates",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "site",
+              "type": "string",
+              "required": true,
+              "description": "The site from writ_export_piece that the writer agreed to"
+            },
+            {
+              "name": "sources",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add a list of the piece's sources at the end. Off unless the writer asks"
+            },
+            {
+              "name": "disclosure",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add the company's disclosure line at the end. Off unless the writer asks"
             }
           ]
         }
@@ -760,13 +978,26 @@ export const MCP_REFERENCE: McpReference = {
     {
       "name": "new_piece",
       "command": "/writ:new_piece",
-      "summary": "Takes a piece from idea to a first draft: the brief, scope, research, outline, then each section's talking points and draft.",
-      "how": "Claude asks for your feedback at every step and only confirms a step when you approve. There is no sign-off in chat: the draft stays in Writ for your review.",
+      "summary": "Takes a piece from idea to sign-off: the brief, scope, research, outline, each section's talking points and draft, the final checks and the sign-off.",
+      "how": "Claude does each step first, then shows it and asks you once. It only confirms a step when you approve. It signs the piece off only after you say yes to that. You can stop at any step and carry on later, here or in Writ.",
       "args": [
         {
           "name": "idea",
           "required": false,
           "description": "Your idea for the piece, in a few words"
+        }
+      ]
+    },
+    {
+      "name": "finish_piece",
+      "command": "/writ:finish_piece",
+      "summary": "Takes a piece that has its text to sign-off: a review of the whole piece, the final checks and the sign-off.",
+      "how": "Give it the piece code. Use it to carry on with a piece that you started earlier, in chat or in Writ.",
+      "args": [
+        {
+          "name": "piece",
+          "required": true,
+          "description": "The piece code, for example SI-0012"
         }
       ]
     },

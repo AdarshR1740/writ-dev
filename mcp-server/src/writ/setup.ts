@@ -12,7 +12,7 @@ import { WritError, must } from "./core.js";
 export type Recipe = {
   brief?: Record<string, boolean>;
   contract?: { mode?: string };
-  research?: { web_search?: boolean; review?: boolean; serp?: boolean };
+  research?: { web_search?: boolean; max_searches?: number; review?: boolean; serp?: boolean };
   outline?: { mode?: string; template?: string[] };
   sections?: { timing?: string; research?: boolean };
   writing?: { ai_draft?: boolean };
@@ -29,7 +29,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
   const askFor = Object.entries(r.brief ?? {}).filter(([, on]) => on).map(([k]) => k);
   return {
     scope: r.contract?.mode ?? "full",
-    research: { web_search: r.research?.web_search ?? true, review: r.research?.review ?? true, serp: r.research?.serp === true },
+    research: { web_search: r.research?.web_search ?? true, review: r.research?.review ?? true, serp: r.research?.serp === true, max_searches: r.research?.max_searches ?? 6 },
     outline: r.outline?.mode ?? "free",
     section_research: r.sections?.research === true,
     checks: {
@@ -37,6 +37,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
       // A workflow saved before this check existed has no switch for it, which counts as on (as in the web app).
       prose: r.checks?.prose !== false,
       contract: r.checks?.contract === true && r.contract?.mode !== "off", seo: r.checks?.seo === true, geo: r.checks?.geo === true,
+      customer_approval: (r.checks as { customer_approval?: boolean } | undefined)?.customer_approval === true,
     },
     ...(r.outline?.mode === "fixed" && r.outline.template?.length ? { fixed_sections: r.outline.template } : {}),
     ...(r.outline?.mode === "beats" ? { beat_names: r.outline.template ?? [] } : {}),

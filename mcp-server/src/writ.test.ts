@@ -48,6 +48,14 @@ describe("saveSectionDraft", () => {
     expect(r.became_section_text).toBe(false);
     expect(updates).toEqual([{ ai_draft: "Draft" }]);
   });
+  it("replaces the writer's text only after their yes, and still counts as started by AI", async () => {
+    const { db, updates } = fake({ ...base, content: "My own words" });
+    expect((await saveSectionDraft(db, ID, "Draft", true)).became_section_text).toBe(true);
+    expect(updates).toEqual([{ ai_draft: "Draft", content: "Draft" }]);
+    const busy = fake({ ...base, content: "My own words" }, undefined, { conflict: true });
+    await expect(saveSectionDraft(busy.db, ID, "Draft", true)).rejects.toThrow(/nothing was saved/);
+    expect(busy.updates).toHaveLength(1);
+  });
   it("takes ## headings only when the format is one section, and never a # heading", async () => {
     const one = { writing: { ai_draft: true }, outline: { mode: "off" } };
     const { db, updates } = fake(base, one);
@@ -244,9 +252,26 @@ describe("addResearch", () => {
     expect(r).toMatchObject({ added: 1 });
     expect(String((r as { note: string }).note)).toMatch(/not checked/);
   });
+  it("saves what the writer agreed to as approved, and tells the app where to find it", async () => {
+    const { db, rpcs } = fakeWrite({ rpc: () => ({ data: { added: 1, new_sources: 1, item_ids: [R1] } }) });
+    const r = await addResearch(db, "SI-0099", [finding], SEC, false, undefined, true);
+    expect(rpcs[0].args).toEqual({ target_piece: ID, findings: [finding], target_section: SEC, auto: false, gap_search: false, approved: true });
+    expect(String((r as { note: string }).note)).toMatch(/Saved as approved.*Read the section again/);
+  });
+  it("says how to add a source when the research is closed", async () => {
+    const { db } = fakeWrite({ rpc: () => ({ error: { message: "this section's research is already finished" } }) });
+    await expect(addResearch(db, "SI-0099", [finding], SEC)).rejects.toThrow(/show it to them, and on their yes call this again with approved_by_writer true/);
+    const own = fakeWrite({ rpc: () => ({ error: { message: "research by search is switched off for this piece" } }) });
+    await expect(addResearch(own.db, "SI-0099", [finding], SEC, false, undefined, true)).rejects.toThrow(/takes no sources.*writ_add_expert_answer/);
+  });
+  it("asks for the section when a piece is being written", async () => {
+    const { db } = fakeWrite({ rpc: () => ({ error: { message: "piece-level research is finished" } }) });
+    await expect(addResearch(db, "SI-0099", [finding], undefined, false, undefined, true)).rejects.toThrow(/with the section_id and approved_by_writer true/);
+  });
   it("explains that the database change is missing when the function does not exist", async () => {
     const { db } = fakeWrite({ rpc: () => ({ error: { code: "PGRST202", message: "Could not find the function public.add_research_findings" } }) });
     await expect(addResearch(db, "SI-0099", [finding])).rejects.toThrow(/20261127000000_add_research_findings/);
+    await expect(addResearch(db, "SI-0099", [finding], SEC, false, undefined, true)).rejects.toThrow(/20261228000000_late_source/);
   });
   it("passes on Writ's own refusal", async () => {
     const { db } = fakeWrite({ rpc: () => ({ error: { message: "confirm the reader contract before researching" } }) });
@@ -581,41 +606,32 @@ describe("saveContextDocument safeguards", () => {
 // ---------------------------------------------------------------------------------------------------------------------
 
 describe("FORMAT_PRESETS (generated from the app)", () => {
-  type Flat = Record<string, unknown>;
-  const flat = (o: Flat, p = ""): [string, unknown][] =>
-    Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) ? flat(v as Flat, p + k + ".") : [[p + k, v] as [string, unknown]]));
-  const blog = FORMAT_PRESETS.find((p) => p.key === "longform_blog")!;
-  // Settings that make a format itself, not a step of the workflow.
-  const FORMAT_OWN = /^(base|brief\.customer|brief\.offer|checks\.customer_approval|checks\.prose|signoff\..*|outline\.mode|outline\.template)$/;
+  type R = { contract: { mode: string }; outline: { mode: string; template: string[] }; research: { web_search: boolean; max_searches: number; serp: boolean }; sections: { research: boolean }; checks: { prose: boolean; seo: boolean }; image_prompts: { enabled: boolean } };
+  const recipe = (key: string) => FORMAT_PRESETS.find((p) => p.key === key)!.recipe as unknown as R;
 
   it("has the standard formats with unique keys", () => {
     expect(FORMAT_PRESETS.length).toBeGreaterThanOrEqual(14);
     expect(new Set(FORMAT_PRESETS.map((p) => p.key)).size).toBe(FORMAT_PRESETS.length);
     for (const p of FORMAT_PRESETS) expect(p.name.length, p.key).toBeGreaterThan(0);
   });
-  it("gives every format the full blog workflow: every step the blog has on is on", () => {
-    const blogOn = flat(blog.recipe).filter(([k, v]) => v === true && !FORMAT_OWN.test(k)).map(([k]) => k);
-    expect(blogOn).toEqual(expect.arrayContaining(["research.web_search", "research.serp", "contract.ai_thread", "sections.research", "checks.grammar", "checks.fact", "checks.contract", "checks.seo", "checks.geo"]));
-    for (const p of FORMAT_PRESETS) {
-      const mine = Object.fromEntries(flat(p.recipe));
-      const off = blogOn.filter((k) => mine[k] !== true);
-      expect(off, p.key + " has blog steps switched off").toEqual([]);
-      expect((p.recipe as { contract: { mode: string } }).contract.mode, p.key + " scope").toBe("full");
+  it("plans posts in beats, with light research, and a blog in sections", () => {
+    for (const key of ["tl_linkedin", "promo_social", "short_social", "instagram_caption"]) {
+      expect(recipe(key).outline, key).toEqual({ mode: "beats", template: ["Hook", "Point", "Proof", "Close"] });
+      expect(recipe(key).sections.research, key).toBe(false);
+      expect(recipe(key).checks.seo, key).toBe(false);
     }
+    expect(recipe("tl_linkedin").research).toMatchObject({ web_search: true, max_searches: 3, serp: false });
+    expect(recipe("instagram_caption").image_prompts.enabled).toBe(true);
+    expect(recipe("longform_blog")).toMatchObject({ outline: { mode: "free" }, research: { max_searches: 6, serp: true }, sections: { research: true }, checks: { seo: true } });
   });
   it("has the Reads well check on, except where short lines are normal", () => {
-    const off = FORMAT_PRESETS.filter((p) => (p.recipe as { checks: { prose: boolean } }).checks.prose !== true).map((p) => p.key).sort();
+    const off = FORMAT_PRESETS.filter((p) => !recipe(p.key).checks.prose).map((p) => p.key).sort();
     expect(off).toEqual(["instagram_carousel", "linkedin_carousel", "short_video_script", "video_script", "webinar_outline", "x_thread"]);
   });
-  it("keeps a fixed outline's sections for the formats that have them, and a free outline for the rest", () => {
-    for (const p of FORMAT_PRESETS) {
-      const o = (p.recipe as { outline: { mode: string; template: string[] } }).outline;
-      expect(["fixed", "free"], p.key).toContain(o.mode);
-      if (o.mode === "fixed") expect(o.template.length, p.key).toBeGreaterThan(0);
-      else expect(o.template, p.key).toEqual([]);
-    }
-    expect(FORMAT_PRESETS.filter((p) => (p.recipe as { outline: { mode: string } }).outline.mode === "fixed").map((p) => p.key).sort())
+  it("keeps a fixed outline's sections for the formats that have them", () => {
+    expect(FORMAT_PRESETS.filter((p) => recipe(p.key).outline.mode === "fixed").map((p) => p.key).sort())
       .toEqual(["case_study", "instagram_carousel", "linkedin_carousel", "short_video_script", "video_script", "webinar_outline", "x_thread"]);
+    for (const p of FORMAT_PRESETS) if (recipe(p.key).outline.mode === "fixed") expect(recipe(p.key).outline.template.length, p.key).toBeGreaterThan(0);
   });
 });
 
@@ -988,10 +1004,36 @@ describe("second review fixes", () => {
     const r = (await getCheckInput(fakeWrite({ piece, section: SECTION, contract: CONTRACT, research: ITEMS }).db, "SI-0099", SEC)) as { research: { n: number }[] };
     expect(r.research.map((x) => x.n)).toEqual([1, 2]);
   });
-  it("gives every format except the case study the long-form base", () => {
-    const bases = Object.fromEntries(FORMAT_PRESETS.map((p) => [p.key, (p.recipe as { base: string }).base]));
-    expect(bases.case_study).toBe("case_study");
-    expect(Object.entries(bases).filter(([k]) => k !== "case_study").every(([, b]) => b === "long_form")).toBe(true);
+});
+
+describe("the research of a section", () => {
+  /** Records which items are asked for: the scope of the last read of research_items. */
+  const asked = (recipe: Record<string, unknown>) => {
+    const scopes: string[] = [];
+    const { db, updates } = fakeWrite({ piece: { recipe }, section: { id: SEC, piece_id: ID, heading: "H", purpose: "", status: "writing", content: "", expectation_ids: [], points: null, brief: null, structure: null }, research: ITEMS });
+    const from = db.from.bind(db);
+    db.from = ((table: string) => {
+      const q = from(table) as unknown as { eq: (k: string, v: unknown) => unknown };
+      if (table === "research_items") { const eq = q.eq; q.eq = (k, v) => { if (k === "scope") scopes.push(String(v)); return eq(k, v); }; }
+      return q;
+    }) as never;
+    return { db, scopes, updates };
+  };
+  it("is all of the piece's when the piece is one section, in the draft and in the points", async () => {
+    for (const recipe of [{ outline: { mode: "beats", template: ["Hook"] } }, { outline: { mode: "off" } }]) {
+      const w = asked(recipe);
+      expect((await getSection(w.db, SEC)).approved_research.map((r) => r.n)).toEqual([1, 2]);
+      await saveSectionPoints(w.db, SEC, [{ point: "P", refs: [2] }]);
+      expect(w.scopes).toEqual(["piece", "piece"]);
+    }
+  });
+  it("is the section's own in a piece with several sections, as the web app drafts from it", async () => {
+    for (const research of [true, false]) {
+      const w = asked({ outline: { mode: "fixed", template: ["A"] }, sections: { research } });
+      await getSection(w.db, SEC);
+      await saveSectionPoints(w.db, SEC, [{ point: "P", refs: [2] }]);
+      expect(w.scopes).toEqual(["section", "section"]);
+    }
   });
 });
 

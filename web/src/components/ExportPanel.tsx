@@ -20,7 +20,7 @@ export function ExportPanel({ piece, sections, disclosure }: {
   const { data } = useLoad(async () => {
     const [sources, target] = await Promise.all([
       supabase.from("research_items").select("sources(title, url, published)").eq("piece_id", piece.id).eq("status", "approved")
-        .not("source_id", "is", null).then(must<{ sources: { title: string; url: string | null; published: string | null } | null }[]>),
+        .not("source_id", "is", null).order("created_at").order("id").then(must<{ sources: { title: string; url: string | null; published: string | null } | null }[]>),
       supabase.from("publishing_targets").select("site_url").eq("company_id", piece.company_id).eq("kind", "wordpress").maybeSingle()
         .then(({ data: t }) => t as { site_url: string } | null),
     ]);

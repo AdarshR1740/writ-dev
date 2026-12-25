@@ -1,8 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { UUID, WritError, must, type PieceRow, type SectionRow } from "./core.js";
-import { findPiece, sectionResearch, sectionRows } from "./read.js";
+import { findPiece, researchForChecks, sectionRows } from "./read.js";
 import { type Recipe } from "./setup.js";
-import { isOneSection, type OutlineMode } from "../step-views.js";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Checks. The web app runs these on the server and saves the results in the piece's own fields; here Claude runs them
@@ -17,17 +16,6 @@ const SEO_GEO_KEYS_FINAL: Record<"seo" | "geo", readonly string[]> = { seo: SEO_
 
 export const flagOn = (r: Recipe | null | undefined, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], r) === true;
 export const CHECK_LABEL = (key: string) => key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-
-/** Approved research as the fact check sees it: a section's own items, or the piece's when sections have no research of their own. */
-async function researchForChecks(db: SupabaseClient, piece: Pick<PieceRow, "id" | "recipe">, sectionId: string) {
-  const sectionScoped = !isOneSection((piece.recipe?.outline?.mode ?? "free") as OutlineMode) && flagOn(piece.recipe, "sections.research");
-  if (sectionScoped) return sectionResearch(db, piece.id, sectionId);
-  const r = await db.from("research_items").select("id, statement, source_type, sources(title, url)").eq("piece_id", piece.id).eq("scope", "piece").eq("status", "approved").order("created_at").order("id");
-  return must(r, "Could not read the research").map((row, i) => {
-    const src = Array.isArray(row.sources) ? row.sources[0] : row.sources;
-    return { n: i + 1, id: row.id as string, statement: row.statement as string, type: row.source_type as string, source: (src?.title as string) || (src?.url as string) || "", url: (src?.url as string) || "" };
-  });
-}
 
 async function loadPieceForChecks(db: SupabaseClient, pieceId: string) {
   return must(await db.from("pieces").select("id, code, title, topic, primary_keyword, stage, recipe").eq("id", pieceId).maybeSingle(), "Piece") as
@@ -76,11 +64,15 @@ export async function getCheckInput(db: SupabaseClient, ref: string, sectionId?:
       scope_points_owed: owed.map((e) => ({ n: all.findIndex((x) => x.id === e.id) + 1, text: e.text })).map((e, i) => ({ n: i + 1, text: e.text })),
     };
   }
+  // Stands for exactly this text, so a result is never saved for text that changed. Read first: a change in between then makes the
+  // basis old, never the text. A database without it works as before.
+  const basis = await db.rpc("piece_text_basis", { target_piece: piece.id });
   const secs = must(await sectionRows(db, piece.id, "heading, content") as { data: unknown; error: { message: string } | null }, "Could not read the sections") as unknown as { heading: string; content: string; level?: number }[];
   const text = secs.map((x) => `${x.level === 3 ? "###" : "##"} ${x.heading}\n\n${x.content}`).join("\n\n");
   if (!secs.some((x) => x.content.trim())) throw new WritError("Nothing is written yet, so there is nothing to check.");
   const serp = must(await db.from("research_items").select("statement").eq("piece_id", piece.id).eq("source_type", "serp").eq("status", "approved"), "Could not read the research") as { statement: string }[];
   return {
+    ...(basis.error ? {} : { basis: basis.data as string }),
     code: piece.code, scope: "piece", enabled: { contract: enabled.contract && all.length > 0, seo: enabled.seo, geo: enabled.geo },
     title: piece.title, primary_keyword: piece.primary_keyword, reader_question: c.core_question ?? "",
     scope_points: all.map((e, i) => ({ n: i + 1, text: e.text })),
@@ -184,10 +176,17 @@ export type SeoGeoItem = { area: "seo" | "geo"; check: string; label?: string; s
 export async function saveFinalChecks(db: SupabaseClient, ref: string, a: {
   contract?: { results: ContractResult[] };
   seo_geo?: { checks: SeoGeoItem[]; meta_title?: string; meta_description?: string };
+  /** From getCheckInput: the text the checks ran on. */
+  basis?: string;
 }) {
   if (!a.contract && !a.seo_geo) throw new WritError("Give the contract results or the SEO/GEO checks.");
   const piece = await findPiece(db, ref);
   if (piece.stage !== "writing" && piece.stage !== "done") throw new WritError(`The final checks run once the piece is being written (this piece is at ${piece.stage}).`);
+  if (a.basis !== undefined) {
+    const now = await db.rpc("piece_text_basis", { target_piece: piece.id });
+    if (now.error) throw new WritError(`Could not compare the text: ${now.error.message}`);
+    if (now.data !== a.basis) throw new WritError("The text changed after you read it for the final checks. Nothing was saved. Read it again with writ_get_check_input and run the checks on the new text.");
+  }
   const on = enabledChecks(piece.recipe);
   const patch: Record<string, unknown> = {};
   const out: Record<string, unknown> = {};
@@ -197,7 +196,7 @@ export async function saveFinalChecks(db: SupabaseClient, ref: string, a: {
     const all = ((ct.data as { expectations?: { id: string; text: string }[] } | null)?.expectations) ?? [];
     if (!on.contract || !all.length) throw new WritError("The contract check is off for this format, or the piece has no scope points.");
     const results = contractResults(all, a.contract.results);
-    patch.final_check = { checked_at, rev: null, results };
+    patch.final_check = { checked_at, rev: null, results, ...(a.basis === undefined ? {} : { basis: a.basis }) };
     out.contract = { met: results.filter((r) => r.status === "met").length, partly: results.filter((r) => r.status === "partly").length, missing: results.filter((r) => r.status === "missing").length };
   }
   if (a.seo_geo) {

@@ -78,7 +78,8 @@ token (Supabase's OAuth server), separate from the app's sign-in; the server onl
 
 1. **Deploy once** so `/srv/writ/current/mcp-server/dist` exists (`./deploy/deploy.sh <user>@<vm-ip>`).
 2. **Supabase OAuth app** (dashboard, Authentication, OAuth Apps): create one named "Claude", redirect URIs
-   `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`. Keep "Allow Dynamic OAuth Apps" off.
+   `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`. Keep "Allow Dynamic OAuth Apps" off: with it on, anyone could
+   register an app with a ChatGPT return address, which the consent page accepts.
    Set **Token Endpoint Auth Method** to `client_secret_post`: claude.ai sends the secret in the request body, and with the default
    `client_secret_basic` Supabase refuses it (`invalid_credentials`, HTTP 400 on `/auth/v1/oauth/token`).
    Note its client ID and secret.
@@ -119,7 +120,21 @@ token (Supabase's OAuth server), separate from the app's sign-in; the server onl
    `https://antigravity.google/oauth-callback` (app, IDE and CLI) and `https://antigravity.google.com/oauth/callback` (remote agents).
    Add its client ID to `WRIT_OAUTH_CLIENT_IDS` in `/srv/writ/mcp.env`, after Claude's, with a comma between them, then run
    `systemctl --user restart writ-mcp`. The consent page allows only the addresses in `web/src/lib/oauthConsent.ts`.
-   Writ shows the app's Supabase name in edit locks ("Antigravity (for Priya)"), so give each app a name writers will know.
+   Writ shows the app's Supabase name in edit locks ("Antigravity (for Priya)") and in a piece's history, so give each app a name
+   writers will know.
+9. **ChatGPT (optional, not tried yet with a real account).** The two sides need each other's values, so do it in this order:
+   1. In ChatGPT, open `chatgpt.com/plugins`, press plus, then "Add custom MCP server". The address is
+      `https://writ-v1.duckdns.org/mcp`, with OAuth. Copy the return address (redirect URI) it shows. It looks like
+      `https://chatgpt.com/connector/oauth/...` and belongs to this one connection.
+   2. In Supabase (Authentication, OAuth Apps), create an app named "ChatGPT" with exactly that address. Supabase takes no wildcards, so
+      every new connection in ChatGPT needs its address added here. Set **Token Endpoint Auth Method** to `client_secret_post`. If the
+      sign-in ends with `invalid_credentials`, try `client_secret_basic`: OpenAI does not say which one ChatGPT uses.
+   3. Enter the client ID and secret in ChatGPT.
+   4. Add the client ID to `WRIT_OAUTH_CLIENT_IDS` in `/srv/writ/mcp.env`, with a comma, and run `systemctl --user restart writ-mcp`.
+   5. Connect, sign in, and press Allow on the Writ page. Then ask ChatGPT: "What can I do with Writ?" It should call
+      `writ_get_workflow`.
+10. **The Gemini app: not possible yet.** Google allows custom apps only for adults in the US with a personal account, and Writ does not
+   trust its return address, which other apps share. Why, and what to do when that changes: `docs/specs/mcp-any-app.md`.
 
 ## Order when a change has a migration
 

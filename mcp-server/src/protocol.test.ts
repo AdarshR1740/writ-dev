@@ -18,12 +18,12 @@ describe("MCP server over stdio", () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(tools).toEqual([
       "writ_add_expert_answer", "writ_add_formats", "writ_add_research", "writ_check_piece", "writ_complete_research", "writ_confirm_outline",
-      "writ_confirm_scope", "writ_create_company", "writ_get_check_input", "writ_get_context_documents", "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research",
-      "writ_get_section", "writ_get_setup", "writ_get_voice", "writ_list_pieces", "writ_review_research", "writ_save_alignment_check",
+      "writ_confirm_scope", "writ_create_company", "writ_export_piece", "writ_get_check_input", "writ_get_context_documents", "writ_get_image_prompt_input", "writ_get_piece", "writ_get_research",
+      "writ_get_section", "writ_get_setup", "writ_get_sign_off", "writ_get_voice", "writ_get_workflow", "writ_list_pieces", "writ_mark_sections", "writ_record_customer_approval", "writ_review_research", "writ_save_alignment_check",
       "writ_save_context_document", "writ_save_final_checks", "writ_save_image_prompts", "writ_save_outline", "writ_save_scope",
-      "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_start_piece", "writ_use_research",
+      "writ_save_section_checks", "writ_save_section_draft", "writ_save_section_points", "writ_send_to_wordpress", "writ_sign_off", "writ_start_piece", "writ_use_research",
     ]);
-    expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["new_piece", "onboarding", "write_image_prompts", "write_section"]);
+    expect((await client.listPrompts()).prompts.map((p) => p.name).sort()).toEqual(["finish_piece", "new_piece", "onboarding", "write_image_prompts", "write_section"]);
     const r = await client.callTool({ name: "writ_list_pieces", arguments: {} });
     expect(r.isError).toBe(true);
     expect(JSON.stringify(r.content)).toMatch(/Sign-in over stdio was removed/);
@@ -35,21 +35,42 @@ describe("MCP server over stdio", () => {
     const tools = new Set((await client.listTools()).tools.map((t) => t.name));
     const newPiece = await promptText(client, "new_piece", { idea: "x" });
     const onboarding = await promptText(client, "onboarding");
-    for (const text of [newPiece, onboarding]) {
+    const finish = await promptText(client, "finish_piece", { piece: "SI-0012" });
+    for (const text of [newPiece, onboarding, finish]) {
       const mentioned = [...new Set(text.match(/writ_[a-z_]+/g) ?? [])];
       expect(mentioned.filter((m) => !tools.has(m))).toEqual([]);
     }
     expect(new Set(newPiece.match(/writ_[a-z_]+/g) ?? []).size).toBeGreaterThan(10);
-    expect(newPiece).toContain("The writer's idea: x");
-    for (const step of ["STEP 4. OUTLINE", "STEP 6. FINAL CHECKS, THEN REVIEW", "writ_save_alignment_check", "writ_save_section_checks", "writ_save_final_checks", "workflow.checks.fact"]) {
+    expect(newPiece).toMatch(/The writer's idea, as they gave it .*: "x"$/);
+    for (const step of ["STEP 4. OUTLINE", "STEP 1. THE BRIEF, WITH THE SCOPE", "STEP 6. CHECK AND REVIEW THE WHOLE PIECE", "STEP 7. SIGN OFF", "writ_save_alignment_check", "writ_save_section_checks", "writ_save_final_checks", "workflow.checks.fact"]) {
       expect(newPiece).toContain(step);
     }
-    // Nothing of the removed steps is left, the direction rules match the app's, and the alignment check is offered, not pushed.
+    // One question per step: the work comes first, and the writer is never asked whether to do it (docs/specs/mcp-short-flow.md).
+    for (const rule of [
+      "One message and one question per step", "One yes covers everything you showed in that message, and nothing that you did not show", "Create the piece with this scope?",
+      "Which should I drop? The rest is approved.", "Never approve an item that you did not list", "Go ahead with this outline?", "Happy with this section?", "do 1 to 4 without asking, then show it once",
+      "Ask before you draft only when", "The writer sets the pace", "you always propose: never ask for them first", "save it with writ_add_research (section_id, approved_by_writer true)", "it is written from what the company knows", "Do not draft over it", "do 4 without changing the text, show what the checks found with your suggested fixes", "became_section_text false", "leave out 2, draft from the beats", "AI drafts are switched off for this piece (ai_drafts_allowed is false)", "When you have to write anything new for the change, show it again", "Do not change a section that the writer approved", "run the final checks again without asking",
+    ]) expect(newPiece).toContain(rule);
+    expect(newPiece).not.toMatch(/or skip( it| them)?\?"|Confirm this scope\?|Ask whether to carry on|Offer the alignment check/);
+    // Both walkthroughs end with the writer's own yes to signing off, after the review.
+    for (const text of [newPiece, finish]) {
+      const at = ["STEP 6. CHECK AND REVIEW", "STEP 7. SIGN OFF"].map((x) => text.indexOf(x));
+      expect(at[0]).toBeGreaterThan(-1);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(text).toContain('An earlier "looks good" does not count');
+      expect(text).toContain("call writ_send_to_wordpress only on their yes to it");
+    }
+    expect(finish).toContain("say so, offer the export");
+    expect(finish).toContain("Show the whole text in STEP 6, always");
+    expect(newPiece).toContain("Never mark a section on a yes to a draft that is only in this chat");
+    expect(finish).toContain("Piece: SI-0012");
+    expect(finish).toContain("You are drafting ONE section");
+    // Nothing of the removed steps is left, the direction rules match the app's, and the outline is checked before it is shown.
     expect(newPiece).not.toMatch(/gap analysis|the benchmark|gap-0|outline_seo_geo|SEO and GEO check of the outline/i);
-    for (const rule of ["Never plan the layout", "never sections to copy", "Offer the alignment check once", "Do not insist", "If there is no planned structure and the piece has several sections", "Never add one only for variety"]) expect(newPiece).toContain(rule);
+    for (const rule of ["Never plan the layout", "never sections to copy", "Check it yourself before the writer sees it", "If there is no planned structure and the piece has several sections", "Never add one only for variety"]) expect(newPiece).toContain(rule);
     expect(newPiece).toContain("DRAFTING RULES");
     expect(newPiece).toContain("You are drafting ONE section");
-    // The drafting rules develop the notes, the points carry a reason, and the prose check is offered.
+    // The drafting rules develop the notes, the points carry a reason, and the prose check runs.
     for (const rule of ["Write developed prose.", "Do not copy a note's wording", "say why the point matters to the reader", "Speak to the writer directly", "A heading is not a link", "it wins over this rule", "THE COMPANY'S RULES COME FIRST", "follow it over these rules", "workflow.checks.prose"]) expect(newPiece).toContain(rule);
     await client.close();
   });
@@ -66,8 +87,8 @@ describe("MCP server over stdio", () => {
   it("onboarding shows the guide first, then branches on where the writer stands", async () => {
     const client = await connect();
     const text = await promptText(client, "onboarding");
-    expect(text.indexOf("# Welcome to Writ in Claude")).toBeGreaterThan(-1);
-    expect(text.indexOf("# Welcome to Writ in Claude")).toBeLessThan(text.indexOf("AFTER THE GUIDE"));
+    expect(text.indexOf("# Welcome to Writ")).toBeGreaterThan(-1);
+    expect(text.indexOf("# Welcome to Writ")).toBeLessThan(text.indexOf("AFTER THE GUIDE"));
     for (const must of ["writ_get_setup", "writ_create_company", "writ_save_context_document", "NO COMPANY", "Ask an owner or editor of your team to add a company, or ask Writ for an invite.", "house_file_ready", "Open questions", "/writ:new_piece"]) {
       expect(text).toContain(must);
     }
