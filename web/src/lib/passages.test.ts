@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { timesIn, wordsOf } from "./passages";
+import { shownWords, timesIn, wordsOf } from "./passages";
 
 describe("wordsOf", () => {
   it("gives the words as they show, without Markdown signs", () => {
     expect(wordsOf("## A *title*\n\nOne **bold** [link](https://a.example)\nline.\n\n- a\n- b\n\n> said\n\n| H | I |\n| --- | --- |\n| 1 | 2 |"))
       .toBe("A title One bold link line. a b said H I 1 2");
   });
+});
+
+describe("shownWords", () => {
+  it.each([
+    ["In a survey, **64% of pilots** stopped.", "In a survey, 64% of pilots stopped."],
+    ["cut **in the middle", "cut in the middle"],
+    ["- Budget: “unclear”.\n- It’s late.", "Budget: “unclear”. It’s late."],
+    ["2026. Then it grew.", "2026. Then it grew."],
+    ["It is 2\\*\\*10, **not", "It is 2**10, not"],
+    ["5 \\* 3 and snake\\_case", "5 * 3 and snake_case"],
+  ])("reads %j as people see it", (passage, words) => expect(shownWords(passage)).toBe(words));
 });
 
 describe("timesIn", () => {

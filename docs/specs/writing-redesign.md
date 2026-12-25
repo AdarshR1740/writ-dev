@@ -175,7 +175,7 @@ Writers of every format.
     Check: `20_ignored_flags.test.sql`
 46. A fact flag whose sentence is no longer in the text stays in the list and in the count, with "You changed this sentence. Run Facts again." If the check is current and the sentence still can't be found, it says "This sentence could not be found in the text." In both cases "Show in text" is off and "Ignore" works.
     Check: checks test.
-47. A "Reads well" passage or grammar suggestion that is no longer in the text is not shown or counted. A "Reads well" passage that is in the text more than once is not shown either, as today, because "Accept" could change the wrong one.
+47. A "Reads well" passage or grammar suggestion that is no longer in the text is not shown or counted. A "Reads well" passage that is in the text more than once is not shown either, as today, because "Accept" could change the wrong one. When "Accept" is undone, the flag is open again, and a Redo settles it again. The details show a quote without Markdown signs, unless a suggestion changes only those.
     Check: `checkFlags.test.ts`
 
 ### Marks in the text

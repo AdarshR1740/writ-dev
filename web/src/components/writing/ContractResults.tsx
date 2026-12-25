@@ -1,3 +1,4 @@
+import { shownWords } from "../../lib/passages";
 import { type CheckResult } from "../../lib/types";
 
 export function ContractResults({ results }: { results: CheckResult[] }) {
@@ -8,7 +9,7 @@ export function ContractResults({ results }: { results: CheckResult[] }) {
           <span className={`tag ${r.status === "met" ? "ok" : r.status === "partly" ? "flag" : ""}`}>{r.status}</span>
           <div className="stack" style={{ gap: 4 }}>
             <span>{r.text}</span>
-            {r.evidence && <q className="small muted">{r.evidence}</q>}
+            {r.evidence && <q className="small muted">{shownWords(r.evidence)}</q>}
             {r.status !== "met" && r.gap && <span className="small">{r.gap}</span>}
           </div>
         </li>

@@ -43,13 +43,21 @@ const blockText = (b: Block): string => {
 /** Text as one line of words, with its own quote marks when `raw` is set. */
 export const tidy = (text: string, raw = false) => { const w = new Words(); w.add(text); return (raw ? w.raw : w.text).trim(); };
 
+const wordsIn = (markdown: string, raw = false) => tidy(parseBlocks(markdown).map(blockText).join(" "), raw);
+/** A quoted passage as people read it: without Markdown signs, also those that lost their other half, and with its own quote marks. */
+export const shownWords = (passage: string) => {
+  // An escaped sign is a real character of the text, so it is kept apart from the signs that go.
+  const kept = keepYear(passage).replace(/\\([*~])/g, (_, sign) => (sign === "*" ? "\uE000" : "\uE001"));
+  return wordsIn(kept, true).replace(/\*\*|~~/g, "").replace(/\uE000/g, "*").replace(/\uE001/g, "~");
+};
+
 // Each check asks for the words of the same text several times while the writer types.
 const known = new Map<string, string>();
 /** The words of a Markdown text as they show. */
 export function wordsOf(markdown: string): string {
   let words = known.get(markdown);
   if (words === undefined) {
-    words = tidy(parseBlocks(markdown).map(blockText).join(" "));
+    words = wordsIn(markdown);
     if (known.size > 100) known.clear();
     known.set(markdown, words);
   }

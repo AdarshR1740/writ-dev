@@ -12,6 +12,8 @@ export interface GrammarFix {
   original: string;
   replacement: string;
   reason: string;
+  /** Set by "Accept": the text just before and just after it. Undo and Redo bring those back, and turn `on` off and on. */
+  accepted?: { before: string; after: string; on: boolean };
 }
 
 /** "Ignore" or "Show again" on one flag, or on all of them (`index` null), of one run of a check. */
@@ -55,8 +57,17 @@ export const openFactFlags = (section: Section): Placed<FactFlag>[] => notIgnore
 export const openProseFlags = (section: Section, text: string): Placed<ProseFlag>[] =>
   notIgnored(section.prose_check?.flags).filter((f) => timesIn(text, f.original) === 1 && !(timesIn(f.replacement, f.original) > 0 && timesIn(text, f.replacement) > 0));
 
-/** The suggestions whose words are still in the text. */
-export const openFixes = (fixes: GrammarFix[] | null | undefined, text: string): GrammarFix[] => (fixes ?? []).filter((f) => timesIn(text, f.original) > 0);
+/** The suggestions that are not accepted, and whose words are still in the text. */
+export const openFixes = (fixes: GrammarFix[] | null | undefined, text: string): GrammarFix[] =>
+  (fixes ?? []).filter((f) => !f.accepted?.on && timesIn(text, f.original) > 0);
+
+/** The suggestions after an Undo or Redo of an "Accept". The same list when nothing changes. */
+export function followUndo(fixes: GrammarFix[] | null, text: string): GrammarFix[] | null {
+  // The editor can add an empty last line that Undo leaves.
+  const now = text.trimEnd();
+  const turned = (f: GrammarFix) => f.accepted && (f.accepted.on ? f.accepted.before : f.accepted.after).trimEnd() === now;
+  return fixes?.some(turned) ? fixes.map((f) => (turned(f) ? { ...f, accepted: { ...f.accepted!, on: !f.accepted!.on } } : f)) : fixes;
+}
 
 /** The scope results for the points that the section still covers. */
 export const scopeResults = (section: Section): CheckResult[] =>
