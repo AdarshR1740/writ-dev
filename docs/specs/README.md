@@ -29,6 +29,7 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [mcp-workflows](mcp-workflows.md) | Map of every workflow through MCP: what exists, what is missing, build order (draft) |
 | [mcp-finish-piece](mcp-finish-piece.md) | Finish a piece from an AI app: mark written, customer approval, sign-off |
 | [mcp-export](mcp-export.md) | Export a piece from an AI app: Markdown, HTML, WordPress draft |
+| [mcp-late-source](mcp-late-source.md) | Add a source while writing, in an AI app |
 | [mcp-short-flow](mcp-short-flow.md) | One question per step, from idea to sign-off in an AI app |
 | [edit-locks](edit-locks.md) | Locks for outline, sections and AI runs |
 | [name-ai-apps](name-ai-apps.md) | Locks and changes name the connected AI app |

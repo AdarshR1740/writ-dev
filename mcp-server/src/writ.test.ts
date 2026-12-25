@@ -252,9 +252,26 @@ describe("addResearch", () => {
     expect(r).toMatchObject({ added: 1 });
     expect(String((r as { note: string }).note)).toMatch(/not checked/);
   });
+  it("saves what the writer agreed to as approved, and tells the app where to find it", async () => {
+    const { db, rpcs } = fakeWrite({ rpc: () => ({ data: { added: 1, new_sources: 1, item_ids: [R1] } }) });
+    const r = await addResearch(db, "SI-0099", [finding], SEC, false, undefined, true);
+    expect(rpcs[0].args).toEqual({ target_piece: ID, findings: [finding], target_section: SEC, auto: false, gap_search: false, approved: true });
+    expect(String((r as { note: string }).note)).toMatch(/Saved as approved.*Read the section again/);
+  });
+  it("says how to add a source when the research is closed", async () => {
+    const { db } = fakeWrite({ rpc: () => ({ error: { message: "this section's research is already finished" } }) });
+    await expect(addResearch(db, "SI-0099", [finding], SEC)).rejects.toThrow(/show it to them, and on their yes call this again with approved_by_writer true/);
+    const own = fakeWrite({ rpc: () => ({ error: { message: "research by search is switched off for this piece" } }) });
+    await expect(addResearch(own.db, "SI-0099", [finding], SEC, false, undefined, true)).rejects.toThrow(/takes no sources.*writ_add_expert_answer/);
+  });
+  it("asks for the section when a piece is being written", async () => {
+    const { db } = fakeWrite({ rpc: () => ({ error: { message: "piece-level research is finished" } }) });
+    await expect(addResearch(db, "SI-0099", [finding], undefined, false, undefined, true)).rejects.toThrow(/with the section_id and approved_by_writer true/);
+  });
   it("explains that the database change is missing when the function does not exist", async () => {
     const { db } = fakeWrite({ rpc: () => ({ error: { code: "PGRST202", message: "Could not find the function public.add_research_findings" } }) });
     await expect(addResearch(db, "SI-0099", [finding])).rejects.toThrow(/20261127000000_add_research_findings/);
+    await expect(addResearch(db, "SI-0099", [finding], SEC, false, undefined, true)).rejects.toThrow(/20261228000000_late_source/);
   });
   it("passes on Writ's own refusal", async () => {
     const { db } = fakeWrite({ rpc: () => ({ error: { message: "confirm the reader contract before researching" } }) });

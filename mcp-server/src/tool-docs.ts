@@ -55,7 +55,7 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_confirm_scope: { group: "Start a piece and its scope", effect: "moves the piece on", summary: "Confirms the scope, which moves the piece on to research.", when: "Only after you approve the scope." },
 
   // --- Research
-  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found as unreviewed research items with their sources. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
+  writ_add_research: { group: "Research", effect: "saves", summary: "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.", when: "After searching the web for the piece or for one section." },
   writ_review_research: { group: "Research", effect: "saves", summary: "Records your approve or reject decision on each research item.", when: "When you have reviewed the findings." },
   writ_add_expert_answer: { group: "Research", effect: "saves", summary: "Saves something you know from your own work as an insight card, and adds it to the piece's approved research. Refused, with a clear message, while someone is editing the research in Writ.", when: "When you tell Claude something only you or your company can know." },
   writ_complete_research: { group: "Research", effect: "moves the piece on", summary: "Finishes the research step, which moves the piece on to the outline.", when: "Only after you approve." },

@@ -41,7 +41,7 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `create_company` | `company_name` |
 | `create_piece` | `target_company, piece_title, piece_topic, keyword, format, piece_goal, audience, timing, extra` |
 | `confirm_contract` | `target_piece` |
-| `add_research_findings` | `target_piece, findings, target_section, auto, gap_search` |
+| `add_research_findings` | `target_piece, findings, target_section, auto, gap_search`, and `approved` only when it is true (needs `20261228000000_late_source.sql`) |
 | `review_item` | `item, decision, new_statement` |
 | `complete_piece_research` | `target_piece` |
 | `save_outline` | `target_piece, sections` |

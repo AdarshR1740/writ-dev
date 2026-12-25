@@ -207,7 +207,7 @@ Confirms the scope, which moves the piece on to research.
 
 ### `writ_add_research`
 
-Saves findings Claude found as unreviewed research items with their sources. Quotes are not checked against the pages.
+Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.
 
 - **Used:** After searching the web for the piece or for one section.
 - **Effect:** Saves data you can still edit in Writ.
@@ -219,6 +219,7 @@ Saves findings Claude found as unreviewed research items with their sources. Quo
 | `section_id` | string | no | Add the findings to this section's research instead of the piece's |
 | `auto` | boolean | no | True when preparing a section whose brief step is open |
 | `gap` | string | no | No longer used: gap searches were removed. Leave it out |
+| `approved_by_writer` | boolean | no | True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise |
 
 ### `writ_review_research`
 

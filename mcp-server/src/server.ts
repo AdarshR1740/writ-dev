@@ -225,7 +225,7 @@ server.registerTool("writ_get_research", {
 
 server.registerTool("writ_add_research", {
   title: "Save research Claude found",
-  description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). Quotes are NOT checked against the pages, so they must be copied exactly from the source. The writer decides which items to approve.",
+  description: "Saves findings (each one fact with its source) as unreviewed research items, up to 20 at a time. Works only after the scope is confirmed and while the research step is open (or, with section_id, while that section is not being written). A source that the writer has seen and agreed to is saved as approved with approved_by_writer: that also works while a section is being written, and for a link the writer gives in a format without web search. Quotes are NOT checked against the pages, so they must be copied exactly from the source. The writer decides which items to approve.",
   inputSchema: {
     piece: z.string().describe("The piece code (SI-0012) or id"),
     findings: z.array(z.object({
@@ -240,9 +240,10 @@ server.registerTool("writ_add_research", {
     section_id: z.string().optional().describe("Add the findings to this section's research instead of the piece's"),
     auto: z.boolean().optional().describe("True when preparing a section whose brief step is open"),
     gap: z.string().optional().describe("No longer used: gap searches were removed. Leave it out"),
+    approved_by_writer: z.boolean().optional().describe("True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-}, ({ piece, findings, section_id, auto, gap }) => run((c) => lockedPiece(c, piece, "research", () => addResearch(c, piece, findings, section_id, auto, gap), { append: true })));
+}, ({ piece, findings, section_id, auto, gap, approved_by_writer }) => run((c) => lockedPiece(c, piece, "research", () => addResearch(c, piece, findings, section_id, auto, gap, approved_by_writer === true), { append: true })));
 
 server.registerTool("writ_review_research", {
   title: "Record the writer's decisions on research items",

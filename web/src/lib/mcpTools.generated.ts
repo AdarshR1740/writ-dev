@@ -395,7 +395,7 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_add_research",
-          "summary": "Saves findings Claude found as unreviewed research items with their sources. Quotes are not checked against the pages.",
+          "summary": "Saves findings Claude found with their sources, for you to review. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
           "when": "After searching the web for the piece or for one section.",
           "effect": "saves",
           "needsApproval": false,
@@ -429,6 +429,12 @@ export const MCP_REFERENCE: McpReference = {
               "type": "string",
               "required": false,
               "description": "No longer used: gap searches were removed. Leave it out"
+            },
+            {
+              "name": "approved_by_writer",
+              "type": "boolean",
+              "required": false,
+              "description": "True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise"
             }
           ]
         },
