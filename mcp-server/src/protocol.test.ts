@@ -49,7 +49,7 @@ describe("MCP server over stdio", () => {
     for (const rule of [
       "One message and one question per step", "One yes covers everything you showed in that message, and nothing that you did not show", "Create the piece with this scope?",
       "Which should I drop? The rest is approved.", "Never approve an item that you did not list", "Go ahead with this outline?", "Happy with this section?", "do 1 to 4 without asking, then show it once",
-      "Ask before you draft only when", "The writer sets the pace", "Do not draft over it", "do 4 without changing the text, show what the checks found with your suggested fixes", "became_section_text false", "leave out 2, draft from the beats", "AI drafts are switched off for this piece (ai_drafts_allowed is false)", "When you have to write anything new for the change, show it again", "Do not change a section that the writer approved", "run the final checks again without asking",
+      "Ask before you draft only when", "The writer sets the pace", "it is written from what the company knows", "Do not draft over it", "do 4 without changing the text, show what the checks found with your suggested fixes", "became_section_text false", "leave out 2, draft from the beats", "AI drafts are switched off for this piece (ai_drafts_allowed is false)", "When you have to write anything new for the change, show it again", "Do not change a section that the writer approved", "run the final checks again without asking",
     ]) expect(newPiece).toContain(rule);
     expect(newPiece).not.toMatch(/or skip( it| them)?\?"|Confirm this scope\?|Ask whether to carry on|Offer the alignment check/);
     // Both walkthroughs end with the writer's own yes to signing off, after the review.

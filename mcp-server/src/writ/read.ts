@@ -79,10 +79,23 @@ export async function getPiece(db: SupabaseClient, ref: string) {
   };
 }
 
-/** The same numbered, linkable research the web app hands its own drafting step. */
-export async function sectionResearch(db: SupabaseClient, pieceId: string, sectionId: string) {
-  const r = await db.from("research_items").select("id, statement, source_type, sources(title, url)")
-    .eq("piece_id", pieceId).eq("status", "approved").eq("scope", "section").eq("section_key", sectionId).order("created_at").order("id");
+/**
+ * The same numbered, linkable research the web app hands its own drafting step: all of the piece's when the piece is one section
+ * (a post, a caption), or else the section's own items, which are copied in from the piece with writ_use_research.
+ */
+export const researchForDraft = (db: SupabaseClient, piece: Pick<PieceRow, "id" | "recipe">, sectionId: string) =>
+  approvedResearch(db, piece.id, oneSection(piece) ? null : sectionId);
+
+/** The research that the checks compare with, as in the web app: also all of the piece's when its sections have no research step. */
+export const researchForChecks = (db: SupabaseClient, piece: Pick<PieceRow, "id" | "recipe">, sectionId: string) =>
+  approvedResearch(db, piece.id, oneSection(piece) || piece.recipe?.sections?.research !== true ? null : sectionId);
+
+const oneSection = (piece: Pick<PieceRow, "recipe">) => isOneSection((piece.recipe?.outline?.mode ?? "free") as OutlineMode);
+
+/** The approved items of one section, or of the piece itself. */
+async function approvedResearch(db: SupabaseClient, pieceId: string, sectionId: string | null) {
+  const items = db.from("research_items").select("id, statement, source_type, sources(title, url)").eq("piece_id", pieceId).eq("status", "approved").eq("scope", sectionId ? "section" : "piece");
+  const r = await (sectionId ? items.eq("section_key", sectionId) : items).order("created_at").order("id");
   return must(r, "Could not read the research").map((row, i) => {
     const src = Array.isArray(row.sources) ? row.sources[0] : row.sources;
     return { n: i + 1, id: row.id as string, statement: row.statement as string, type: row.source_type as string,
@@ -117,7 +130,7 @@ export async function getSection(db: SupabaseClient, sectionId: string) {
     Pick<PieceRow, "code" | "title" | "topic" | "primary_keyword" | "goal" | "audience_notes" | "company_id" | "format_id" | "recipe">;
   const [outline, research, contract] = await Promise.all([
     sectionRows(db, s.piece_id, "id, position, heading, purpose"),
-    sectionResearch(db, s.piece_id, s.id),
+    researchForDraft(db, { id: s.piece_id, recipe: pieceRow.recipe }, s.id),
     db.from("piece_contracts").select("core_question, expectations").eq("piece_id", s.piece_id).maybeSingle(),
   ]);
   const cite = (id: string) => research.find((r) => r.id === id)?.n;

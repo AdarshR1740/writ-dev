@@ -67,7 +67,7 @@ beforeEach(() => {
       { id: S1, piece_id: PIECE, position: 1, level: 2, heading: "One", status: "written", content: "First text.", ai_draft: "First text." },
       { id: S2, piece_id: PIECE, position: 2, level: 2, heading: "Two", status: "written", content: "Second text.", ai_draft: null },
     ],
-    items: [{ status: "approved" }, { status: "rejected" }], locks: [], versions: {}, editor: false, basis: "b1", rpcError: {},
+    items: [{ status: "approved", statement: "Costs fell." }, { status: "approved", statement: "Costs fell." }, { status: "rejected", statement: "No." }], locks: [], versions: {}, editor: false, basis: "b1", rpcError: {},
   };
 });
 /** A connection that has read nothing yet: what is read is remembered per connection. */

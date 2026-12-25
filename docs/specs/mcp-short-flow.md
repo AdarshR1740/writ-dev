@@ -35,6 +35,16 @@ A post has no separate review of the whole piece, because its one text was appro
 ## Not in scope
 Tools and database: nothing changes. `writ_get_workflow`, which gives this flow to apps that do not show prompts, comes later (see [mcp-workflows](mcp-workflows.md), workflow 0).
 
+## Trial (25 Dec 2026)
+A real AI model (Claude Sonnet) took a post and a blog post of 4 sections from idea to sign-off, on a temporary local database with a made-up company. It had only the tools and the prompt. Claude played the writer.
+
+- **Answers needed:** 5 for the post. For the blog 9 is the least; the trial took 12, because the writer asked for changes on purpose.
+- **Refused calls:** none in the normal flow.
+- **Held in the difficult cases:** it kept the writer's own text until they said yes, it said that a late source cannot be added, it showed new wording before it went on, and it did not sign off on a yes that came before the checks.
+- **Found and fixed:** formats added from the chat had the blog workflow, so a post was planned in sections with headings. A post got too many points and sources. `writ_get_section` showed no research for a post. The sign-off record counted a source twice.
+- **Every format:** a script took one piece of each of the 14 standard formats to sign-off through the tools, with fixed text. It found that five formats have web search off and the guidance did not say what to do then. It does now.
+- **Not covered:** other AI apps, a real model with a fixed outline, AI drafts off, sub-headings, and how a real writer finds it.
+
 ## Known gap
 A new source for a section that is already being written. Both the section's and the piece's research are closed then, in the web app too. It needs a small change in the database (see [mcp-workflows](mcp-workflows.md), workflow 5).
 

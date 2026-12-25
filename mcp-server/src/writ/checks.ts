@@ -1,8 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { UUID, WritError, must, type PieceRow, type SectionRow } from "./core.js";
-import { findPiece, sectionResearch, sectionRows } from "./read.js";
+import { findPiece, researchForChecks, sectionRows } from "./read.js";
 import { type Recipe } from "./setup.js";
-import { isOneSection, type OutlineMode } from "../step-views.js";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Checks. The web app runs these on the server and saves the results in the piece's own fields; here Claude runs them
@@ -17,17 +16,6 @@ const SEO_GEO_KEYS_FINAL: Record<"seo" | "geo", readonly string[]> = { seo: SEO_
 
 export const flagOn = (r: Recipe | null | undefined, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], r) === true;
 export const CHECK_LABEL = (key: string) => key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-
-/** Approved research as the fact check sees it: a section's own items, or the piece's when sections have no research of their own. */
-async function researchForChecks(db: SupabaseClient, piece: Pick<PieceRow, "id" | "recipe">, sectionId: string) {
-  const sectionScoped = !isOneSection((piece.recipe?.outline?.mode ?? "free") as OutlineMode) && flagOn(piece.recipe, "sections.research");
-  if (sectionScoped) return sectionResearch(db, piece.id, sectionId);
-  const r = await db.from("research_items").select("id, statement, source_type, sources(title, url)").eq("piece_id", piece.id).eq("scope", "piece").eq("status", "approved").order("created_at").order("id");
-  return must(r, "Could not read the research").map((row, i) => {
-    const src = Array.isArray(row.sources) ? row.sources[0] : row.sources;
-    return { n: i + 1, id: row.id as string, statement: row.statement as string, type: row.source_type as string, source: (src?.title as string) || (src?.url as string) || "", url: (src?.url as string) || "" };
-  });
-}
 
 async function loadPieceForChecks(db: SupabaseClient, pieceId: string) {
   return must(await db.from("pieces").select("id, code, title, topic, primary_keyword, stage, recipe").eq("id", pieceId).maybeSingle(), "Piece") as

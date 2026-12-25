@@ -100,7 +100,7 @@ A piece runs 4, 5, 6, 7. The format's recipe decides which steps it has, as in t
 
 **Exists:** steps 1, 2 and 4, and step 3 without cards, library sources and quote checks.
 
-**Missing tools:** use cards and library sources as research, change the brief, `writ_reopen_step` (scope, research, outline).
+**Missing tools:** use cards and library sources as research, save a link that the writer gives in a format without web search (Writ refuses it today, so only the writer's own words can be saved there), change the brief, `writ_reopen_step` (scope, research, outline).
 
 **Missing backend:** quote checks for research that comes through MCP. The code that compares a quote with its page exists, but only inside Writ's own search. It uses no AI. The functions that reopen a step exist.
 

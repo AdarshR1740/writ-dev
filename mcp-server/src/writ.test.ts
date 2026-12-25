@@ -589,41 +589,32 @@ describe("saveContextDocument safeguards", () => {
 // ---------------------------------------------------------------------------------------------------------------------
 
 describe("FORMAT_PRESETS (generated from the app)", () => {
-  type Flat = Record<string, unknown>;
-  const flat = (o: Flat, p = ""): [string, unknown][] =>
-    Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" && !Array.isArray(v) ? flat(v as Flat, p + k + ".") : [[p + k, v] as [string, unknown]]));
-  const blog = FORMAT_PRESETS.find((p) => p.key === "longform_blog")!;
-  // Settings that make a format itself, not a step of the workflow.
-  const FORMAT_OWN = /^(base|brief\.customer|brief\.offer|checks\.customer_approval|checks\.prose|signoff\..*|outline\.mode|outline\.template)$/;
+  type R = { contract: { mode: string }; outline: { mode: string; template: string[] }; research: { web_search: boolean; max_searches: number; serp: boolean }; sections: { research: boolean }; checks: { prose: boolean; seo: boolean }; image_prompts: { enabled: boolean } };
+  const recipe = (key: string) => FORMAT_PRESETS.find((p) => p.key === key)!.recipe as unknown as R;
 
   it("has the standard formats with unique keys", () => {
     expect(FORMAT_PRESETS.length).toBeGreaterThanOrEqual(14);
     expect(new Set(FORMAT_PRESETS.map((p) => p.key)).size).toBe(FORMAT_PRESETS.length);
     for (const p of FORMAT_PRESETS) expect(p.name.length, p.key).toBeGreaterThan(0);
   });
-  it("gives every format the full blog workflow: every step the blog has on is on", () => {
-    const blogOn = flat(blog.recipe).filter(([k, v]) => v === true && !FORMAT_OWN.test(k)).map(([k]) => k);
-    expect(blogOn).toEqual(expect.arrayContaining(["research.web_search", "research.serp", "contract.ai_thread", "sections.research", "checks.grammar", "checks.fact", "checks.contract", "checks.seo", "checks.geo"]));
-    for (const p of FORMAT_PRESETS) {
-      const mine = Object.fromEntries(flat(p.recipe));
-      const off = blogOn.filter((k) => mine[k] !== true);
-      expect(off, p.key + " has blog steps switched off").toEqual([]);
-      expect((p.recipe as { contract: { mode: string } }).contract.mode, p.key + " scope").toBe("full");
+  it("plans posts in beats, with light research, and a blog in sections", () => {
+    for (const key of ["tl_linkedin", "promo_social", "short_social", "instagram_caption"]) {
+      expect(recipe(key).outline, key).toEqual({ mode: "beats", template: ["Hook", "Point", "Proof", "Close"] });
+      expect(recipe(key).sections.research, key).toBe(false);
+      expect(recipe(key).checks.seo, key).toBe(false);
     }
+    expect(recipe("tl_linkedin").research).toMatchObject({ web_search: true, max_searches: 3, serp: false });
+    expect(recipe("instagram_caption").image_prompts.enabled).toBe(true);
+    expect(recipe("longform_blog")).toMatchObject({ outline: { mode: "free" }, research: { max_searches: 6, serp: true }, sections: { research: true }, checks: { seo: true } });
   });
   it("has the Reads well check on, except where short lines are normal", () => {
-    const off = FORMAT_PRESETS.filter((p) => (p.recipe as { checks: { prose: boolean } }).checks.prose !== true).map((p) => p.key).sort();
+    const off = FORMAT_PRESETS.filter((p) => !recipe(p.key).checks.prose).map((p) => p.key).sort();
     expect(off).toEqual(["instagram_carousel", "linkedin_carousel", "short_video_script", "video_script", "webinar_outline", "x_thread"]);
   });
-  it("keeps a fixed outline's sections for the formats that have them, and a free outline for the rest", () => {
-    for (const p of FORMAT_PRESETS) {
-      const o = (p.recipe as { outline: { mode: string; template: string[] } }).outline;
-      expect(["fixed", "free"], p.key).toContain(o.mode);
-      if (o.mode === "fixed") expect(o.template.length, p.key).toBeGreaterThan(0);
-      else expect(o.template, p.key).toEqual([]);
-    }
-    expect(FORMAT_PRESETS.filter((p) => (p.recipe as { outline: { mode: string } }).outline.mode === "fixed").map((p) => p.key).sort())
+  it("keeps a fixed outline's sections for the formats that have them", () => {
+    expect(FORMAT_PRESETS.filter((p) => recipe(p.key).outline.mode === "fixed").map((p) => p.key).sort())
       .toEqual(["case_study", "instagram_carousel", "linkedin_carousel", "short_video_script", "video_script", "webinar_outline", "x_thread"]);
+    for (const p of FORMAT_PRESETS) if (recipe(p.key).outline.mode === "fixed") expect(recipe(p.key).outline.template.length, p.key).toBeGreaterThan(0);
   });
 });
 
@@ -996,10 +987,36 @@ describe("second review fixes", () => {
     const r = (await getCheckInput(fakeWrite({ piece, section: SECTION, contract: CONTRACT, research: ITEMS }).db, "SI-0099", SEC)) as { research: { n: number }[] };
     expect(r.research.map((x) => x.n)).toEqual([1, 2]);
   });
-  it("gives every format except the case study the long-form base", () => {
-    const bases = Object.fromEntries(FORMAT_PRESETS.map((p) => [p.key, (p.recipe as { base: string }).base]));
-    expect(bases.case_study).toBe("case_study");
-    expect(Object.entries(bases).filter(([k]) => k !== "case_study").every(([, b]) => b === "long_form")).toBe(true);
+});
+
+describe("the research of a section", () => {
+  /** Records which items are asked for: the scope of the last read of research_items. */
+  const asked = (recipe: Record<string, unknown>) => {
+    const scopes: string[] = [];
+    const { db, updates } = fakeWrite({ piece: { recipe }, section: { id: SEC, piece_id: ID, heading: "H", purpose: "", status: "writing", content: "", expectation_ids: [], points: null, brief: null, structure: null }, research: ITEMS });
+    const from = db.from.bind(db);
+    db.from = ((table: string) => {
+      const q = from(table) as unknown as { eq: (k: string, v: unknown) => unknown };
+      if (table === "research_items") { const eq = q.eq; q.eq = (k, v) => { if (k === "scope") scopes.push(String(v)); return eq(k, v); }; }
+      return q;
+    }) as never;
+    return { db, scopes, updates };
+  };
+  it("is all of the piece's when the piece is one section, in the draft and in the points", async () => {
+    for (const recipe of [{ outline: { mode: "beats", template: ["Hook"] } }, { outline: { mode: "off" } }]) {
+      const w = asked(recipe);
+      expect((await getSection(w.db, SEC)).approved_research.map((r) => r.n)).toEqual([1, 2]);
+      await saveSectionPoints(w.db, SEC, [{ point: "P", refs: [2] }]);
+      expect(w.scopes).toEqual(["piece", "piece"]);
+    }
+  });
+  it("is the section's own in a piece with several sections, as the web app drafts from it", async () => {
+    for (const research of [true, false]) {
+      const w = asked({ outline: { mode: "fixed", template: ["A"] }, sections: { research } });
+      await getSection(w.db, SEC);
+      await saveSectionPoints(w.db, SEC, [{ point: "P", refs: [2] }]);
+      expect(w.scopes).toEqual(["section", "section"]);
+    }
   });
 });
 

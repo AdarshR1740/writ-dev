@@ -65,14 +65,14 @@ export async function getSignOff(db: SupabaseClient, ref: string, clientId: stri
     db.from("pieces").select("final_check, seo_geo_final, customer_approval, signed_off_at, final_text").eq("id", piece.id).maybeSingle(),
     db.from("companies").select("editorial_record").eq("id", piece.company_id).maybeSingle(),
     db.rpc("is_editor", { target: piece.company_id }),
-    db.from("research_items").select("status, sources(url)").eq("piece_id", piece.id),
+    db.from("research_items").select("status, statement").eq("piece_id", piece.id),
     sectionRows(db, piece.id, "id, heading, status, content, ai_draft, updated_at"),
     db.from("edit_locks").select("scope, holder_client, holder_label").eq("piece_id", piece.id).gt("expires_at", new Date().toISOString()),
   ]);
   const p = must(more, "Could not read the piece") as { final_check: FinalCheck; seo_geo_final: { checks?: { status: string }[] } | null; customer_approval: { approver?: string } | null; signed_off_at: string | null; final_text: string | null };
   const c = must(company, "Could not read the company") as { editorial_record: boolean };
   const isEditor = must(editor, "Could not read your role") as boolean;
-  const research = must(items, "Could not read the research") as unknown as { status: string }[];
+  const research = must(items, "Could not read the research") as unknown as { status: string; statement: string }[];
   const sections = must(rows as { data: unknown; error: { message: string } | null }, "Could not read the sections") as unknown as (Pick<SectionRow, "id" | "level" | "heading" | "status" | "content" | "ai_draft"> & { updated_at: string })[];
   const locks = must(held, "Could not read who is editing") as { holder_client: string; holder_label: string }[];
 
@@ -114,7 +114,8 @@ export async function getSignOff(db: SupabaseClient, ref: string, clientId: stri
     record: {
       sections_started_by_ai: sections.filter((s) => s.ai_draft !== null).map((s) => s.heading),
       sections_written_by_hand: sections.filter((s) => s.ai_draft === null && s.content.trim()).map((s) => s.heading),
-      approved_research_items: research.filter((i) => i.status === "approved").length,
+      // An item that a section uses is a copy of the piece's own: it counts once.
+      approved_research_items: new Set(research.filter((i) => i.status === "approved").map((i) => i.statement)).size,
       customer_approval: p.customer_approval?.approver ?? null,
       final_scope_check: p.final_check?.checked_at ?? null,
     },
