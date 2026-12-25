@@ -4,6 +4,8 @@ Size: small
 
 Written after the code (checklist 9.6). Test paths are relative to the repo root.
 
+The page itself was redesigned on 25 Dec 2026: see [writing-redesign](writing-redesign.md). The criteria below still hold. That spec adds to 4 to 9 and 13.
+
 ## Goal
 Each section gets its own research and bullet-point brief, is written by hand with autosave, and is checked for grammar, facts and scope.
 
@@ -14,9 +16,10 @@ Each section gets its own research and bullet-point brief, is written by hand wi
    Test: `mcp-server/src/writ.test.ts` (useResearch)
 3. A brief refuses unknown research numbers, written sections and an unconfirmed outline.
    Test: same file (saveSectionPoints).
-4. The Writing step opens the first section not yet written and shows progress. It says writing is complete when every section is written.
+4. The Writing step opens the first section not yet written and shows progress. It says writing is complete when every section is written. After "Mark section written", the next unwritten section opens.
    Test: `web/src/components/WritingStep.test.tsx`
 5. Text saves 900 ms after typing stops. Only the last text is saved. A save failure shows the error.
+   Before the page goes to another section or step, unsaved text is saved first.
    Test: same file.
 6. If the server text changed, a conflict is shown instead of overwriting. The writer can take the saved version or keep their own.
    Test: same file.
@@ -33,7 +36,7 @@ Each section gets its own research and bullet-point brief, is written by hand wi
 12. Word counts do not count heading or list marks.
     Test: `web/src/lib/wordCount.test.ts`
 13. Grammar, fact and scope checks give per-item results: grammar suggestions can be accepted or ignored, fact check flags unsupported claims, scope check says met, partly or missing with evidence and no score.
-    Test: none (the checks call a model; only the lock and prompt text are tested: `supabase/functions/ai/prompts.golden.test.ts`).
+    What the page does with the results: `web/src/components/writing/SectionChecks.test.tsx`, `web/src/lib/checkFlags.test.ts`. What the model finds: no test (only the lock and the prompt text: `supabase/functions/ai/prompts.golden.test.ts`).
 14. A section drafted with "Draft with AI" is recorded as `ai_then_writer`.
     Test: `mcp-server/src/writ.test.ts` (saves as text and AI draft).
 

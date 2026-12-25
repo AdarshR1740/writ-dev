@@ -1,5 +1,5 @@
 # Spec: Writing step redesign
-Status: approved (24 Dec 2026)
+Status: built (25 Dec 2026)
 Size: large
 
 Changes parts of [section-writing](section-writing.md), [scope-and-single-section](scope-and-single-section.md) and [readable-drafts](readable-drafts.md). Design: Figna page `writ-writing`, artboards `writ-writing-combined-claude-20261224` and `writ-writing-combined-points-claude-20261224` (approved 24 Dec 2026). Use their layout and behaviour only, not their fonts, sample text or tab sizes.

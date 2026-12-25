@@ -37,5 +37,5 @@ Other decision files, written after the split, have no number.
 | | Package approvals | [package-approvals.md](package-approvals.md) |
 | | Production only for now | [production-only-for-now.md](production-only-for-now.md) |
 | | Licence: public repository, all rights reserved | [licence-and-public-repo.md](licence-and-public-repo.md) |
-| | UI redesign: Research, Scope and Outline steps, sidebar, tabs and page position | [ui-redesign.md](ui-redesign.md) |
+| | UI redesign: Research, Scope, Outline and Writing steps, sidebar, tabs and page position | [ui-redesign.md](ui-redesign.md) |
 | | Ship in rounds, and run the CI jobs locally first | [ship-in-rounds-and-local-checks.md](ship-in-rounds-and-local-checks.md) |

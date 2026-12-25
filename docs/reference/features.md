@@ -112,10 +112,17 @@ OpenAI-compatible base URL, ending in `/v1`, plus a key if your server needs one
 - **Section brief.** Crisp "label: content" bullets, each fact linked to its approved
   item. You edit, then confirm.
 - **Writing.** Writing by hand is the default, with autosave.
+  - A list at the left shows how far each section is, and what is still to look at. It
+    folds to a strip. After "Mark section written", the next unwritten section opens.
+  - **Points and sources** open beside the text, or under it on a narrow page.
+  - The checks are one card under the text. **Run all** runs those that are not up to
+    date, one after another. Each check can also run alone.
+  - What a check finds is underlined in the text. "Show in text" goes there. An ignored
+    fact or "Reads well" flag stays hidden until that check runs again.
   - **Grammar check:** spelling, grammar and punctuation only. Each suggestion can be
     accepted or ignored.
   - **Fact check:** flags claims that aren't supported, or don't match, the approved
-    items.
+    items. Each can be ignored.
   - **Reads well check:** finds passages that read like planning notes (clipped lines,
     copied notes, points with no reason, missing links). Each can be accepted or
     ignored. No score.

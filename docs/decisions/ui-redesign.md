@@ -1,4 +1,4 @@
-# UI redesign: Research, Scope and Outline steps, sidebar, tabs and page position
+# UI redesign: Research, Scope, Outline and Writing steps, sidebar, tabs and page position
 
 Decided 23 Dec 2026. The design is the Figna page "01 · Research Step", artboard "Fixed". Live since pull requests 67, 68 and 69.
 
@@ -27,6 +27,20 @@ Decided 24 Dec 2026. The design is the Figna page "08 · Outline Step", artboard
 - The database keeps the old columns, functions and default settings for one more release, so that a rollback works. Formats made or saved in the new version do not have the old settings. After a rollback, the old server would refuse the benchmark and the outline's conversation for pieces started from them.
 - The prompt for a section's bullet brief no longer gets the old benchmark's findings. One word in it changed ("analysis" is now "research"), also for one-section formats.
 - "Loading the last check…" shows until the database has said whether the result is current. Without it, an old result looked current for a moment.
+
+## Writing step
+Decided 24 Dec 2026, built 25 Dec 2026. The design is the Figna page "writ-writing", artboards "combined" and "combined-points". Spec: [writing-redesign](../specs/writing-redesign.md).
+
+- The text starts high on the page. The progress bar, the notice and the section card above it are gone. Their content is in the list, in the "⋯" menu and under the heading.
+- The points are beside the text, not under it. The panel needs the room of the list, so the list folds to a strip while the panel is open there. What fits depends on the width of the content, not of the window, because the sidebar can fold.
+- The step tabs do not stay at the top of the window on this step, as they do on the others. The editor's toolbar has that place. Before this, the tabs covered half of the toolbar.
+- The section that is not prepared keeps the header with the arrows and its heading. The design shows only the card. Without the header, the writer does not see which section it is.
+- "Ignore" is saved inside the result of the check. It has no name or time. It ends when the check runs again, because then the flags are others.
+- One matcher finds a quoted passage for the count, the mark and "Accept" (`web/src/lib/passages.ts`). It compares the words as they show. The editor writes the same text in another Markdown form than the AI saw, so a comparison letter by letter missed passages.
+- "Accept" changes only the letters that differ, as one step to undo. A replacement that does not fit the cells of a table is refused with a message, and the flag stays.
+- Each kind of mark uses another CSS property (text underline, shadow, border), because the editor puts two marks on the same words on one element.
+- The text before a check is saved once. It does not wait until the writer stops typing: the result of an older text shows as out of date.
+- "See all the prepared material first" is gone from the "Ready to write" card. "All points" in the list shows the same.
 
 ## Every page
 - The sidebar and the step tabs have the new look on every page, not only on Research, so that all steps match.

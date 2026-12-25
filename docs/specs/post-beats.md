@@ -87,7 +87,7 @@ These test files are new: `RecipeEditor.test.tsx`, `BeatsStep.test.tsx`, `beats.
 ### Writing step
 19. After confirming, Writing shows the present choice of writing by hand or using AI. There is no prepare screen, no web search and no bullet brief.
     Check: `web/src/components/WritingStep.test.tsx`
-20. The one section uses the full-width page. The panel behind "Show points and sources" shows the beats under "Beats", as name and line, and the piece's approved research.
+20. The one section uses the full-width page. The panel "Points and sources" shows the beats under "Beats", as name and line, and the piece's approved research.
     Check: same file.
 21. AI drafts, AI edits and the checks receive each beat as its name and line. AI drafts and AI edits follow the beats in order, use the piece's approved research, and write no headings and no beat names. The editor offers no heading buttons.
     Check: `prompts.golden.test.ts` and `web/src/lib/headingRule.test.ts`. That the AI obeys: one real draft per format, read by hand.

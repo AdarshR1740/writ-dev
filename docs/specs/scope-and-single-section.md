@@ -16,9 +16,9 @@ Scope step
 
 One-section piece (any format, with or without an outline step)
 6. There is no section list. It comes back when the piece has a second section.
-7. While the section is being written, or is written, there is no card above the editor. The section's purpose and what it owes the reader are in the panel behind "Show points and sources". Before that, the card stays, because it holds the heading.
+7. There is no card above the editor. The section's direction is under its heading. The points of the scope are there too, or in the panel "Points and sources" while it is open (changed by [writing-redesign](writing-redesign.md), 25 Dec 2026).
 8. After "Write using AI" the editor opens, not the "Complete draft" page.
-9. The bar says "Not marked as written yet", and the button says "Mark as written".
+9. The button says "Mark as written". The words "Not marked as written yet" are gone (25 Dec 2026).
 
 Tests: `web/src/components/ScopeStep.test.tsx` (1 to 5), `web/src/components/WritingStep.test.tsx` (6 to 9). Growing boxes and a real mouse drag: browser only.
 
