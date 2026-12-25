@@ -31,7 +31,8 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [mcp-any-app](mcp-any-app.md) | Writ in ChatGPT and other AI apps: the steps through a tool, sign-in |
 | [mcp-export](mcp-export.md) | Export a piece from an AI app: Markdown, HTML, WordPress draft |
 | [mcp-knowledge](mcp-knowledge.md) | Cards, voice rules, library and search from an AI app; own material as research |
-| [mcp-planning](mcp-planning.md) | Quote checks, going back a step, changing the brief, style profiles, from an AI app (draft) |
+| [mcp-planning](mcp-planning.md) | Quote checks, going back a step, changing the brief, style profiles, from an AI app |
+| [mcp-finished-pieces](mcp-finished-pieces.md) | Check, correct, revise and repurpose a finished piece from an AI app |
 | [mcp-late-source](mcp-late-source.md) | Add a source while writing, in an AI app |
 | [mcp-short-flow](mcp-short-flow.md) | One question per step, from idea to sign-off in an AI app |
 | [edit-locks](edit-locks.md) | Locks for outline, sections and AI runs |

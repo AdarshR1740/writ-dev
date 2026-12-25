@@ -65,7 +65,7 @@ Made by Claude, open to change:
 13. A result is saved only if the quote is still the one that was checked.
 14. A result also goes to copies of the same source and quote in the same piece. A copy into a section, or into a new version of the piece, keeps the quote status, the result and its date. Older copies are corrected once by the migration.
 15. A saved result does not count as a change by another person. The AI app can go on without reading the research again.
-16. A signed-off piece is not checked: "This piece is signed off. Nothing was checked."
+16. A signed-off piece is not checked: "This piece is signed off. Nothing was checked." (Changed by [mcp-finished-pieces](mcp-finished-pieces.md), 12: it is checked, and nothing is saved.)
 17. `writ_get_research` returns the result. `writ_get_section` and `writ_get_check_input` return the quote only when it is `verified` or `cited`.
 18. The drafting rules say: put words in quotation marks as a source's words only when the research gives that quote. The fact check flags any other quotation as "unsupported".
 19. In `new_piece`, the list for the writer marks each quote that was not found or not read. For `not_found`, the app first reads the page again and corrects the quote. If it still fails, it tells the writer and suggests to drop the item. For `page_unread`, it offers to save the pasted text as a library source.

@@ -1,5 +1,5 @@
 # Spec: Keep a piece current and repurpose it, from an AI app
-Status: approved by the user on 25 Dec 2026, not built yet
+Status: approved by the user on 25 Dec 2026, built on `feat/mcp-keep-current`, not deployed
 Size: large
 
 Workflows 9 and 10 of [the map](mcp-workflows.md), round 6. Backend rules: [history-revisions-repurposing](history-revisions-repurposing.md).
@@ -100,7 +100,7 @@ Two new workflows in `writ_get_workflow`, also as commands: `keep_current` and `
 38. Every source must be signed off and in the same company as the format. If not, the message names the piece. When a newer signed-off version exists, the plan is saved, and the answer says so.
 39. An entry has `heading` (required, at most 200 characters), `angle`, `notes`, `research` (ids) and `sections` (heading and purpose). `split` takes 1 to 10 entries, the others exactly one.
 40. A research id must be an approved item of one of the sources. If not, nothing is saved, and the message names the id.
-41. `sections` is refused for a format that has no outline in sections: "A LinkedIn post has no sections. Leave them out."
+41. `sections` is refused for a format that has no outline in sections: "LinkedIn post has no sections. Leave them out." (with the name of the format)
 42. The answer gives `plan_id`, a `basis` code, and the plan as saved, with each research item in words. It creates no piece. The plan also opens in the web app at its present page. For that, it is stored in the present shape: `entries` with `heading`, `angle`, `notes`, `item_ids` and `sections`, and the lists `not_translated` and `gaps`. Empty fields are stored as empty texts and lists, never left out.
 43. In `repurpose`, the app reads each source with `writ_get_finished_piece` and the style of the format. It proposes entries that do not overlap, uses only facts from the sources, and names what does not carry over and which gaps are left.
 
@@ -164,6 +164,17 @@ The edge function `check-quotes` reports on a signed-off piece without saving (1
 - `workflow.test.ts` and `protocol.test.ts`: the guidance of 13 to 15, 43 and 50. They check that the rules are there, not that a model follows them.
 - `contract.test.ts`: old calls still work. 53: a search shows that no new tool calls the `ai` function.
 - A trial on a temporary database with a signed-in user: confirm a due piece, correct one section and sign it off, a full revision, a second version refused, a split into three posts, a combine of two pieces.
+
+## Results of the trial (25 Dec 2026)
+The real server code ran against a temporary Supabase with a signed-in user. It found the due pieces, checked a real and an invented quote on a signed-off piece, confirmed a review, corrected one section with a new source up to the sign-off and the export, started a full revision, made three posts from one piece and one guide from two. Three new versions started at the same moment gave one.
+
+Not tried yet: a real model that follows the two new walkthroughs, and the live project.
+
+## Added while building
+- `made_from` and `made_into` cover all versions of a piece, because a link belongs to the version it was made with.
+- When a plan is changed, a list of gaps that is left out stays as it was. The answer also shows the instructions that are saved with the plan.
+- The content of an internal card is never put in a web search (a rule for the AI app).
+- `writ_check_quotes` without ids takes up to 20 quotes of a signed-off piece, and says how many are left.
 
 ## Out of scope
 - Any UI. For later: show the review note, and the kind of a new version.

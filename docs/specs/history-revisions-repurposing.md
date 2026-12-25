@@ -16,10 +16,12 @@ Every piece has a readable ID and versions. A finished piece can be revised, rev
    Test: `web/src/lib/deletePiece.test.ts` (versionNote)
 4. A finished piece gets a review date from the interval set under Team. Due pieces show under History, Review due, where they can be confirmed "still accurate" or revised.
    Test: none.
-5. Revise tags the old version "Revised" and links it to the new one. The writer chooses the original or the current workflow and which approved research carries over. Text, outline and scope come across.
-   Test: none.
+5. Revise tags the old version "Revised" and links it to the new one. The writer chooses the original or the current workflow and which approved research carries over. Text, outline and scope come across. One new version is open at a time.
+   Test: `supabase/tests/database/25_finished_pieces.test.sql`
 6. Repurpose has three shapes: split, adapt and combine, each with a "specific requirements" field. Carried research stays approved.
-   Test: none.
+   Test: `supabase/tests/database/25_finished_pieces.test.sql`
+
+From an AI app: [mcp-finished-pieces](mcp-finished-pieces.md).
 
 ## Out of scope
 - Un-signing a piece.
