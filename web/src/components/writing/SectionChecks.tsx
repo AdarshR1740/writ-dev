@@ -4,7 +4,7 @@ import { CHECK_NAMES, checkLabel, fixId, flagId, followUndo, needsRun, openFactF
 import { type RichEditorHandle } from "../RichEditor";
 import { ErrorText, SourceRef, StopNotice } from "../ui";
 import { ContractResults } from "./ContractResults";
-import { timesIn } from "../../lib/passages";
+import { shownWords, timesIn } from "../../lib/passages";
 import { type useChecks } from "./useChecks";
 import { type useIgnores } from "./useIgnores";
 
@@ -163,7 +163,7 @@ export function SectionChecks({ text, editor, now, checks, ignores, lockedOut, o
   function flagsOf({ name, state }: CheckNow) {
     const list = (rows: ReactNode[]) => rows.length > 0 && <ul className="check-flags">{rows}</ul>;
     if (name === "grammar") return list(openFixes(fixes, text).map((f, i) => (
-      <Flag key={`${i}${f.original}`} words={<><del>{f.original}</del> → <ins>{f.replacement}</ins></>} issue={f.reason}>
+      <Flag key={`${i}${f.original}`} words={changeOf(f)} issue={f.reason}>
         <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => accept(i, f, (before, after) => setFixes(fixes!.map((x) => (x === f ? { ...f, accepted: { before, after, on: true } } : x))))}>Accept</button>
         {showButton(fixId(f))}
         <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => setFixes(fixes!.filter((x) => x !== f)))}>Ignore</button>
@@ -172,7 +172,7 @@ export function SectionChecks({ text, editor, now, checks, ignores, lockedOut, o
     if (name === "fact") return list(openFactFlags(section).map((f, i) => {
       const gone = timesIn(text, f.sentence) === 0;
       return (
-        <Flag key={f.index} tag={f.kind} words={<q>{f.sentence}</q>}
+        <Flag key={f.index} tag={f.kind} words={<q>{shownWords(f.sentence)}</q>}
           issue={<>
             {f.issue}{number(f.item_id) > 0 && <> <SourceRef n={number(f.item_id)} onClick={() => onSource(f.item_id!)} /></>}
             {gone && <strong className="check-gone">{state === "current" ? "This sentence could not be found in the text." : "You changed this sentence. Run Facts again."}</strong>}
@@ -183,13 +183,20 @@ export function SectionChecks({ text, editor, now, checks, ignores, lockedOut, o
       );
     }));
     return list(openProseFlags(section, text).map((f, i) => (
-      <Flag key={f.index} tag={PROSE_LABEL[f.kind]} words={f.replacement ? <><del>{f.original}</del> → <ins>{f.replacement}</ins></> : <q>{f.original}</q>} issue={f.issue}>
+      <Flag key={f.index} tag={PROSE_LABEL[f.kind]} words={f.replacement ? changeOf(f) : <q>{shownWords(f.original)}</q>} issue={f.issue}>
         {f.replacement && <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => accept(i, f)}>Accept</button>}
         {showButton(flagId("prose", f.index))}
         <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => void ignore("prose_check", f.index, true))}>Ignore</button>
       </Flag>
     )));
   }
+}
+
+/** The words now and the words suggested. With the signs when only those differ, or the two would look the same. */
+function changeOf({ original, replacement }: { original: string; replacement: string }) {
+  const [from, to] = [shownWords(original), shownWords(replacement)];
+  const same = from === to;
+  return <><del>{same ? original : from}</del> → <ins>{same ? replacement : to}</ins></>;
 }
 
 /** One thing to look at: the words in the text, what is wrong with them, and what can be done. */

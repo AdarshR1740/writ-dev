@@ -334,6 +334,22 @@ describe("flags", () => {
     expect(labels()).toEqual(["! Grammar · 1 · out of date"]);
   });
 
+  it("shows quotes without Markdown signs, unless only the signs change", async () => {
+    show({ content: "The **cost** fell.", fact_check: { ...ran, flags: [{ ...FACT, sentence: "The **cost** fell." }] },
+      prose_check: { ...ran, flags: [{ ...PROSE[0], original: "The **cost** fell.", replacement: "The **cost** fell in “2026”." }] },
+      contract_check: { ...ran, results: [{ ...met.results[0], evidence: "- The **cost** fell" }] } });
+    const words = () => [...document.querySelectorAll(".check-words")].map((w) => w.textContent);
+    expect(words()).toEqual(["The cost fell."]);
+    fireEvent.click(button("! Reads well · 1"));
+    expect(words()).toEqual(["The cost fell. → The cost fell in “2026”."]);
+    fireEvent.click(button("✓ Scope"));
+    expect(document.querySelector(".contract-results q")!.textContent).toBe("The cost fell");
+    fireEvent.click(button("Grammar · not run"));
+    fireEvent.click(button("Run"));
+    await answer({ grammar_check: { ...ran, found: 1 } }, { suggestions: [{ original: "**cost** fell", replacement: "**cost fell**", reason: "bold" }] });
+    expect(words()).toEqual(["**cost** fell → **cost fell**"]);
+  });
+
   it("goes on to the flag in the place of the one that was settled", async () => {
     show({ content: "a b c" }, only("grammar"));
     fireEvent.click(button("Grammar · not run"));
