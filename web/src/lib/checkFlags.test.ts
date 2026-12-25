@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLabel, checksNow, needsRun, openProseFlags, proseKey, toLookAt, type CheckNow } from "./checkFlags";
+import { checkLabel, checksNow, markIgnored, needsRun, openFactFlags, openProseFlags, toLookAt, withIgnores, type CheckNow, type IgnoreChange } from "./checkFlags";
 import { LONG_FORM } from "./recipes";
 import { type Section } from "./types";
 
@@ -22,7 +22,7 @@ describe("toLookAt", () => {
     expect(toLookAt(section(), TEXT, only("prose"))).toBe(1);
     expect(toLookAt(section(), TEXT, only("contract"))).toBe(2);
     expect(toLookAt(section(), TEXT, only("grammar"))).toBe(0);
-    expect(toLookAt(section(), TEXT, only("grammar"), { fixes: [{ original: "fell", replacement: "dropped", reason: "" }, { original: "gone", replacement: "left", reason: "" }] })).toBe(1);
+    expect(toLookAt(section(), TEXT, only("grammar"), [{ original: "fell", replacement: "dropped", reason: "" }, { original: "gone", replacement: "left", reason: "" }])).toBe(1);
   });
 
   it("leaves out a Reads well passage that is gone from the text, or in it twice", () => {
@@ -46,16 +46,44 @@ describe("openProseFlags", () => {
     expect(openProseFlags(s, "Costs fell. That freed budget.")).toEqual([]);
   });
 
-  it("shows an ignored passage again when a later run flags it", () => {
-    const s = section();
-    const ignored = s.prose_check!.flags.map((f) => proseKey(s, f));
-    expect(openProseFlags(s, TEXT, ignored)).toEqual([]);
-    expect(openProseFlags(section({ prose_check: { ...s.prose_check!, checked_at: "later" } }), TEXT, ignored)).toHaveLength(1);
+  it("still shows a flag whose replacement only cuts words", () => {
+    const s = section({ content: "Costs fell sharply.", prose_check: { checked_at: "t", rev: 1, flags: [{ kind: "copied_note", original: "Costs fell sharply.", issue: "", replacement: "Costs fell" }] } });
+    expect(openProseFlags(s, "Costs fell sharply.")).toHaveLength(1);
+  });
+
+  it("finds the passage in the editor's own Markdown", () => {
+    expect(openProseFlags(section(), "**Costs** fell\\. We won.")).toHaveLength(1);
+  });
+});
+
+describe("ignored flags", () => {
+  const facts: NonNullable<Section["fact_check"]> = { checked_at: "t", rev: 1, flags: ["A.", "B.", "C."].map((sentence) => ({ sentence, kind: "mismatch" as const, issue: "", item_id: null })) };
+  const change = (over: Partial<IgnoreChange> = {}): IgnoreChange => ({ check: "fact_check", ranAt: "t", index: 1, ignored: true, ...over });
+  const open = (changes: IgnoreChange[]) => openFactFlags(withIgnores(section({ fact_check: facts }), changes)).map((f) => f.sentence);
+
+  it("are not open and not counted, and keep the place of the others", () => {
+    expect(open([change()])).toEqual(["A.", "C."]);
+    expect(openFactFlags(withIgnores(section({ fact_check: facts }), [change()])).map((f) => f.index)).toEqual([0, 2]);
+    expect(toLookAt(withIgnores(section({ fact_check: facts }), [change()]), TEXT, only("fact"))).toBe(2);
+  });
+
+  it("change only the flag in question, so one that someone else ignored stays", () => {
+    const theirs = markIgnored(facts, change({ index: 0 }));
+    expect(markIgnored(theirs, change()).flags.map((f) => f.ignored)).toEqual([true, true, undefined]);
+    expect(markIgnored(markIgnored(facts, change()), change({ ignored: false }))).toEqual(facts);
+  });
+
+  it("all come back with Show again", () => {
+    expect(open([change({ index: 0 }), change(), change({ index: null, ignored: false })])).toEqual(["A.", "B.", "C."]);
+  });
+
+  it("show again when the check has run again", () => {
+    expect(open([change({ ranAt: "earlier" })])).toEqual(["A.", "B.", "C."]);
   });
 });
 
 describe("checksNow", () => {
-  const one = (over: Partial<Section>, check: keyof typeof LONG_FORM.checks, text = TEXT) => checksNow(section(over), text, only(check), {})[0];
+  const one = (over: Partial<Section>, check: keyof typeof LONG_FORM.checks, text = TEXT) => checksNow(section(over), text, only(check), null)[0];
 
   it("is current only while the text is exactly what the check ran on", () => {
     expect(one({}, "fact").state).toBe("current");
@@ -69,11 +97,11 @@ describe("checksNow", () => {
 
   it("says how many grammar suggestions are gone, but not once they are here again", () => {
     expect(one({}, "grammar").lost).toBe(4);
-    expect(checksNow(section(), TEXT, only("grammar"), { fixes: [] })[0].lost).toBe(0);
+    expect(checksNow(section(), TEXT, only("grammar"), [])[0].lost).toBe(0);
   });
 
   it("leaves out the checks that the format has off", () => {
-    expect(checksNow(section(), TEXT, only("prose"), {}).map((c) => c.name)).toEqual(["prose"]);
+    expect(checksNow(section(), TEXT, only("prose"), null).map((c) => c.name)).toEqual(["prose"]);
   });
 });
 

@@ -1476,6 +1476,7 @@ button.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
 .check-flags > li:first-child { padding-top: 0; }
 .check-flags > li:last-child { padding-bottom: 0; }
 .check-flags > li > .row { margin-left: auto; }
+.check-gone { display: block; font-weight: 500; color: var(--flag); }
 .check-words { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; font: 15px/1.5 var(--font-doc); }
 .check-words del { background: var(--del-bg); color: var(--del-ink); }
 .check-words ins { background: var(--ins-bg); color: var(--ins-ink); text-decoration: none; }

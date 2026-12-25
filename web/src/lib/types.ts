@@ -306,6 +306,8 @@ export interface FactFlag {
   kind: "unsupported" | "mismatch";
   issue: string;
   item_id: string | null;
+  /** The writer chose "Ignore". It lasts until the check runs again. */
+  ignored?: boolean;
 }
 
 /** A passage that reads as planning notes. An empty replacement means only the writer can supply what is missing. */
@@ -314,6 +316,8 @@ export interface ProseFlag {
   original: string;
   issue: string;
   replacement: string;
+  /** As on a fact flag. */
+  ignored?: boolean;
 }
 
 export interface Section {

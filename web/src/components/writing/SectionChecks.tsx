@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { type ProseFlag, type Section } from "../../lib/types";
-import { CHECK_NAMES, checkLabel, needsRun, openFactFlags, openFixes, scopeResults, type CheckName, type CheckNow } from "../../lib/checkFlags";
+import { type ProseFlag } from "../../lib/types";
+import { CHECK_NAMES, checkLabel, needsRun, openFactFlags, openFixes, openProseFlags, scopeResults, type CheckName, type CheckNow } from "../../lib/checkFlags";
 import { ErrorText, SourceRef, StopNotice } from "../ui";
 import { ContractResults } from "./ContractResults";
+import { timesIn } from "../../lib/passages";
 import { type useChecks } from "./useChecks";
+import { type useIgnores } from "./useIgnores";
 
 const PROSE_LABEL: Record<ProseFlag["kind"], string> = {
   fragment: "clipped",
@@ -27,16 +29,13 @@ const NOTHING_FOUND: Record<CheckName, string> = {
 };
 
 /** The checks under the text: one label for each, and the details of the one that is open. They only advise. */
-export function SectionChecks({ section, text, setText, now, checks, proseFlags, ignoreProse, lockedOut, open, onOpen, number, onSource }: {
-  section: Section;
+export function SectionChecks({ text, setText, now, checks, ignores, lockedOut, open, onOpen, number, onSource }: {
   text: string;
   setText: (text: string) => void;
   /** The checks that the format has on, as they are now. */
   now: CheckNow[];
   checks: ReturnType<typeof useChecks>;
-  /** The "Reads well" flags still open. */
-  proseFlags: ProseFlag[];
-  ignoreProse: (flag: ProseFlag) => void;
+  ignores: ReturnType<typeof useIgnores>;
   /** Someone else is editing the section. */
   lockedOut: boolean;
   open: boolean;
@@ -46,6 +45,8 @@ export function SectionChecks({ section, text, setText, now, checks, proseFlags,
   onSource: (id: string) => void;
 }) {
   const { run, failed, fixes, setFixes } = checks;
+  const { section, ignore } = ignores;
+  const start = (names: CheckName[], all?: boolean) => { ignores.clear(); void checks.start(names, all); };
   const id = useId();
   const [shown, setShown] = useState<CheckName | null>(() => now.find((c) => c.open > 0)?.name ?? null);
   const card = useRef<HTMLElement>(null);
@@ -91,7 +92,7 @@ export function SectionChecks({ section, text, setText, now, checks, proseFlags,
         <span className="spacer" />
         <span className="small muted" role="status">{run && (run.all ? `Running ${run.at} of ${run.total}…` : `Running ${CHECK_NAMES[run.name]}…`)}</span>
         {run ? <button type="button" className="btn btn-small checks-main" onClick={checks.stop}>Stop</button>
-          : now.length > 1 && <button type="button" className="btn btn-small checks-main" disabled={allOff !== null} title={allOff ?? undefined} onClick={() => void checks.start(toRun, true)}>Run all</button>}
+          : now.length > 1 && <button type="button" className="btn btn-small checks-main" disabled={allOff !== null} title={allOff ?? undefined} onClick={() => start(toRun, true)}>Run all</button>}
       </div>
       <div id={`${id}-body`} className="checks-body" hidden={!open}>
         <div className="check-labels">
@@ -106,8 +107,8 @@ export function SectionChecks({ section, text, setText, now, checks, proseFlags,
         </div>
         <div id={`${id}-details`} className="check-details" hidden={!current}>{current && detailsOf(current)}</div>
       </div>
-      <ErrorText>{checks.error}</ErrorText>
-      <StopNotice>{checks.notice}</StopNotice>
+      <ErrorText>{checks.error ?? ignores.problem}</ErrorText>
+      <StopNotice>{checks.notice ?? ignores.note}</StopNotice>
     </section>
   );
 
@@ -115,22 +116,27 @@ export function SectionChecks({ section, text, setText, now, checks, proseFlags,
     const mine = run?.name === c.name;
     const results = scopeResults(section);
     const found = { grammar: fixes?.length || section.grammar_check?.found, fact: section.fact_check?.flags.length, prose: section.prose_check?.flags.length, contract: results.some((r) => r.status !== "met") }[c.name];
+    const check = c.name === "fact" || c.name === "prose" ? `${c.name}_check` as const : null;
+    const ignored = check ? section[check]?.flags.filter((f) => f.ignored).length ?? 0 : 0;
     const say = c.noPoints ? "No points from the scope are linked to this section."
       : c.state === "never" ? ABOUT[c.name]
       : c.lost > 0 ? `The ${c.lost === 1 ? "1 suggestion is" : `${c.lost} suggestions are`} not kept after you leave the section. Run it again to see ${c.lost === 1 ? "it" : "them"}.`
       : c.state === "stale" ? "Edited since the last check. Check again."
       : !found ? NOTHING_FOUND[c.name]
-      : c.open === 0 ? "Nothing left to look at." : null;
+      : c.open === 0 && ignored === 0 ? "Nothing left to look at." : null;
     const why = c.noPoints ? "No points to check" : off ?? (run ? "Another check is running" : null);
     return (
       <>
         {!mine && <ErrorText>{failed[c.name]}</ErrorText>}
-        {c.name === "contract" ? !c.noPoints && results.length > 0 && <ContractResults results={results} /> : flagsOf(c.name)}
+        {c.name === "contract" ? !c.noPoints && results.length > 0 && <ContractResults results={results} /> : flagsOf(c)}
+        {check && ignored > 0 && (
+          <p className="small muted">{ignored} ignored <button type="button" className="link-button" disabled={lockedOut} onClick={() => settle(0, () => void ignore(check, null, false))}>Show again</button></p>
+        )}
         <div className="row">
           {say && <p className="small muted">{say}</p>}
           <span className="spacer" />
           {/* While its own check runs it only looks off, so it keeps the focus. */}
-          <button type="button" className="btn btn-small" disabled={why !== null && !mine} aria-disabled={mine || undefined} title={mine ? undefined : why ?? undefined} onClick={() => void checks.start([c.name])}>
+          <button type="button" className="btn btn-small" disabled={why !== null && !mine} aria-disabled={mine || undefined} title={mine ? undefined : why ?? undefined} onClick={() => start([c.name])}>
             {mine ? "Running…" : c.name in failed ? "Try again" : c.state === "never" ? "Run" : "Run again"}
           </button>
         </div>
@@ -138,7 +144,7 @@ export function SectionChecks({ section, text, setText, now, checks, proseFlags,
     );
   }
 
-  function flagsOf(name: CheckName) {
+  function flagsOf({ name, state }: CheckNow) {
     const list = (rows: ReactNode[]) => rows.length > 0 && <ul className="check-flags">{rows}</ul>;
     if (name === "grammar") return list(openFixes(fixes, text).map((f, i) => (
       <Flag key={`${i}${f.original}`} words={<><del>{f.original}</del> → <ins>{f.replacement}</ins></>} issue={f.reason}>
@@ -146,14 +152,22 @@ export function SectionChecks({ section, text, setText, now, checks, proseFlags,
         <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => setFixes(fixes!.filter((x) => x !== f)))}>Ignore</button>
       </Flag>
     )));
-    if (name === "fact") return list(openFactFlags(section).map((f, i) => (
-      <Flag key={i} tag={f.kind} words={<q>{f.sentence}</q>}
-        issue={<>{f.issue}{number(f.item_id) > 0 && <> <SourceRef n={number(f.item_id)} onClick={() => onSource(f.item_id!)} /></>}</>} />
-    )));
-    return list(proseFlags.map((f, i) => (
-      <Flag key={f.original} tag={PROSE_LABEL[f.kind]} words={f.replacement ? <><del>{f.original}</del> → <ins>{f.replacement}</ins></> : <q>{f.original}</q>} issue={f.issue}>
-        {f.replacement && <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => settle(i, () => { setText(text.replace(f.original, () => f.replacement)); ignoreProse(f); })}>Accept</button>}
-        <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => ignoreProse(f))}>Ignore</button>
+    if (name === "fact") return list(openFactFlags(section).map((f, i) => {
+      const gone = timesIn(text, f.sentence) === 0;
+      return (
+        <Flag key={f.index} tag={f.kind} words={<q>{f.sentence}</q>}
+          issue={<>
+            {f.issue}{number(f.item_id) > 0 && <> <SourceRef n={number(f.item_id)} onClick={() => onSource(f.item_id!)} /></>}
+            {gone && <strong className="check-gone">{state === "current" ? "This sentence could not be found in the text." : "You changed this sentence. Run Facts again."}</strong>}
+          </>}>
+          <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => void ignore("fact_check", f.index, true))}>Ignore</button>
+        </Flag>
+      );
+    }));
+    return list(openProseFlags(section, text).map((f, i) => (
+      <Flag key={f.index} tag={PROSE_LABEL[f.kind]} words={f.replacement ? <><del>{f.original}</del> → <ins>{f.replacement}</ins></> : <q>{f.original}</q>} issue={f.issue}>
+        {f.replacement && <button type="button" className="btn btn-small" disabled={lockedOut} onClick={() => settle(i, () => setText(text.replace(f.original, () => f.replacement)))}>Accept</button>}
+        <button type="button" className="btn btn-quiet btn-small" disabled={lockedOut} onClick={() => settle(i, () => void ignore("prose_check", f.index, true))}>Ignore</button>
       </Flag>
     )));
   }

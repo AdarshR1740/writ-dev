@@ -20,9 +20,10 @@ import { SectionPanel } from "./SectionPanel";
 import { SectionAim, SectionHead, type SectionPlace } from "./SectionHead";
 import { SectionChecks } from "./SectionChecks";
 import { useDeleteSection } from "./useDeleteSection";
-import { checksNow, openProseFlags, proseKey, toLookAt } from "../../lib/checkFlags";
+import { checksNow, toLookAt } from "../../lib/checkFlags";
 import { WriteLikeCard } from "../WriteLike";
 import { useChecks } from "./useChecks";
+import { useIgnores } from "./useIgnores";
 import { useSectionText, type SavedText } from "./useSectionText";
 
 export function Writer({ piece, section, recipe, place, owed, items, panel, onPanel, onPeek, onChanged, onSaved, onWritten, onReopened, onDeleted, onLookAt, onBusyChange, flushRef, allSections }: {
@@ -54,8 +55,6 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   flushRef: RefObject<(() => Promise<void>) | null>;
   allSections: Section[];
 }) {
-  // "Reads well" flags the writer accepted or ignored. Kept while this section is open.
-  const [ignoredProse, setIgnoredProse] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const panelOpen = panel === "beside" || panel === "below";
@@ -85,7 +84,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
   // One person (or one Claude) at a time writes a section. The lock is taken on the first edit.
   const lock = useEditLock(piece.id, "section", section.id, !written);
   const lockedOut = lock.other !== null;
-  const { text, setText, unsaved, saving, conflict, takeTheirs, keepMine, save, flush, clear } = useSectionText({ section, written, lock, onSaved, onError: setError });
+  const { text, setText, unsaved, saving, conflict, takeTheirs, keepMine, save, flush, clear, inTurn } = useSectionText({ section, written, lock, onSaved, onError: setError });
   useEffect(() => {
     flushRef.current = flush;
     return () => { flushRef.current = null; };
@@ -128,9 +127,9 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
 
   const checks = useChecks({ sectionId: section.id, written, save, onChanged });
   const { fixes } = checks;
-  const openProse = openProseFlags(section, text, ignoredProse);
+  const ignores = useIgnores({ section, lock, inTurn, onChanged });
   // Open flags from the checks, counted where the writer is looking. A written section has nothing left to look at.
-  const toLook = written ? 0 : toLookAt(section, text, recipe, { fixes, ignored: ignoredProse });
+  const toLook = written ? 0 : toLookAt(ignores.section, text, recipe, fixes);
   useEffect(() => onLookAt(toLook), [toLook]);
   useEffect(() => () => onLookAt(null), []);
 
@@ -250,8 +249,7 @@ export function Writer({ piece, section, recipe, place, owed, items, panel, onPa
       <div className="writer-under">
       {!written && (
         <div ref={checksRef} className="scroll-stop">
-          <SectionChecks section={section} text={text} setText={setText} now={checksNow(section, text, recipe, { fixes, ignored: ignoredProse })} checks={checks}
-            proseFlags={openProse} ignoreProse={(f) => setIgnoredProse((all) => [...all, proseKey(section, f)])}
+          <SectionChecks text={text} setText={setText} now={checksNow(ignores.section, text, recipe, fixes)} checks={checks} ignores={ignores}
             lockedOut={lockedOut} open={checksOpen} onOpen={setChecksOpen} number={number} onSource={showSource} />
         </div>
       )}

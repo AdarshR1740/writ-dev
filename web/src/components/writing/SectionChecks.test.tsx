@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LONG_FORM, type Recipe } from "../../lib/recipes";
+import { fakeDb } from "../../test/fakeDb";
 import { type FactFlag, type ProseFlag, type Section } from "../../lib/types";
 
 /** Each AI call waits here until the test answers it, or stops. */
@@ -18,10 +19,11 @@ vi.mock("../../lib/supabase", async (orig) => {
   };
 });
 
-import { checksNow, openProseFlags, proseKey } from "../../lib/checkFlags";
+import { checksNow } from "../../lib/checkFlags";
 import { CallError } from "../../lib/supabase";
 import { SectionChecks } from "./SectionChecks";
 import { useChecks } from "./useChecks";
+import { useIgnores } from "./useIgnores";
 
 const FACT: FactFlag = { sentence: "Costs fell.", kind: "mismatch", issue: "They rose.", item_id: "r1" };
 const PROSE: ProseFlag[] = [
@@ -43,17 +45,30 @@ const onSource = vi.fn();
 /** Changes the section as the server would. The page loads it again after each check. */
 let server: Section;
 let loads = true;
+let hasLock = true;
+/** The database: it holds `server`, and refuses a write with this error. */
+let refusal: string | null = null;
+const database = () => fakeDb((q) => {
+  const change = q.calls.find((c) => c.name === "update")?.args[0] as Partial<Section> | undefined;
+  if (!change) return { data: server };
+  if (refusal) return { error: { message: refusal } };
+  const ranAt = q.calls.find((c) => c.name === "eq" && c.args[0] !== "id")!.args;
+  const [check] = Object.keys(change) as "fact_check"[];
+  if (ranAt[0] !== `${check}->>checked_at` || server[check]?.checked_at !== ranAt[1]) return { data: [] };
+  server = { ...server, ...change };
+  return { data: [{ id: "s1" }] };
+});
 function Host({ rec, lockedOut = false }: { rec: Recipe; lockedOut?: boolean }) {
   const [s, setS] = useState(server);
   const [text, setText] = useState(s.content);
-  const [ignored, setIgnored] = useState<string[]>([]);
   const [open, setOpen] = useState(true);
-  const checks = useChecks({ sectionId: s.id, written: false, save, onChanged: async () => { if (loads) setS(server); return loads; } });
+  const onChanged = async () => { if (loads) setS(server); return loads; };
+  const checks = useChecks({ sectionId: s.id, written: false, save, onChanged });
+  const ignores = useIgnores({ section: s, lock: { other: null, problem: null, takeOver: async () => {}, ensure: async () => hasLock }, inTurn: (run) => run(), onChanged });
   return (
     <>
       <textarea aria-label="text" value={text} onChange={(e) => setText(e.target.value)} />
-      <SectionChecks section={s} text={text} setText={setText} now={checksNow(s, text, rec, { fixes: checks.fixes, ignored })} checks={checks}
-        proseFlags={openProseFlags(s, text, ignored)} ignoreProse={(f) => setIgnored((all) => [...all, proseKey(s, f)])}
+      <SectionChecks text={text} setText={setText} now={checksNow(ignores.section, text, rec, checks.fixes)} checks={checks} ignores={ignores}
         lockedOut={lockedOut} open={open} onOpen={setOpen} number={(id) => (id ? 1 : 0)} onSource={onSource} />
     </>
   );
@@ -77,8 +92,8 @@ const refuse = async (e: Error) => {
 };
 const met = { ...ran, results: [{ expectation_id: "e1", text: "Explain", status: "met" as const, evidence: "", gap: "" }] };
 
-beforeEach(() => { ai.calls = []; loads = true; save.mockReset(); save.mockImplementation(async () => {}); onSource.mockReset(); });
-afterEach(cleanup);
+beforeEach(() => { ai.calls = []; loads = true; hasLock = true; refusal = null; database(); save.mockReset(); save.mockImplementation(async () => {}); onSource.mockReset(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("the card", () => {
   it("shows the checks that the format has on, and nothing with none", () => {
@@ -319,6 +334,85 @@ describe("flags", () => {
     expect(screen.queryByText("Not a full sentence.")).toBeNull();
     fireEvent.click(button("Ignore"));
     expect(labels()).toEqual(["Reads well · out of date"]);
+  });
+
+  describe("ignored", () => {
+    const TWO = [FACT, { ...FACT, sentence: "Adoption: early.", issue: "It was late." }];
+    const ignore = async (i = 0) => { await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Ignore" })[i]); }); };
+
+    it("hides the flag, lowers the count and saves only that, so it is still hidden after a reload", async () => {
+      show({ fact_check: { ...ran, flags: TWO } }, only("fact"));
+      fireEvent.click(screen.getAllByRole("button", { name: "Ignore" })[1]);
+      expect(labels()).toEqual(["! Facts · 1"]); // at once
+      await act(async () => {});
+      expect(server.fact_check).toEqual({ ...ran, flags: [FACT, { ...TWO[1], ignored: true }] });
+      cleanup();
+      render(<Host rec={only("fact")} />);
+      expect(labels()).toEqual(["! Facts · 1"]);
+      expect(screen.queryByText(/It was late/)).toBeNull();
+    });
+
+    it("shows how many are ignored, and brings them all back", async () => {
+      show({ fact_check: { ...ran, flags: TWO } }, only("fact"));
+      await ignore();
+      await ignore();
+      expect(labels()).toEqual(["✓ Facts"]);
+      expect(screen.getByText(/^2 ignored/)).toBeTruthy();
+      await act(async () => { fireEvent.click(button("Show again")); });
+      expect(labels()).toEqual(["! Facts · 2"]);
+      expect(server.fact_check!.flags).toEqual(TWO);
+    });
+
+    it("keeps what someone else ignored in the meantime", async () => {
+      show({ fact_check: { ...ran, flags: TWO } }, only("fact"));
+      server = { ...server, fact_check: { ...ran, flags: [TWO[0], { ...TWO[1], ignored: true }] } };
+      await ignore();
+      expect(server.fact_check!.flags.map((f) => f.ignored)).toEqual([true, true]);
+      expect(labels()).toEqual(["✓ Facts"]);
+    });
+
+    it("brings the flag back, with the error, when it can't be saved", async () => {
+      show({ prose_check: { ...ran, flags: PROSE } }, only("prose"));
+      refusal = "network down";
+      await ignore();
+      expect(labels()).toEqual(["! Reads well · 2"]);
+      expect(screen.getByRole("alert").textContent).toContain("network down");
+      refusal = null;
+      hasLock = false;
+      await ignore();
+      expect(screen.getByRole("alert").textContent).toContain("Someone else is editing this section");
+      expect(server.prose_check!.flags).toEqual(PROSE);
+    });
+
+    it("overwrites nothing when the check ran again, and shows the new results", async () => {
+      show({ fact_check: { ...ran, flags: TWO } }, only("fact"));
+      const later = { checked_at: "later", rev: 1, flags: [{ ...FACT, issue: "A new issue." }] };
+      server = { ...server, fact_check: later };
+      await ignore();
+      expect(server.fact_check).toEqual(later);
+      expect(screen.getByText("This check ran again. Here are the new results.")).toBeTruthy();
+      expect(screen.getByText(/A new issue/)).toBeTruthy();
+      expect(labels()).toEqual(["! Facts · 1"]);
+    });
+
+    it("stays hidden when it is saved but the section can't be loaded again", async () => {
+      show({ fact_check: { ...ran, flags: TWO } }, only("fact"));
+      loads = false;
+      await ignore();
+      expect(labels()).toEqual(["! Facts · 1"]);
+    });
+  });
+
+  it("keeps a fact flag whose sentence is gone, and says why", async () => {
+    show({ fact_check: { ...ran, flags: [FACT] } }, only("fact"));
+    expect(document.querySelector(".check-gone")).toBeNull();
+    fireEvent.change(box(), { target: { value: "Costs rose." } });
+    expect(screen.getByText("You changed this sentence. Run Facts again.")).toBeTruthy();
+    expect(labels()).toEqual(["! Facts · 1 · out of date"]);
+    expect(button("Ignore").disabled).toBe(false);
+    cleanup();
+    show({ fact_check: { ...ran, flags: [{ ...FACT, sentence: "Never written." }] } }, only("fact"));
+    expect(screen.getByText("This sentence could not be found in the text.")).toBeTruthy();
   });
 
   it("has no buttons on scope results", () => {
