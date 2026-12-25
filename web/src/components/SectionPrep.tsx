@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { callFunction, errorMessage } from "../lib/supabase";
 import { countWords } from "../lib/wordCount";
 import { CopyButton, SourceRef } from "./ui";
@@ -80,8 +80,11 @@ export function PointsList({ points, number, onSource }: { points: SectionPoints
  * Prepares every section that isn't ready, one after another: a web search for the section, then its talking points.
  * Each section is saved as it finishes, so a failure only means trying that section again.
  */
-export function PreparePanel({ pieceId, sections, manual, onRunningChange, onProgress, onFinished, onManual }: {
-  pieceId: string;
+export function PreparePanel({ openId, frame, sections, manual, onRunningChange, onProgress, onFinished, onManual }: {
+  /** The section on screen, which the writer can choose to do by hand. */
+  openId: string;
+  /** Puts what is shown before the run in the frame of the open section. */
+  frame: (body: ReactNode) => ReactNode;
   sections: Section[];
   /** Sections the writer chose to do by hand: the run leaves them out. */
   manual: Set<string>;
@@ -94,7 +97,6 @@ export function PreparePanel({ pieceId, sections, manual, onRunningChange, onPro
   /** Work through one section by hand instead (the old research and brief steps). */
   onManual: (sectionId: string) => void;
 }) {
-  void pieceId;
   const todo = sections.filter((s) => isUnprepared(s) && !manual.has(s.id));
   const total = sections.length;
   const [running, setRunning] = useState(false);
@@ -150,7 +152,6 @@ export function PreparePanel({ pieceId, sections, manual, onRunningChange, onPro
   }
 
   const position = (id: string) => sections.findIndex((s) => s.id === id) + 1;
-  const first = todo[0];
 
   if (running && current) {
     return (
@@ -179,16 +180,10 @@ export function PreparePanel({ pieceId, sections, manual, onRunningChange, onPro
     );
   }
 
-  return (
-    <section className="card stack" aria-label="Prepare the sections" style={{ gap: 14 }}>
-      <div className="stack" style={{ gap: 4 }}>
-        <h2>Prepare your sections</h2>
-        <p className="muted">
-          The AI goes through the outline one section at a time. For each, it searches the web for material that strengthens the section,
-          then works out the talking points: what to say, the evidence behind each point, heading ideas and where you'll need your own view.
-          Everything you need to write a section is then on one screen. {todo.length < total ? `${todo.length} of ${total} sections are left to prepare.` : ""}
-        </p>
-      </div>
+  return frame(
+    <div className="section-choice" role="group" aria-label="Prepare the sections">
+      <strong>This section is not prepared</strong>
+      <p className="muted">Writ searches the web and writes talking points for it.</p>
       {failed && (
         <p className="notice" role="alert">
           Stopped at section {position(failed.id)}: {failed.message} The sections already prepared are kept. Try again to continue from here.
@@ -198,38 +193,33 @@ export function PreparePanel({ pieceId, sections, manual, onRunningChange, onPro
         <p className="notice small">The web search wasn't available for {noSearch.length} {noSearch.length === 1 ? "section" : "sections"}, so those use the research the piece already has. {noSearch[0]}</p>
       )}
       <div className="row">
+        <button type="button" className="btn" onClick={() => onManual(openId)}>Do it by hand</button>
         <button type="button" className="btn btn-primary" disabled={todo.length === 0} onClick={run}>
-          {failed ? "Try again" : todo.length < total ? `Prepare the other ${todo.length} ${todo.length === 1 ? "section" : "sections"}` : "Prepare all sections"}
+          {failed ? "Try again" : `Prepare ${todo.length} ${todo.length === 1 ? "section" : "sections"}`}
         </button>
-        {first && <button type="button" className="btn btn-quiet btn-small" onClick={() => onManual(first.id)}>Do a section by hand instead</button>}
       </div>
-    </section>
+    </div>,
   );
 }
 
-/** Shown once every section is prepared: write it yourself with the points beside you, or let the AI write from them. */
-export function StartChoice({ canUseAi, post = false, onStart, onAi, onAll }: { canUseAi: boolean; /** Planned in beats: one text, with no sections or talking points. */ post?: boolean; onStart: () => void; onAi: () => void; onAll: () => void }) {
+/** Shown once every section is prepared and none has text: the AI writes from the points, or the writer does. */
+export function StartChoice({ canUseAi, count, post = false, onStart, onAi }: {
+  canUseAi: boolean;
+  /** How many sections the piece has. */
+  count: number;
+  /** Planned in beats: one text, with no sections or talking points. */
+  post?: boolean;
+  onStart: () => void;
+  onAi: () => void;
+}) {
   return (
-    <section className="card stack" aria-label="Start writing" style={{ gap: 18 }}>
-      <div className="stack" style={{ gap: 4 }}>
-        <h2>{post ? "Your beats are ready" : "Your sections are ready"}</h2>
-        <p className="muted">{post ? "How do you want to write the post?" : "Every section has its talking points and sources. How do you want to write it?"}</p>
+    <section className="card section-choice" aria-label="Start writing">
+      <h2>Ready to write</h2>
+      <p className="muted">{post ? "Your beats and sources are ready." : count === 1 ? "This section has talking points and sources." : `${count} sections have talking points and sources.`}</p>
+      <div className="row">
+        <button type="button" className={`btn${canUseAi ? "" : " btn-primary"}`} onClick={onStart}>Write it myself</button>
+        {canUseAi && <button type="button" className="btn btn-primary" onClick={onAi}>Write using AI</button>}
       </div>
-      <div className="start-choices">
-        <div className="start-choice">
-          <button type="button" className="btn btn-primary" onClick={onStart}>Start Writing</button>
-          <p className="small muted">{post ? "Write the post yourself, with its beats and sources beside you." : "Write each section yourself, in order, with its talking points and sources beside you."} Grammar, fact, Reads well and scope checks are there as you go.</p>
-        </div>
-        <div className="start-choice">
-          <button type="button" className="btn" disabled={!canUseAi} onClick={onAi}>Write using AI</button>
-          <p className="small muted">
-            {canUseAi
-              ? post ? "The AI writes the post from the beats, in order, with no further research. You then read it and edit it." : "The AI writes every section from the prepared points, one after another, with no further research. You then read the complete draft and edit it."
-              : "This format doesn't use AI drafting."}
-          </p>
-        </div>
-      </div>
-      {!post && <div><button type="button" className="btn btn-quiet btn-small" onClick={onAll}>See all the prepared material first</button></div>}
     </section>
   );
 }

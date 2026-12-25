@@ -251,25 +251,23 @@ export function WritingBoard({ piece, loaded, contract, reload, onChanged, onCon
           ) : showStart && !preparing ? (
             <StartChoice
               post={post}
+              count={sections.length}
               canUseAi={recipe.writing.ai_draft}
               onStart={() => goTo(sections[0].id, "head")}
               onAi={() => setAiWriting(true)}
-              onAll={() => setSelected("all")}
             />
           ) : preparing || byAi(current) ? (
-            <div className="stack-lg">
-              {!preparing && <SectionCard key={current.id} piece={piece} section={current} place={place} owed={owed} allSections={sections} onDeleted={deleted} />}
-              <PreparePanel
-                key="prepare"
-                pieceId={piece.id}
-                sections={sections}
-                manual={manual}
-                onRunningChange={setPreparing}
-                onProgress={refresh}
-                onFinished={() => { void refresh(); setSelected("start"); }}
-                onManual={(id) => setManual((m) => new Set(m).add(id))}
-              />
-            </div>
+            <PreparePanel
+              key="prepare"
+              openId={current.id}
+              frame={(body) => <SectionCard key={current.id} piece={piece} section={current} place={place} owed={owed} allSections={sections} onDeleted={deleted}>{body}</SectionCard>}
+              sections={sections}
+              manual={manual}
+              onRunningChange={setPreparing}
+              onProgress={refresh}
+              onFinished={() => { void refresh(); setSelected("start"); }}
+              onManual={(id) => setManual((m) => new Set(m).add(id))}
+            />
           ) : (
             <>
               {/* A section being done by hand can go back to the prepare run at any time. */}

@@ -1122,11 +1122,6 @@ ol.points-list p { margin: 0; }
 :is(.rich-body .ProseMirror, .linked-text) blockquote > :not(h2, h3, h4, h5) + :not(h2, h3, h4, h5) { margin-top: 0.9em; }
 .source-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .source-links li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--rule); }
-.start-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 720px) { .start-choices { grid-template-columns: 1fr; } }
-.start-choice { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
-.start-choice .btn { justify-self: start; }
-.start-choice p { margin: 0; }
 .full-draft { padding: 28px 32px; }
 .full-draft h1 { font: 700 26px var(--font-doc); margin: 0; }
 .full-draft h2 { font: 600 19px var(--font-doc); margin: 0; }
@@ -1494,3 +1489,10 @@ button.flag-jump:hover { box-shadow: inset 0 0 0 1px var(--flag); }
 .fold-card[open] { padding-bottom: 14px; }
 .fold-card > p { margin: 0 0 10px; }
 .check-details .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+
+/* In the editor's place: a section that is not prepared, or the choice of how to write. */
+.section-choice { display: grid; justify-items: center; gap: 8px; padding: 40px 24px 48px; text-align: center; }
+.section-choice > strong { font-size: 16px; }
+.section-choice p { margin: 0; max-width: 60ch; }
+.section-choice > .row { justify-content: center; margin-top: 10px; }
+.section-title + .section-choice { border-top: 1px solid var(--rule); }

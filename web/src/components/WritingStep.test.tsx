@@ -28,7 +28,9 @@ vi.mock("./SectionPrep", async (orig) => {
     DraftOverview: () => <div data-testid="overview" />,
     FullDraft: () => <div data-testid="full-draft" />,
     PointsList: ({ number, onSource }: { number?: (id: string) => number; onSource?: (id: string) => void }) => <button type="button" onClick={() => onSource?.("r2")}>evidence {number?.("r2")}</button>,
-    PreparePanel: ({ onRunningChange }: { onRunningChange: (running: boolean) => void }) => <div data-testid="prepare"><button type="button" onClick={() => onRunningChange(true)}>start preparing</button></div>,
+    PreparePanel: ({ onRunningChange, onManual, openId, frame }: { onRunningChange: (running: boolean) => void; onManual: (id: string) => void; openId: string; frame: (body: ReactNode) => ReactNode }) => frame(
+      <div data-testid="prepare"><button type="button" onClick={() => onRunningChange(true)}>start preparing</button><button type="button" onClick={() => onManual(openId)}>by hand</button></div>,
+    ),
     StartChoice: ({ onAi }: { onAi: () => void }) => <div data-testid="start-choice"><button type="button" onClick={onAi}>use AI</button></div>,
   };
 });
@@ -613,6 +615,19 @@ describe("WritingStep", () => {
       expect(await screen.findByTestId("prepare")).toBeTruthy();
       expect(screen.getByRole("heading", { name: "Fourth" })).toBeTruthy();
       expect(db.rpcs).toHaveLength(0);
+    });
+
+    it("keeps the header above a section that is not prepared, and lets it go to by hand and back", async () => {
+      setup(rows());
+      render(<WritingStep piece={free()} onChanged={() => {}} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Prepare them" }));
+      await screen.findByTestId("prepare");
+      expect(screen.getByRole("group", { name: "Section 4" })).toBeTruthy();
+      fireEvent.click(button("by hand"));
+      expect(screen.getByText("You're working through this section by hand.")).toBeTruthy();
+      expect(screen.getByTestId("research-step")).toBeTruthy();
+      fireEvent.click(button("Back to preparing with AI"));
+      expect(screen.getByTestId("prepare")).toBeTruthy();
     });
 
     it("is off, with its links, while a run is going", async () => {
