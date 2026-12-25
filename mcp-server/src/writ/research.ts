@@ -21,6 +21,10 @@ export async function getResearch(db: SupabaseClient, ref: string, sectionId?: s
     card_id?: string | null; cards?: CardOrigin | CardOrigin[];
     sources: { title: string; url: string } | { title: string; url: string }[] | null;
   }[];
+  // Read apart, so that a database without quote checks still shows its research.
+  const looked = await db.from("research_items").select("id, quote_check, quote_checked_at").eq("piece_id", piece.id);
+  const checks = new Map(((looked.error ? [] : looked.data ?? []) as { id: string; quote_check: string | null; quote_checked_at: string }[])
+    .filter((x) => x.quote_check).map((x) => [x.id, { quote_check: x.quote_check, quote_checked_at: x.quote_checked_at }]));
   return {
     code: piece.code, stage: piece.stage, scope: sectionId ? "section" : "piece",
     // "n" is the position in this list. "cite" is the number writ_get_section gives an approved section item, and is what
@@ -29,7 +33,7 @@ export async function getResearch(db: SupabaseClient, ref: string, sectionId?: s
       const src = Array.isArray(r.sources) ? r.sources[0] : r.sources;
       const cite = sectionId && r.status === "approved" ? rows.slice(0, i + 1).filter((x) => x.status === "approved").length : null;
       return { n: i + 1, cite, id: r.id, status: r.status, statement: r.statement, quote: r.quote, type: r.source_type, secondary: r.secondary,
-        quote_status: r.quote_status, source: src?.title ?? "", url: src?.url ?? "",
+        quote_status: r.quote_status, ...checks.get(r.id), source: src?.title ?? "", url: src?.url ?? "",
         ...(r.source_type === "card" ? { card_id: r.card_id, internal: fromCard(r)!.internal } : {}) };
     }),
   };
@@ -81,8 +85,7 @@ export async function addResearch(db: SupabaseClient, ref: string, findings: Fin
   }
   const out = r.data as { item_ids?: string[]; added?: number; already_there?: { card_id: string; status: string }[] } & Record<string, unknown>;
   const about = await aboutOwn(db, sent, out);
-  const quotes = sent.some((f) => f.url) || !own.length ? " Quotes are not checked against the pages." : "";
-  if (approved) return { ...out, ...about, note: `Saved as approved, on the writer's yes.${quotes} Read the section again (writ_get_section) before you use it: it is the last item in its research.` };
+  if (approved) return { ...out, ...about, note: `Saved as approved, on the writer's yes. Read the section again (writ_get_section) before you use it: it is the last item in its research.` };
   // When the format has research review off, Writ approves new items as they are saved. Say so instead of claiming otherwise.
   let autoApproved = 0;
   if (out.item_ids?.length) {
@@ -92,8 +95,8 @@ export async function addResearch(db: SupabaseClient, ref: string, findings: Fin
   return {
     ...out, ...about, auto_approved: autoApproved,
     note: out.added === 0 ? "Nothing new was saved." : autoApproved
-      ? `${autoApproved} item(s) were approved automatically because this format does not review research.${quotes} Show the writer what was added.`
-      : `Saved as unreviewed.${quotes} The writer decides which items to approve.`,
+      ? `${autoApproved} item(s) were approved automatically because this format does not review research. Show the writer what was added.`
+      : `Saved as unreviewed. The writer decides which items to approve.`,
   };
 }
 
@@ -156,7 +159,7 @@ async function saveBeats(db: SupabaseClient, piece: Pick<PieceRow, "id" | "code"
  * Saves the outline draft. "covers" lists the numbers (1-based) of the scope points a section serves. Open outlines only. "depth" was
  * removed: older saved prompts may still send it, and it is ignored.
  */
-export async function saveOutline(db: SupabaseClient, ref: string, sections: { heading: string; purpose?: string; covers?: number[]; id?: string; level?: number; depth?: string }[] | undefined, beats?: Beat[]) {
+export async function saveOutline(db: SupabaseClient, ref: string, sections: { heading: string; purpose?: string; covers?: number[]; id?: string; level?: number; depth?: string }[] | undefined, beats?: Beat[], removeSections = false) {
   const piece = await findPiece(db, ref);
   if (piece.stage !== "outline") throw new WritError(`The outline is not open (this piece is at ${piece.stage}).`);
   if (piece.recipe?.outline?.mode === "beats") {
@@ -204,8 +207,12 @@ export async function saveOutline(db: SupabaseClient, ref: string, sections: { h
       ...(s.level === 2 || s.level === 3 ? { level: s.level } : {}),
     };
   });
-  const r = await db.rpc("save_outline", { target_piece: piece.id, sections: payload });
-  if (r.error) throw new WritError(`Could not save the outline: ${r.error.message}`);
+  const r = await db.rpc("save_outline", { target_piece: piece.id, sections: payload, remove_sections: removeSections });
+  if (r.error) {
+    if (r.error.code === "PGRST202" || /could not find the function/i.test(r.error.message)) throw new WritError("Saving the outline needs one database change in Writ that is not applied yet (migration 20261230000000_planning.sql). Ask whoever runs Writ's database to apply it. Nothing was saved.");
+    if (/deleted for good/i.test(r.error.message)) throw new WritError(`Nothing was saved. T${r.error.message.slice(1)}. Send their ids to keep them. To delete them, ask the writer, and on their yes call again with remove_sections true.`);
+    throw new WritError(`Could not save the outline: ${r.error.message.replace(/^edit_locked: /, "")}`);
+  }
   const saved = must(await db.from("piece_sections").select("id, position, heading, purpose").eq("piece_id", piece.id).order("position"), "Could not read the outline");
   const uncovered = exp.map((e, i) => ({ n: i + 1, text: e.text })).filter((e) => !covered.has(e.n));
   // A fixed outline is the format's own list of sections. Saving different ones is allowed (the writer may want that), but say so.

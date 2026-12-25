@@ -245,12 +245,12 @@ function fakeWrite(opts: WriteOpts = {}) {
 const finding = { url: "https://a.example/x", statement: "A fact", source_type: "web" };
 
 describe("addResearch", () => {
-  it("passes the findings to add_research_findings and notes that quotes are unchecked", async () => {
+  it("passes the findings to add_research_findings and says that the writer decides", async () => {
     const { db, rpcs } = fakeWrite({ piece: { stage: "research" }, rpc: () => ({ data: { added: 1, new_sources: 1, item_ids: [R1] } }) });
     const r = await addResearch(db, "SI-0099", [finding], undefined, false);
     expect(rpcs[0]).toEqual({ fn: "add_research_findings", args: { target_piece: ID, findings: [finding], target_section: null, auto: false, gap_search: false } });
     expect(r).toMatchObject({ added: 1 });
-    expect(String((r as { note: string }).note)).toMatch(/not checked/);
+    expect(String((r as { note: string }).note)).toMatch(/The writer decides/);
   });
   it("saves what the writer agreed to as approved, and tells the app where to find it", async () => {
     const { db, rpcs } = fakeWrite({ rpc: () => ({ data: { added: 1, new_sources: 1, item_ids: [R1] } }) });
@@ -635,9 +635,9 @@ describe("saveContextDocument and getContextDocuments", () => {
     expect(r).toMatchObject({ saved: true, replaced: true });
     expect(updates).toHaveLength(1);
   });
-  it("refuses a bad kind (format profiles are set in the web app), empty or oversized text, and a missing row", async () => {
+  it("refuses a bad kind, empty or oversized text, and a missing row", async () => {
     const ok = fakeSetup({ docRow: { id: "d1", content: "", version: 1 } }).db;
-    await expect(saveContextDocument(ok, { kind: "format_profile", content: "x" })).rejects.toThrow(/kind must be/);
+    await expect(saveContextDocument(ok, { kind: "other", content: "x" })).rejects.toThrow(/kind must be/);
     await expect(saveContextDocument(ok, { kind: "icp", content: "  " })).rejects.toThrow(/empty/);
     await expect(saveContextDocument(ok, { kind: "icp", content: "x".repeat(60001) })).rejects.toThrow(/too long/);
     await expect(saveContextDocument(fakeSetup().db, { kind: "icp", content: "x" })).rejects.toThrow(/not found/);

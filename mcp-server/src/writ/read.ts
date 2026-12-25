@@ -102,7 +102,7 @@ export const fromCard = (row: { source_type: string; cards?: CardOrigin | CardOr
 
 /** The approved items of one section, or of the piece itself. */
 async function approvedResearch(db: SupabaseClient, pieceId: string, sectionId: string | null) {
-  const items = db.from("research_items").select("id, statement, quote, source_type, sources(title, url), cards(citation, source_who, source_where)").eq("piece_id", pieceId).eq("status", "approved").eq("scope", sectionId ? "section" : "piece");
+  const items = db.from("research_items").select("id, statement, quote, quote_status, source_type, sources(title, url), cards(citation, source_who, source_where)").eq("piece_id", pieceId).eq("status", "approved").eq("scope", sectionId ? "section" : "piece");
   const r = await (sectionId ? items.eq("section_key", sectionId) : items).order("created_at").order("id");
   return must(r, "Could not read the research").map((row, i) => {
     const src = Array.isArray(row.sources) ? row.sources[0] : row.sources;
@@ -112,7 +112,9 @@ async function approvedResearch(db: SupabaseClient, pieceId: string, sectionId: 
     return { n: i + 1, id: row.id as string, statement: row.statement as string, type: row.source_type as string,
       source: (src?.title as string) || (src?.url as string) || said, url: (src?.url as string) || "",
       // A card's specifics are in its detail, not in the statement.
-      ...(own ? { ...(row.quote ? { detail: row.quote as string } : {}), internal: own.internal } : {}) };
+      ...(own ? { ...(row.quote ? { detail: row.quote as string } : {}), internal: own.internal }
+        // The page's own words are given only when somebody saw them there: only these may be quoted in the text.
+        : row.quote && (row.quote_status === "verified" || row.quote_status === "cited") ? { quote: row.quote as string } : {}) };
   });
 }
 

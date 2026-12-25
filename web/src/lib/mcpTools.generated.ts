@@ -95,11 +95,17 @@ export const MCP_REFERENCE: McpReference = {
         },
         {
           "name": "writ_get_context_documents",
-          "summary": "The text of the house-file documents: ideal customer, core voice, positioning and strategy notes.",
-          "when": "To read or improve the house file.",
+          "summary": "The text of the house-file documents: ideal customer, core voice, positioning and strategy notes. It also lists the style profiles of your formats, and gives the text of one.",
+          "when": "To read or improve the house file or a style profile.",
           "effect": "reads",
           "needsApproval": false,
           "params": [
+            {
+              "name": "format",
+              "type": "string",
+              "required": false,
+              "description": "A format name or id, to read its style profile"
+            },
             {
               "name": "company",
               "type": "string",
@@ -361,16 +367,22 @@ export const MCP_REFERENCE: McpReference = {
         },
         {
           "name": "writ_save_context_document",
-          "summary": "Saves one house-file document (ideal customer, core voice, positioning, strategy notes). It will not replace existing text unless you agreed.",
+          "summary": "Saves one house-file document (ideal customer, core voice, positioning, strategy notes), or the style profile of one format. It will not replace existing text unless you agreed.",
           "when": "When you approve a house-file document drafted in chat.",
           "effect": "saves",
           "needsApproval": true,
           "params": [
             {
               "name": "kind",
-              "type": "one of \"icp\", \"core_voice\", \"positioning\", \"strategy_notes\", \"visual_style\"",
+              "type": "one of \"icp\", \"core_voice\", \"positioning\", \"strategy_notes\", \"visual_style\", \"format_profile\"",
               "required": true,
               "description": ""
+            },
+            {
+              "name": "format",
+              "type": "string",
+              "required": false,
+              "description": "Needed for kind format_profile, and only for it: the format's name or id"
             },
             {
               "name": "content",
@@ -601,6 +613,96 @@ export const MCP_REFERENCE: McpReference = {
           ]
         },
         {
+          "name": "writ_update_brief",
+          "summary": "Changes the brief after the start: topic, goal, audience, keyword, title and the extra fields. Not while the outline is confirmed, and not after sign-off. The scope, research and text stay as they are.",
+          "when": "When the idea changes after the piece was started.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "required": false,
+              "description": "1 to 200 characters"
+            },
+            {
+              "name": "topic",
+              "type": "string",
+              "required": false,
+              "description": "What the piece is about"
+            },
+            {
+              "name": "goal",
+              "type": "string",
+              "required": false,
+              "description": "What the piece should achieve"
+            },
+            {
+              "name": "audience",
+              "type": "string",
+              "required": false,
+              "description": "Who it is for, if different from the company's usual reader"
+            },
+            {
+              "name": "keyword",
+              "type": "string",
+              "required": false,
+              "description": "The primary keyword"
+            },
+            {
+              "name": "customer",
+              "type": "string",
+              "required": false,
+              "description": "The customer, for formats that ask for one"
+            },
+            {
+              "name": "approval_contact",
+              "type": "string",
+              "required": false,
+              "description": "Who approves the piece at the customer"
+            },
+            {
+              "name": "offer",
+              "type": "string",
+              "required": false,
+              "description": "The offer, for formats that ask for one"
+            },
+            {
+              "name": "cta",
+              "type": "string",
+              "required": false,
+              "description": "The call to action"
+            }
+          ]
+        },
+        {
+          "name": "writ_reopen_step",
+          "summary": "Goes back to the scope, the research or the outline. It first says what that affects, and does it only on your yes. Nothing is deleted, but the steps have to be confirmed again.",
+          "when": "When you change your mind about an earlier step.",
+          "effect": "moves the piece on",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "step",
+              "type": "one of \"scope\", \"research\", \"outline\"",
+              "required": true,
+              "description": "The earliest step to open"
+            }
+          ]
+        },
+        {
           "name": "writ_save_scope",
           "summary": "Saves the scope draft: the one question the piece answers and the points it should include. Works only while the scope step is open.",
           "when": "When you have agreed the scope in chat.",
@@ -649,7 +751,7 @@ export const MCP_REFERENCE: McpReference = {
       "tools": [
         {
           "name": "writ_add_research",
-          "summary": "Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.",
+          "summary": "Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Writ then looks for each quote on its page and says whether it is there.",
           "when": "After searching your company's material and the web, for the piece or for one section.",
           "effect": "saves",
           "needsApproval": false,
@@ -689,6 +791,33 @@ export const MCP_REFERENCE: McpReference = {
               "type": "boolean",
               "required": false,
               "description": "True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise"
+            }
+          ]
+        },
+        {
+          "name": "writ_check_quotes",
+          "summary": "Looks for quotes on the pages they come from, and says for each: found, not found, or the page could not be read. It can also put the right words in place of a wrong quote. Uses no AI.",
+          "when": "To check quotes again, or to correct one that was not found.",
+          "effect": "saves",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "items",
+              "type": "list of string",
+              "required": false,
+              "description": "Research item ids from writ_get_research"
+            },
+            {
+              "name": "corrections",
+              "type": "list of { item: string, quote: string }",
+              "required": false,
+              "description": "Quotes to replace before the check"
             }
           ]
         },
@@ -772,6 +901,12 @@ export const MCP_REFERENCE: McpReference = {
               "type": "list of { heading: string, purpose?: string, covers?: list of whole number, id?: string, level?: whole number, depth?: one of \"short\", \"standard\", \"deep\" }",
               "required": false,
               "description": "1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats"
+            },
+            {
+              "name": "remove_sections",
+              "type": "boolean",
+              "required": false,
+              "description": "True only after the writer agreed to delete the sections that this outline leaves out, with their text and research"
             },
             {
               "name": "beats",

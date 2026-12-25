@@ -26,7 +26,7 @@ async function readForCheck(db: SupabaseClient, ref: string) {
   const piece = await findPiece(db, ref);
   const mode = (piece.recipe?.outline?.mode ?? "free") as OutlineMode;
   if (isOneSection(mode)) throw new WritError("This format has no sections, so there is no outline to check.");
-  if (piece.outline_confirmed_at) throw new WritError("The outline is confirmed. Reopen it in Writ to check it again.");
+  if (piece.outline_confirmed_at) throw new WritError("The outline is confirmed. Reopen it first with writ_reopen_step, on the writer's yes, to check it again.");
   const b = await db.rpc("outline_basis", { target_piece: piece.id });
   if (b.error) {
     if (b.error.code === "PGRST202" || /could not find the function/i.test(b.error.message)) throw new WritError(MIGRATION_HINT);

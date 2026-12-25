@@ -15,4 +15,5 @@ export { markSections, getSignOff, signOff, recordCustomerApproval } from "./wri
 export { exportPiece, sendToWordpress } from "./writ/export.js";
 export { MATERIAL_KINDS, KNOWLEDGE_KINDS, searchMaterial, listKnowledge, getSource } from "./writ/knowledge.js";
 export { CARD_TYPES, CARD_LEVELS, saveCards, saveVoiceRules, saveSource } from "./writ/save-knowledge.js";
+export { REOPEN_STEPS, addCheckedResearch, checkQuotes, reopenStep, updateBrief } from "./writ/planning.js";
 export { getAlignmentInput, saveAlignmentCheck, getReviewInput } from "./writ/alignment.js";

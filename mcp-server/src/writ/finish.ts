@@ -61,13 +61,14 @@ export async function getSignOff(db: SupabaseClient, ref: string, clientId: stri
   // First, so that a change while the rest is read makes the basis old and not the text.
   const basis = await db.rpc("piece_text_basis", { target_piece: piece.id });
   if (basis.error) throw new WritError(`Could not read the piece for sign-off: ${basis.error.message}`);
-  const [more, company, editor, items, rows, held] = await Promise.all([
+  const [more, company, editor, items, rows, held, scope] = await Promise.all([
     db.from("pieces").select("final_check, seo_geo_final, customer_approval, signed_off_at, final_text").eq("id", piece.id).maybeSingle(),
     db.from("companies").select("editorial_record").eq("id", piece.company_id).maybeSingle(),
     db.rpc("is_editor", { target: piece.company_id }),
     db.from("research_items").select("status, statement").eq("piece_id", piece.id),
     sectionRows(db, piece.id, "id, heading, status, content, ai_draft, updated_at"),
     db.from("edit_locks").select("scope, holder_client, holder_label").eq("piece_id", piece.id).gt("expires_at", new Date().toISOString()),
+    db.from("piece_contracts").select("confirmed_at").eq("piece_id", piece.id).maybeSingle(),
   ]);
   const p = must(more, "Could not read the piece") as { final_check: FinalCheck; seo_geo_final: { checks?: { status: string }[] } | null; customer_approval: { approver?: string } | null; signed_off_at: string | null; final_text: string | null };
   const c = must(company, "Could not read the company") as { editorial_record: boolean };
@@ -102,6 +103,8 @@ export async function getSignOff(db: SupabaseClient, ref: string, clientId: stri
     // A check that ran in Writ itself does not say which text it saw, only when.
     look.push("A section was changed or marked after the final scope check, so the check may be about older text. Offer to run it again.");
   }
+  const agreed = (scope.data as { confirmed_at?: string | null } | null)?.confirmed_at;
+  if (agreed && p.final_check?.checked_at && Date.parse(agreed) > Date.parse(p.final_check.checked_at)) look.push("The scope changed after the final scope check. Offer to run it again.");
   const waiting = research.filter((i) => i.status === "unreviewed").length;
   if (waiting) look.push(`${waiting} research item${waiting === 1 ? " was" : "s were"} never reviewed.`);
   const one = sections.length === 1 && sections[0].heading.trim().toLowerCase() === piece.title.trim().toLowerCase();

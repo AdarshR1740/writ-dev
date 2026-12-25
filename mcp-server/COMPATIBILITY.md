@@ -44,7 +44,10 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `add_research_findings` | `target_piece, findings, target_section, auto, gap_search`, and `approved` only when it is true (needs `20261228000000_late_source.sql`). A finding with `card_id` or `source_id` needs `20261229000000_knowledge.sql` |
 | `review_item` | `item, decision, new_statement` |
 | `complete_piece_research` | `target_piece` |
-| `save_outline` | `target_piece, sections` |
+| `save_outline` | `target_piece, sections`, and `remove_sections` for an outline in sections (needs `20261230000000_planning.sql`) |
+| `correct_quote` | `item, new_quote, writer_approved` (needs `20261230000000_planning.sql`) |
+| `reopen_step` | `target_piece, step` (needs `20261230000000_planning.sql`) |
+| `update_brief` | `target_piece, changes` (needs `20261230000000_planning.sql`) |
 | `confirm_outline` | `target_piece` |
 | `use_piece_item` | `item, target_section` |
 | `complete_section_research` | `target_section` |
@@ -59,7 +62,7 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `add_library_source` | `target_company, source_url, source_title, source_published, source_text, source_tags, replace_text` (needs `20261229000000_knowledge.sql`) |
 | `search_material` | `target_company, q, n, only_kinds, exclude_code` (it returns `kind, ref_id, piece_id, label, title, body`, and the kinds `piece`, `card`, `house`, `research`, `library`) |
 
-It calls two edge functions: `publish`, with `{ action: "wordpress_draft", piece_id, site_url, title, html, excerpt }`, and `fetch-url`, with `{ company_id, url }`. The second answers `{ ok: true, title, text, published }` or `{ ok: false, reason, redirect }`.
+It calls three edge functions: `publish`, with `{ action: "wordpress_draft", piece_id, site_url, title, html, excerpt }`, and `fetch-url`, with `{ company_id, url }`. The second answers `{ ok: true, title, text, published }` or `{ ok: false, reason, redirect }`. The third is `check-quotes`, with `{ piece_id, items, seconds }`. It answers `{ results: [{ item, result, reason }] }`.
 | `add_answer_to_research` | `target_piece, card, item_quote` |
 
 It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`, `sources` (it updates only `tags` and `in_library`).
@@ -86,7 +89,7 @@ The app's screens change things in the database directly from the browser, outsi
 | What the app writes | From | The MCP server |
 |---|---|---|
 | `pieces.outline_alignment` (the last alignment check of the outline) | The alignment strip, through the server function | `writ_save_alignment_check`, in the same shape. Both compare with `outline_basis()` to say whether it is out of date |
-| `pieces.title`, `primary_keyword` | The page header, at the Outline step | Plain data; `writ_start_piece` sets them at creation |
+| `pieces.title`, `primary_keyword` | The page header, at the Outline step | `writ_update_brief`, through `update_brief`, which also keeps the change in the history |
 | `piece_contracts` (core question, points) | The scope editor | `writ_save_scope`, `writ_confirm_scope` |
 | `research_items` insert (a card or manual finding) | The research step | `writ_add_research`, `writ_add_expert_answer` |
 | `piece_sections.content`, `heading` | The Writing step | `writ_save_section_draft` (never overwrites the writer's text); headings through `writ_save_outline` |

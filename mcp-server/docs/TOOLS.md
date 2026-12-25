@@ -60,13 +60,14 @@ Where you stand: your companies, their formats, how much of the house file is fi
 
 ### `writ_get_context_documents`
 
-The text of the house-file documents: ideal customer, core voice, positioning and strategy notes.
+The text of the house-file documents: ideal customer, core voice, positioning and strategy notes. It also lists the style profiles of your formats, and gives the text of one.
 
-- **Used:** To read or improve the house file.
+- **Used:** To read or improve the house file or a style profile.
 - **Effect:** Only reads. Changes nothing.
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
+| `format` | string | no | A format name or id, to read its style profile |
 | `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
 
 ### `writ_get_research`
@@ -199,14 +200,15 @@ Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scri
 
 ### `writ_save_context_document`
 
-Saves one house-file document (ideal customer, core voice, positioning, strategy notes). It will not replace existing text unless you agreed.
+Saves one house-file document (ideal customer, core voice, positioning, strategy notes), or the style profile of one format. It will not replace existing text unless you agreed.
 
 - **Used:** When you approve a house-file document drafted in chat.
 - **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
 
 | Parameter | Type | Required | What it is |
 |---|---|---|---|
-| `kind` | one of "icp", "core_voice", "positioning", "strategy_notes", "visual_style" | yes |  |
+| `kind` | one of "icp", "core_voice", "positioning", "strategy_notes", "visual_style", "format_profile" | yes |  |
+| `format` | string | no | Needed for kind format_profile, and only for it: the format's name or id |
 | `content` | string | yes | The document as Markdown |
 | `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
 | `replace` | boolean | no | True only after the writer agreed to replace the existing text |
@@ -282,6 +284,38 @@ Creates a new piece from the brief; Writ assigns its code.
 | `offer` | string | no | The offer, for formats that ask for one |
 | `cta` | string | no | The call to action, for formats that ask for one |
 
+### `writ_update_brief`
+
+Changes the brief after the start: topic, goal, audience, keyword, title and the extra fields. Not while the outline is confirmed, and not after sign-off. The scope, research and text stay as they are.
+
+- **Used:** When the idea changes after the piece was started.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+| `title` | string | no | 1 to 200 characters |
+| `topic` | string | no | What the piece is about |
+| `goal` | string | no | What the piece should achieve |
+| `audience` | string | no | Who it is for, if different from the company's usual reader |
+| `keyword` | string | no | The primary keyword |
+| `customer` | string | no | The customer, for formats that ask for one |
+| `approval_contact` | string | no | Who approves the piece at the customer |
+| `offer` | string | no | The offer, for formats that ask for one |
+| `cta` | string | no | The call to action |
+
+### `writ_reopen_step`
+
+Goes back to the scope, the research or the outline. It first says what that affects, and does it only on your yes. Nothing is deleted, but the steps have to be confirmed again.
+
+- **Used:** When you change your mind about an earlier step.
+- **Effect:** Ends a step and moves the piece on. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+| `step` | one of "scope", "research", "outline" | yes | The earliest step to open |
+
 ### `writ_save_scope`
 
 Saves the scope draft: the one question the piece answers and the points it should include. Works only while the scope step is open.
@@ -310,7 +344,7 @@ Confirms the scope, which moves the piece on to research.
 
 ### `writ_add_research`
 
-Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Quotes are not checked against the pages.
+Saves findings Claude found with their sources, for you to review: from the web, from your cards or from your library. A source that you saw and agreed to is saved as approved, also while a section is being written. Writ then looks for each quote on its page and says whether it is there.
 
 - **Used:** After searching your company's material and the web, for the piece or for one section.
 - **Effect:** Saves data you can still edit in Writ.
@@ -323,6 +357,19 @@ Saves findings Claude found with their sources, for you to review: from the web,
 | `auto` | boolean | no | True when preparing a section whose brief step is open |
 | `gap` | string | no | No longer used: gap searches were removed. Leave it out |
 | `approved_by_writer` | boolean | no | True only after you showed the writer exactly these findings, with their sources, and they said yes in this conversation. Leave it out otherwise |
+
+### `writ_check_quotes`
+
+Looks for quotes on the pages they come from, and says for each: found, not found, or the page could not be read. It can also put the right words in place of a wrong quote. Uses no AI.
+
+- **Used:** To check quotes again, or to correct one that was not found.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+| `items` | list of string | no | Research item ids from writ_get_research |
+| `corrections` | list of { item: string, quote: string } | no | Quotes to replace before the check |
 
 ### `writ_review_research`
 
@@ -372,6 +419,7 @@ Saves the outline: sections in order, each with a heading, a line of direction a
 |---|---|---|---|
 | `piece` | string | yes | The piece code (SI-0012) or id |
 | `sections` | list of { heading: string, purpose?: string, covers?: list of whole number, id?: string, level?: whole number, depth?: one of "short", "standard", "deep" } | no | 1 to 12 sections, usually 4 to 8 (up to 40 rows when sub-headings are included). Not for a post planned in beats |
+| `remove_sections` | boolean | no | True only after the writer agreed to delete the sections that this outline leaves out, with their text and research |
 | `beats` | list of { name: string, line?: string } | no | Only when workflow.outline is "beats": 1 to 8 beats in order, usually 3 to 6 |
 
 ### `writ_confirm_outline`

@@ -47,7 +47,7 @@ export function workflowOf(recipe: Recipe | null | undefined) {
   };
 }
 
-/** The company-level documents Writ writes every piece against (the "house file"). Format style profiles are set in the web app. */
+/** The company-level documents Writ writes every piece against (the "house file"). A format's style profile is a document of its own. */
 export const HOUSE_KINDS = ["icp", "core_voice", "positioning", "strategy_notes", "visual_style"] as const;
 export type HouseKind = (typeof HOUSE_KINDS)[number];
 /** The first three are needed for good drafts; strategy notes and the visual style are optional (as in the web app). */
@@ -100,6 +100,16 @@ export function pickCompany(setup: Setup, want?: string) {
   throw new WritError(`Say which company this is for: ${(fits.length ? fits : setup).map((c) => (twice(c) ? `${c.company} (id ${c.company_id}, ${c.pieces} pieces)` : c.company)).join(", ")}.`);
 }
 
+/** One of the company's formats, by name or id. */
+export function pickFormat(co: Setup[number], want: string) {
+  const f = want.trim().toLowerCase();
+  if (!f) throw new WritError("The format is blank. Name one, or leave it out to use the default workflow.");
+  const hits = co.formats.filter((x) => x.id === f || x.name.toLowerCase() === f);
+  if (!hits.length) throw new WritError(`That format does not exist for ${co.company}. Formats: ${co.formats.map((x) => x.name).join(", ") || "none"}.`);
+  if (hits.length > 1) throw new WritError(`More than one format is called "${want.trim()}" for ${co.company}. Use the id from writ_get_setup.`);
+  return hits[0];
+}
+
 /** Creates the writer's company through Writ's create_company (they become its owner, and its empty house-file documents are made; only a client owner, or an owner or editor of a company, may add one). */
 export async function createCompany(db: SupabaseClient, name: string) {
   const n = name.trim();
@@ -114,7 +124,7 @@ export async function createCompany(db: SupabaseClient, name: string) {
 /**
  * Switches on the standard formats for a company: every template Writ offers (or just the named ones), each with its
  * workflow recipe. Formats the company already has (same template or same name) are left alone. A new format's style
- * profile starts empty: examples are added in Writ afterwards.
+ * profile starts empty: it is saved with saveContextDocument.
  */
 export async function addFormats(db: SupabaseClient, a: { company?: string; templates?: string[] }) {
   const co = pickCompany(await getSetup(db), a.company);
@@ -141,13 +151,15 @@ export async function addFormats(db: SupabaseClient, a: { company?: string; temp
   }
   return {
     company: co.company, added: toAdd.map((p) => p.name), already_there: skipped,
-    note: toAdd.length ? "Each new format's style profile is empty until examples are added in Writ. Pieces work without one." : "Nothing to add: the company already has these formats.",
+    note: toAdd.length ? "Each new format's style profile is empty until one is saved (writ_save_context_document, kind format_profile). Pieces work without one." : "Nothing to add: the company already has these formats.",
   };
 }
 
-/** The company's house-file documents with their text, so they can be shown, improved or replaced. */
-export async function getContextDocuments(db: SupabaseClient, company?: string) {
+/** The company's house-file documents with their text, so they can be shown, improved or replaced, and which style profiles there are. */
+export async function getContextDocuments(db: SupabaseClient, company?: string, format?: string) {
   const co = pickCompany(await getSetup(db), company);
+  const wanted = format === undefined ? null : pickFormat(co, format);
+  const profiles = must(await db.from("context_documents").select("format_id, content").eq("company_id", co.company_id).eq("kind", "format_profile"), "Could not read the style profiles") as { format_id: string; content: string }[];
   const rows = must(await db.from("context_documents").select("kind, content, version, updated_at").eq("company_id", co.company_id).is("format_id", null), "Could not read the documents") as
     { kind: string; content: string; version: number; updated_at: string }[];
   return {
@@ -156,6 +168,11 @@ export async function getContextDocuments(db: SupabaseClient, company?: string) 
       const d = rows.find((r) => r.kind === k);
       return { kind: k, exists: Boolean(d), filled: Boolean(d?.content.trim()), words: words(d?.content ?? ""), version: d?.version ?? null, content: d?.content ?? "" };
     }),
+    // The text only of the one that was asked for: a company can have many formats.
+    format_profiles: co.formats.map((f) => {
+      const text = profiles.find((d) => d.format_id === f.id)?.content ?? "";
+      return { name: f.name, id: f.id, filled: Boolean(text.trim()), words: words(text), ...(wanted?.id === f.id ? { content: text } : {}) };
+    }),
   };
 }
 
@@ -163,14 +180,19 @@ export async function getContextDocuments(db: SupabaseClient, company?: string) 
  * Saves one house-file document as Markdown. The rows are made when the company is created, so this only updates one.
  * It never replaces text that is already there unless told to: the writer decides that.
  */
-export async function saveContextDocument(db: SupabaseClient, a: { kind: string; content: string; company?: string; replace?: boolean }) {
-  if (!(HOUSE_KINDS as readonly string[]).includes(a.kind)) throw new WritError(`kind must be one of ${HOUSE_KINDS.join(", ")}.`);
+export async function saveContextDocument(db: SupabaseClient, a: { kind: string; content: string; company?: string; replace?: boolean; format?: string }) {
+  const profile = a.kind === "format_profile";
+  if (!profile && !(HOUSE_KINDS as readonly string[]).includes(a.kind)) throw new WritError(`kind must be one of ${[...HOUSE_KINDS, "format_profile"].join(", ")}.`);
+  if (profile && !a.format?.trim()) throw new WritError("Name the format this style profile is for.");
+  if (!profile && a.format !== undefined) throw new WritError("format is only for kind format_profile. Nothing was saved.");
   const text = a.content.trim();
   if (!text) throw new WritError("The document is empty.");
   if (text.length > 60000) throw new WritError("The document is too long (60,000 characters at most).");
   const co = pickCompany(await getSetup(db), a.company);
-  const row = must(await db.from("context_documents").select("id, content, version").eq("company_id", co.company_id).eq("kind", a.kind).is("format_id", null).maybeSingle(),
-    `The ${a.kind} document of ${co.company}`) as { id: string; content: string; version: number };
+  const format = profile ? pickFormat(co, a.format!) : null;
+  const doc = db.from("context_documents").select("id, content, version").eq("company_id", co.company_id).eq("kind", a.kind);
+  const row = must(await (format ? doc.eq("format_id", format.id) : doc.is("format_id", null)).maybeSingle(),
+    format ? `The style profile of ${format.name}` : `The ${a.kind} document of ${co.company}`) as { id: string; content: string; version: number };
   if (row.content.trim() && !a.replace) {
     throw new WritError(`This document already has ${words(row.content)} words. Show the writer what is there and ask whether to replace it; only then save with replace set to true.`);
   }
@@ -186,5 +208,5 @@ export async function saveContextDocument(db: SupabaseClient, a: { kind: string;
   const r = await db.from("context_documents").update(patch).eq("id", row.id).eq("version", row.version).select("id");
   must(r, "Could not save the document");
   if (!r.data?.length) throw new WritError("The document changed while you were working on it, or you no longer have access. Read it again with writ_get_context_documents and check with the writer before saving.");
-  return { saved: true, company: co.company, kind: a.kind, words: words(text), replaced: Boolean(row.content.trim()) };
+  return { saved: true, company: co.company, kind: a.kind, ...(format ? { format: format.name } : {}), words: words(text), replaced: Boolean(row.content.trim()) };
 }
