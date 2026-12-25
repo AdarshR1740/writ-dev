@@ -80,7 +80,7 @@ describe("hosted MCP server", () => {
       return { from: () => { throw new Error("db reached"); } } as unknown as SupabaseClient;
     });
     const ann = await connect(base, "tok-ann");
-    expect((await ann.listTools()).tools).toHaveLength(39);
+    expect((await ann.listTools()).tools).toHaveLength(42);
     const r = await ann.callTool({ name: "writ_list_pieces", arguments: {} });
     expect(r.isError).toBe(true);
     expect(JSON.stringify(r.content)).toMatch(/db reached/);

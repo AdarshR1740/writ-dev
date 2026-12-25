@@ -22,6 +22,7 @@ export interface ToolDoc {
 export const GROUPS = [
   "Look things up",
   "Set up the company",
+  "What the company knows",
   "Start a piece and its scope",
   "Research",
   "Outline",
@@ -52,6 +53,11 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_create_company: { group: "Set up the company", effect: "creates", summary: "Creates your company in Writ and makes you its owner. Only a client owner, or an owner or editor of one of your client's companies, can add one. A company can't be deleted from here, so the name is confirmed first.", when: "During onboarding, after you approve the name." },
   writ_add_formats: { group: "Set up the company", effect: "saves", summary: "Switches on Writ's standard formats (blog, LinkedIn, case study, carousels, scripts, newsletter and more). Formats you already have are skipped. Editors only.", when: "During onboarding, with the company." },
   writ_save_context_document: { group: "Set up the company", effect: "saves", summary: "Saves one house-file document (ideal customer, core voice, positioning, strategy notes). It will not replace existing text unless you agreed.", when: "When you approve a house-file document drafted in chat." },
+
+  // --- What the company knows
+  writ_save_cards: { group: "What the company knows", effect: "saves", summary: "Saves insight and data cards, up to 15 at a time, or corrects saved ones. A card is internal unless you say that it can be quoted. A card that is there already is skipped. Cards are deleted only in Writ.", when: "After you approve the cards that Claude made from a transcript, notes or your own words." },
+  writ_save_voice_rules: { group: "What the company knows", effect: "saves", summary: "Adds, corrects or removes the rules that every draft follows, such as \"never say leverage\". A rule that somebody changed meanwhile is left alone.", when: "When you state a rule in the chat and approve its exact text." },
+  writ_save_source: { group: "What the company knows", effect: "saves", summary: "Puts a link or a text in your source library. Writ reads the page of a link itself. It can also change a source's tags, or take it out of the library, which keeps the source.", when: "When you want to keep a report, an article or a text for later pieces." },
 
   // --- Start a piece and its scope
   writ_start_piece: { group: "Start a piece and its scope", effect: "creates", summary: "Creates a new piece from the brief; Writ assigns its code.", when: "After you confirm the brief." },

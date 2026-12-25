@@ -211,6 +211,53 @@ Saves one house-file document (ideal customer, core voice, positioning, strategy
 | `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
 | `replace` | boolean | no | True only after the writer agreed to replace the existing text |
 
+## What the company knows
+
+### `writ_save_cards`
+
+Saves insight and data cards, up to 15 at a time, or corrects saved ones. A card is internal unless you say that it can be quoted. A card that is there already is skipped. Cards are deleted only in Writ.
+
+- **Used:** After you approve the cards that Claude made from a transcript, notes or your own words.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `cards` | list of { id?: string, type?: one of "story", "opinion", "data_point", "technical_detail", "customer_quote", "lesson", claim?: string, detail?: string, citation?: one of "public", "internal", source_who?: string, source_where?: string, source_date?: string, tags?: list of string, value?: string, unit?: string, period?: string, sample_size?: string } | yes | 1 to 15 cards, the strongest first |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_save_voice_rules`
+
+Adds, corrects or removes the rules that every draft follows, such as "never say leverage". A rule that somebody changed meanwhile is left alone.
+
+- **Used:** When you state a rule in the chat and approve its exact text.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `add` | list of string | no | New rules, one instruction each, 3 to 500 characters |
+| `correct` | list of { id: string, present_text: string, new_text: string } | no |  |
+| `remove` | list of { id: string, present_text: string } | no |  |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
+### `writ_save_source`
+
+Puts a link or a text in your source library. Writ reads the page of a link itself. It can also change a source's tags, or take it out of the library, which keeps the source.
+
+- **Used:** When you want to keep a report, an article or a text for later pieces.
+- **Effect:** Saves data you can still edit in Writ. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `url` | string | no | The page (http or https) |
+| `text` | string | no | The text as the writer gave it, 200 to 300,000 characters. Needs a title |
+| `title` | string | no | Needed with a text. For a link, the page's own title is used when left out |
+| `published` | string | no | The publication date, if known |
+| `tags` | list of string | no | Up to 10 short topic words. With source_id, they take the place of the present ones |
+| `replace_text` | boolean | no | True only after the writer agreed to replace the text that Writ has saved for this link |
+| `source_id` | string | no | To change a saved source: its id from writ_list_knowledge |
+| `in_library` | boolean | no | With source_id: false takes it out of the library, true puts it back |
+| `company` | string | no | Company name or id, needed only when the writer belongs to more than one |
+
 ## Start a piece and its scope
 
 ### `writ_start_piece`

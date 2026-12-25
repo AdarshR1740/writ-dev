@@ -20,6 +20,9 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_search_material` | Searches the company's own material by words: finished pieces, cards, the house file, approved research, the library. Marks what comes from an internal card |
 | `writ_list_knowledge` | Lists cards, voice rules or library sources with their ids |
 | `writ_get_source` | The saved text of one library source, in parts |
+| `writ_save_cards` | Adds 1 to 15 insight or data cards, or corrects cards by id. Internal unless told otherwise |
+| `writ_save_voice_rules` | Adds, corrects or removes voice rules, only from the writer's own words |
+| `writ_save_source` | Puts a link (Writ reads the page) or a text in the library, sets its tags, or takes it out. Needs the `knowledge` migration |
 | `writ_save_context_document` | Saves one house-file document as Markdown. Refuses to replace existing text unless the writer agreed |
 | `writ_start_piece` | Creates a new piece through Writ's `create_piece` (Writ assigns the code). A real change: only after the writer confirms the brief |
 | `writ_save_scope` | Saves the scope draft: the one reader question and the points. Only while the scope step is open |
