@@ -28,6 +28,7 @@ export const GROUPS = [
   "Sections",
   "Image prompts",
   "Final checks",
+  "Export",
 ] as const;
 
 export const TOOL_DOCS: Record<string, ToolDoc> = {
@@ -79,6 +80,10 @@ export const TOOL_DOCS: Record<string, ToolDoc> = {
   writ_record_customer_approval: { group: "Final checks", effect: "saves", summary: "Records that the customer approved the piece, and who it was. Only for formats that ask for it.", when: "When you tell Claude that the customer approved." },
   writ_get_sign_off: { group: "Final checks", effect: "reads", summary: "The whole text, what still blocks sign-off, what is worth a look, and the record of how the piece was made.", when: "Before you sign a piece off." },
   writ_sign_off: { group: "Final checks", effect: "moves the piece on", summary: "Signs the piece off in your name. The text is final after it; a later change makes a new version. Refused when anything still blocks it, or when the text changed after Claude showed it to you. The history says that it was done through the app.", when: "Only after you say yes to signing off this piece." },
+
+  // --- Export
+  writ_export_piece: { group: "Export", effect: "saves", summary: "Gives the finished text of a signed-off piece as Markdown or HTML, the same text as the export in Writ. The export is noted in the piece's history.", when: "When you want the text of a finished piece." },
+  writ_send_to_wordpress: { group: "Export", effect: "creates", summary: "Sends a signed-off piece to your company's connected WordPress site as a draft. It never publishes, and it goes only to the site that you agreed to.", when: "Only after you say yes to sending it to that site." },
 };
 
 export interface PromptDoc {

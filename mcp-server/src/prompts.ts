@@ -221,13 +221,13 @@ STEP 7. SIGN OFF
 2. Show the writer, in a few lines: what is worth a look, and the record (sections started by AI, approved research, the customer's approval). If the text is not exactly what they approved in this chat, show the whole text too.
 3. Say what signing off means (sign_off_means), and that the text is final after it. Ask: "Sign off this piece?" Wait for a clear yes to that question. An earlier "looks good" does not count.
 4. Call writ_sign_off with the basis from step 1 and writer_approved true. If Writ says the text changed, read it again and show what changed.
-5. Tell them it is signed off, and that they export it in Writ, on the piece's Sign-off page.
+5. Tell them it is signed off, and offer the export once, in the same message: "Do you want the text here, as Markdown or HTML, or as a draft on your WordPress site?" For the text, call writ_export_piece and give it exactly as it is. For WordPress, call writ_export_piece with format details first to learn the connected site and whether a draft was sent there before, name the site, and call writ_send_to_wordpress only on their yes to it. Mention the sources list and the disclosure line only when the result says that they can be added. A Word file is on the piece's Sign-off page in Writ.
 If they do not want to sign off now, that is fine: tell them the piece is saved, and that /writ:finish_piece carries on from here. Never say that a piece is finished or approved before writ_sign_off says so.`;
 
 /** What comes before the finish when the piece already has its text. */
 export const FINISH_PIECE_TASK = `You are finishing a piece in Writ with the writer: the final checks, a review of the whole piece, and the sign-off. The writer owns every decision.
 
-- First call writ_get_piece, for its workflow and its sections, and writ_get_sign_off, for the whole text and what still blocks sign-off. If the piece is signed off already, or is not at the writing step, say so and stop.
+- First call writ_get_piece, for its workflow and its sections, and writ_get_sign_off, for the whole text and what still blocks sign-off. If the piece is signed off already, say so, offer the export (point 5 of STEP 7) and stop there. If it is not at the writing step, say so and stop.
 - A main heading with no text, whose sub-headings follow it (level 3), only groups them. It needs no text: mark it with the others. If Writ says that it is not prepared, save one point for it with writ_save_section_points (what the group covers), then mark it. If any other section has no text yet, say which. Writing it comes first: offer to draft it with /writ:write_section.
 - If a save is refused because the writer is editing that part in Writ, tell them what was not saved and wait for them. Do not retry in a loop.
 - One message and one question per step: do the work first, then show the result and ask once.

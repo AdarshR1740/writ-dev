@@ -55,6 +55,9 @@ The server calls Writ's functions by **name and argument names**. The Writ app r
 | `is_editor` | `target` |
 | `record_customer_approval` | `target_piece, approver, note` |
 | `sign_off` | `target_piece, expected_basis` |
+| `record_export` | `target_piece, export_kind` |
+
+It calls one edge function, `publish`, with `{ action: "wordpress_draft", piece_id, site_url, title, html, excerpt }`.
 | `add_answer_to_research` | `target_piece, card, item_quote` |
 
 It also reads and writes these tables directly, so their columns and row-level security must keep allowing it: `pieces`, `piece_contracts`, `piece_sections`, `research_items`, `cards`, `companies`, `formats`, `context_documents`, `document_proposals`, `voice_memory`.

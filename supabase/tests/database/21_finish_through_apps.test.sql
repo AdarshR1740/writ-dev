@@ -2,7 +2,7 @@
 -- Run with: npx -y supabase@2.122.1 test db
 
 begin;
-select plan(22);
+select plan(26);
 
 insert into auth.users (id, email) values
   ('a0000000-0000-4000-8000-00000000a11c', 'alice@example.com'),
@@ -98,6 +98,26 @@ select pg_temp.sign_in('a0000000-0000-4000-8000-00000000a11c', '0a000000-0000-40
 select public.record_customer_approval(pg_temp.piece('By hand'), 'Priya');
 select is((select detail ->> 'app' from public.piece_events where piece_id = pg_temp.piece('By hand') and action = 'customer_approval_recorded'), 'AI assistant',
   'an app that registered itself is not named');
+
+-- --- Entries that Writ's own server writes ---
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+insert into public.piece_events (company_id, piece_id, action, detail) values
+  ('aaaaaaaa-0000-4000-8000-00000000000a', pg_temp.piece('By hand'), 'exported', '{"kind":"wordpress","client_id":"0a000000-0000-4000-8000-000000000001"}'),
+  ('aaaaaaaa-0000-4000-8000-00000000000a', pg_temp.piece('By app'), 'exported', '{"kind":"wordpress"}');
+select is((select detail from public.piece_events where piece_id = pg_temp.piece('By hand') and action = 'exported'), '{"kind":"wordpress","app":"ChatGPT"}'::jsonb,
+  'the server passes the app on, and only its name is kept');
+select is((select detail from public.piece_events where piece_id = pg_temp.piece('By app') and action = 'exported'), '{"kind":"wordpress"}'::jsonb,
+  'an export from the web app names no app');
+reset role;
+select pg_temp.sign_in('a0000000-0000-4000-8000-00000000a11c', null, 'tab-a');
+set local role authenticated;
+select public.record_export(pg_temp.piece('By app'), 'markdown', '{"client_id":"0a000000-0000-4000-8000-000000000001","app":"ChatGPT"}');
+select is((select detail ->> 'app' from public.piece_events where piece_id = pg_temp.piece('By app') and detail ->> 'kind' = 'markdown'), null,
+  'a person cannot put an app''s name on their own entry');
+select throws_ok($$ select public.app_name_of('0a000000-0000-4000-8000-000000000001') $$, '42501', null, 'and cannot read app names');
 select throws_ok('select public.note_event_app()', '42501', null, 'the trigger function cannot be called');
 
 reset role;

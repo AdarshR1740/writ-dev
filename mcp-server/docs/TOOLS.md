@@ -430,6 +430,36 @@ Signs the piece off in your name. The text is final after it; a later change mak
 | `piece` | string | yes | The piece code (SI-0012) or id |
 | `basis` | string | yes | The basis from writ_get_sign_off, copied exactly |
 
+## Export
+
+### `writ_export_piece`
+
+Gives the finished text of a signed-off piece as Markdown or HTML, the same text as the export in Writ. The export is noted in the piece's history.
+
+- **Used:** When you want the text of a finished piece.
+- **Effect:** Saves data you can still edit in Writ.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+| `format` | one of "markdown", "html", "details" | yes | markdown: with the title, for documents and most editors. html: the body without the title, for a CMS. details: no text, only the rest (the WordPress site, the sources that can be added, the meta title); this is not noted as an export |
+| `sources` | boolean | no | True to add a list of the piece's sources at the end. Off unless the writer asks |
+| `disclosure` | boolean | no | True to add the company's disclosure line at the end. Off unless the writer asks |
+
+### `writ_send_to_wordpress`
+
+Sends a signed-off piece to your company's connected WordPress site as a draft. It never publishes, and it goes only to the site that you agreed to.
+
+- **Used:** Only after you say yes to sending it to that site.
+- **Effect:** Creates something new. Needs your go-ahead first.
+
+| Parameter | Type | Required | What it is |
+|---|---|---|---|
+| `piece` | string | yes | The piece code (SI-0012) or id |
+| `site` | string | yes | The site from writ_export_piece that the writer agreed to |
+| `sources` | boolean | no | True to add a list of the piece's sources at the end. Off unless the writer asks |
+| `disclosure` | boolean | no | True to add the company's disclosure line at the end. Off unless the writer asks |
+
 ## Prompts
 
 Start these from Claude by typing the command.

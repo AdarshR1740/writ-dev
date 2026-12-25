@@ -7,12 +7,35 @@
 -- The history names the app
 -- ---------------------------------------------------------------------------
 
--- The app is the one the sign-in token was issued to (client_id), not a header the caller can choose.
+-- The name of an app by its id. The same rules as ai_app_name in 20261221000000_name_ai_apps.sql, which now uses this.
+create function public.app_name_of(client text) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  app text;
+begin
+  select nullif(left(trim(c.client_name), 40), '') into app from auth.oauth_clients c
+    where c.id = nullif(client, '')::uuid and c.deleted_at is null and c.registration_type::text = 'manual';
+  return coalesce(app, 'AI assistant');
+exception when undefined_table or undefined_column or insufficient_privilege or invalid_text_representation then
+  return 'AI assistant';
+end;
+$$;
+revoke all on function public.app_name_of(text) from public, anon, authenticated;
+create or replace function public.ai_app_name() returns text
+language sql stable security definer set search_path = '' as $$ select public.app_name_of(auth.jwt() ->> 'client_id') $$;
+
+-- The app is the one the sign-in token was issued to (client_id), not a header the caller can choose. Writ's own server functions
+-- write with their own rights, so they pass on the id from the token they checked, in the entry. It is taken out again here.
 create function public.note_event_app() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  client text := nullif(auth.jwt() ->> 'client_id', '');
 begin
-  if nullif(auth.jwt() ->> 'client_id', '') is not null then
-    new.detail := coalesce(new.detail, '{}'::jsonb) || jsonb_build_object('app', ai_app_name());
+  -- Some entries hold details from the caller: a name that they put there themselves does not count.
+  new.detail := coalesce(new.detail, '{}'::jsonb) - 'app';
+  if request_role() = 'service_role' then client := nullif(new.detail ->> 'client_id', ''); end if;
+  if client is not null then
+    new.detail := (new.detail - 'client_id') || jsonb_build_object('app', app_name_of(client));
   end if;
   return new;
 end;

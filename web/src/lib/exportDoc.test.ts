@@ -14,6 +14,11 @@ describe("export", () => {
     expect(toBlocks(piece).map((b) => b.kind)).toEqual(["h2", "p", "ul", "h3", "p", "h2", "p"]);
   });
 
+  it("lists sources in Markdown as text, so a page's title or address cannot add a link of its own", () => {
+    const sources = [{ title: "Real](https://bad.example) [x", url: "https://a.example", published: "2025" }, { title: "Script <b>", url: "javascript:alert(1)", published: null }];
+    expect(markdown({ title: "T", sections: [], sources })).toContain("1. [Real\\](https://bad.example) \\[x](https://a.example), 2025\n2. Script \\<b\\>\n");
+  });
+
   it("a post planned in beats has its title once, and neither its beats nor a section heading", async () => {
     const section = { heading: "Weekly planning", content: "We cut the audit.", structure: [{ type: "beat", name: "Hook", note: "The three weeks" }] };
     const post: ExportPiece = { title: "Weekly planning", sections: [section] };

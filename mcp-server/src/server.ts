@@ -8,7 +8,7 @@ import {
   getContextDocuments, getImagePromptInput, getPiece, getResearch, getReviewInput, getSection, getSetup, getVoice, listPieces, reviewResearch,
   saveAlignmentCheck, saveContextDocument, saveFinalChecks, saveOutline, saveScope, saveSectionChecks, saveSectionDraft,
   saveImagePrompts, saveSectionPoints, startPiece, useResearch, noteReadPiece, noteReadSection, readNotice,
-  markSections, getSignOff, signOff, recordCustomerApproval,
+  markSections, getSignOff, signOff, recordCustomerApproval, exportPiece, sendToWordpress,
 } from "./writ.js";
 
 // stdout carries the protocol, so anything for a human goes to stderr.
@@ -455,6 +455,34 @@ server.registerTool("writ_sign_off", {
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
 }, ({ piece, basis }) => run((c) => lockedPiece(c, piece, "final", () => signOff(c, piece, basis, ctx.clientId))));
+
+const exportOptions = {
+  sources: z.boolean().optional().describe("True to add a list of the piece's sources at the end. Off unless the writer asks"),
+  disclosure: z.boolean().optional().describe("True to add the company's disclosure line at the end. Off unless the writer asks"),
+};
+
+server.registerTool("writ_export_piece", {
+  title: "Export a finished piece",
+  description: "The finished text of a signed-off piece, as Markdown or as HTML for a CMS, with its meta title and description. Give the writer the text exactly as it is: never shorten or change it. When this app can make files, offer it as a file with file_name (a Word file can be made from the Markdown). The result says what can be added, and which WordPress site is connected. The export is noted in the piece's history.",
+  inputSchema: {
+    piece: z.string().describe("The piece code (SI-0012) or id"),
+    format: z.enum(["markdown", "html", "details"]).describe("markdown: with the title, for documents and most editors. html: the body without the title, for a CMS. details: no text, only the rest (the WordPress site, the sources that can be added, the meta title); this is not noted as an export"),
+    ...exportOptions,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+}, ({ piece, format, sources, disclosure }) => run((c) => exportPiece(c, piece, format, { sources, disclosure })));
+
+server.registerTool("writ_send_to_wordpress", {
+  title: "Send a finished piece to WordPress",
+  description: "Sends a signed-off piece to the company's own WordPress site as a draft post. It never publishes. First read the site from writ_export_piece with format details (wordpress.site), name it to the writer, and ask. When wordpress.sent_before is not null, say so first: sending again makes a second draft (\"unknown\" means that Writ could not tell).",
+  inputSchema: {
+    piece: z.string().describe("The piece code (SI-0012) or id"),
+    site: z.string().describe("The site from writ_export_piece that the writer agreed to"),
+    ...exportOptions,
+    writer_approved: approved("sending this piece to that WordPress site"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+}, ({ piece, site, sources, disclosure }) => run((c) => sendToWordpress(c, piece, site, { sources, disclosure })));
 
 server.registerPrompt("onboarding", {
   title: "Get started with Writ",

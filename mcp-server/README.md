@@ -39,6 +39,8 @@ The full, always-current reference (every tool, what it does, when it is used, i
 | `writ_record_customer_approval` | Records who at the customer approved the piece, for formats that ask for it |
 | `writ_get_sign_off` | The whole text, what still blocks sign-off, and the record of how the piece was made |
 | `writ_sign_off` | Signs the piece off in the writer's name, after their clear yes. Only for exactly the text that was shown |
+| `writ_export_piece` | The finished text as Markdown or HTML, the same as the web app's export |
+| `writ_send_to_wordpress` | Sends a finished piece to the company's WordPress site as a draft, after the writer's yes to that site |
 
 Prompts:
 
@@ -90,7 +92,7 @@ A format has the same workflow in chat as in the web app. A long-form blog has t
 
 ## What works today, and what doesn't yet
 
-- A piece can go from idea to signed off in chat (`new_piece`). You can also draft one prepared section (`write_section`) or finish a piece that already has its text (`finish_piece`). Exporting and publishing stay in the web app.
+- A piece can go from idea to signed off in chat (`new_piece`). You can also draft one prepared section (`write_section`) or finish a piece that already has its text (`finish_piece`). You can export it there as Markdown or HTML, or send a WordPress draft. The Word file is in the web app.
 - Research Claude finds is saved as unreviewed, with quotes that are **not** checked against the pages (the web app's own search verifies them). The writer approves each item, and Writ's rules still apply. Saving research needs the `add_research_findings` migration applied in Writ.
 - Use the hosted connector. The old note that the Claude desktop app fails to run MCP prompts from local servers no longer matters, because there is no local sign-in. Check that the `new_piece` prompt runs from the hosted connector in the app you use.
 - Saved drafts are marked as AI drafts, so sign-off still says the section started from one. A draft also leaves the same history entry as one by Writ's own AI (`section_ai_drafted`), and every history entry made through an app names that app. The database does both (`20261226000000_finish_through_apps.sql`).

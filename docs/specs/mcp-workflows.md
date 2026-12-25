@@ -28,7 +28,7 @@ Why this comes before the UI: [mcp-and-backend-first](../decisions/mcp-and-backe
 | 4 | Plan a piece | An idea | A confirmed outline | Exists, with gaps |
 | 5 | Write the sections | A confirmed outline | Every section marked written | Built, see [mcp-finish-piece](mcp-finish-piece.md) |
 | 6 | Finish a piece | All sections written | Signed off | Built, without the comparison and the voice rules |
-| 7 | Export a piece | Signed off | The text, or a WordPress draft | Missing |
+| 7 | Export a piece | Signed off | The text, or a WordPress draft | Built, see [mcp-export](mcp-export.md) |
 | 8 | Image prompts | A caption is ready | Saved prompts | Exists |
 | 9 | Keep a piece current | A review date, or a change | Confirmed as accurate, or a new version | Missing, backend exists |
 | 10 | Repurpose | One or more finished pieces | New pieces with their research | Missing, backend exists |

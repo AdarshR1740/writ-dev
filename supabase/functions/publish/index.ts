@@ -12,6 +12,7 @@ import { publishBody } from "../_shared/schemas.ts";
 import { readBody } from "../_shared/validate.ts";
 
 const TIMEOUT_MS = 20_000;
+const LOOK_FIRST = "Look in WordPress before you send it again.";
 
 /** https://example.com from whatever the editor pasted (no path, no trailing slash). */
 export function normaliseSite(input: string): string {
@@ -101,6 +102,8 @@ Deno.serve(handle(async (req) => {
       .eq("company_id", piece.company_id).eq("kind", "wordpress").maybeSingle();
     if (!target) throw new UserError("Connect a WordPress site in Team & settings first.");
     const secret = Array.isArray(target.publishing_target_secrets) ? target.publishing_target_secrets[0] : target.publishing_target_secrets;
+    // The site that the writer agreed to in an AI app. Another one may be connected since then.
+    if (body.site_url && body.site_url !== target.site_url) throw new UserError(`The connected site is now ${target.site_url}. Nothing was sent. Ask the writer again.`);
     if (!secret) throw new UserError("The WordPress connection is incomplete. Connect the site again.");
     const password = await decrypt(secret.ciphertext, secret.iv, secret.key_version);
 
@@ -112,17 +115,22 @@ Deno.serve(handle(async (req) => {
         excerpt: (body.excerpt ?? "").slice(0, 500),
         status: "draft",
       }),
+    }).catch((err) => {
+      // No answer is not a no: WordPress may have made the post and answered too late.
+      if (err instanceof UserError && err.status === 502) throw new UserError(`WordPress did not answer. The draft may be there already. ${LOOK_FIRST}`, 502);
+      throw err;
     });
     if (res.status === 401 || res.status === 403) throw new UserError("WordPress rejected the saved credentials. An editor can reconnect the site.");
     if (!res.ok) throw new UserError(`WordPress answered ${res.status}. Try again, or check the site.`, 502);
     const post = await res.json().catch(() => ({})) as { id?: number; link?: string };
-    if (!post.id) throw new UserError("WordPress didn't return the new post.", 502);
+    if (!post.id) throw new UserError(`WordPress didn't return the new post. It may be there already. ${LOOK_FIRST}`, 502);
     const editUrl = `${target.site_url}/wp-admin/post.php?post=${post.id}&action=edit`;
 
     // The draft post exists now, so a lost history entry must not turn this into an error: it is retried, logged and reported.
     await insertEvent({
       company_id: piece.company_id, piece_id: piece.id, actor: user.id, action: "exported",
-      detail: { kind: "wordpress", post_id: post.id, edit_url: editUrl, site: target.site_url },
+      // The database puts the app's name in place of its id (note_event_app).
+      detail: { kind: "wordpress", post_id: post.id, edit_url: editUrl, site: target.site_url, ...(user.clientId ? { client_id: user.clientId } : {}) },
     });
     return json({ post_id: post.id, edit_url: editUrl });
   }

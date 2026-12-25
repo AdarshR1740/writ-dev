@@ -137,7 +137,7 @@ export async function signOff(db: SupabaseClient, ref: string, basis: string, cl
   if (r.error) throw new WritError(/text changed/.test(r.error.message) ? changed : `Not signed off: ${r.error.message}`);
   return {
     signed_off: true, code: now.code, title: now.title,
-    note: "The text is final now. A later change makes a new version (Revise, in Writ). Exporting is done in Writ: the piece's Sign-off page has Word, HTML, Markdown and WordPress.",
+    note: "The text is final now. A later change makes a new version (Revise, in Writ). It can be exported now with writ_export_piece (Markdown or HTML), or sent to the company's WordPress site as a draft. A Word file is on the piece's Sign-off page in Writ.",
   };
 }
 

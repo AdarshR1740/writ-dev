@@ -849,6 +849,77 @@ export const MCP_REFERENCE: McpReference = {
           ]
         }
       ]
+    },
+    {
+      "name": "Export",
+      "tools": [
+        {
+          "name": "writ_export_piece",
+          "summary": "Gives the finished text of a signed-off piece as Markdown or HTML, the same text as the export in Writ. The export is noted in the piece's history.",
+          "when": "When you want the text of a finished piece.",
+          "effect": "saves",
+          "needsApproval": false,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "format",
+              "type": "one of \"markdown\", \"html\", \"details\"",
+              "required": true,
+              "description": "markdown: with the title, for documents and most editors. html: the body without the title, for a CMS. details: no text, only the rest (the WordPress site, the sources that can be added, the meta title); this is not noted as an export"
+            },
+            {
+              "name": "sources",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add a list of the piece's sources at the end. Off unless the writer asks"
+            },
+            {
+              "name": "disclosure",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add the company's disclosure line at the end. Off unless the writer asks"
+            }
+          ]
+        },
+        {
+          "name": "writ_send_to_wordpress",
+          "summary": "Sends a signed-off piece to your company's connected WordPress site as a draft. It never publishes, and it goes only to the site that you agreed to.",
+          "when": "Only after you say yes to sending it to that site.",
+          "effect": "creates",
+          "needsApproval": true,
+          "params": [
+            {
+              "name": "piece",
+              "type": "string",
+              "required": true,
+              "description": "The piece code (SI-0012) or id"
+            },
+            {
+              "name": "site",
+              "type": "string",
+              "required": true,
+              "description": "The site from writ_export_piece that the writer agreed to"
+            },
+            {
+              "name": "sources",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add a list of the piece's sources at the end. Off unless the writer asks"
+            },
+            {
+              "name": "disclosure",
+              "type": "boolean",
+              "required": false,
+              "description": "True to add the company's disclosure line at the end. Off unless the writer asks"
+            }
+          ]
+        }
+      ]
     }
   ],
   "prompts": [
