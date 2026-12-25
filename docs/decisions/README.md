@@ -39,3 +39,4 @@ Other decision files, written after the split, have no number.
 | | Licence: public repository, all rights reserved | [licence-and-public-repo.md](licence-and-public-repo.md) |
 | | UI redesign: Research, Scope, Outline and Writing steps, sidebar, tabs and page position | [ui-redesign.md](ui-redesign.md) |
 | | Ship in rounds, and run the CI jobs locally first | [ship-in-rounds-and-local-checks.md](ship-in-rounds-and-local-checks.md) |
+| | MCP and backend first, then the UI | [mcp-and-backend-first.md](mcp-and-backend-first.md) |

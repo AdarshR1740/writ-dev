@@ -2,6 +2,8 @@
 
 Decided 23 Dec 2026. The design is the Figna page "01 · Research Step", artboard "Fixed". Live since pull requests 67, 68 and 69.
 
+UI development is paused since 25 Dec 2026. See [mcp-and-backend-first](mcp-and-backend-first.md).
+
 ## Research step
 - One source is open at a time. The others are small cards without buttons, and open with a click.
 - After a source is approved or rejected, the next one to review opens by itself. After the last one, it goes back to any that were skipped. This removes the extra click that cards without buttons would need.

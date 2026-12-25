@@ -26,6 +26,8 @@ The specs below were written after the code (checklist 9.6). They describe what 
 | [memory-and-ask-writ](memory-and-ask-writ.md) | Checks against published work, Ask Writ |
 | [export-and-publish](export-and-publish.md) | Copy, Word, HTML, Markdown, WordPress draft |
 | [mcp-server](mcp-server.md) | Writ in Claude, hosted and local |
+| [mcp-workflows](mcp-workflows.md) | Map of every workflow through MCP: what exists, what is missing, build order (draft) |
+| [mcp-finish-piece](mcp-finish-piece.md) | Finish a piece from an AI app: mark written, customer approval, sign-off |
 | [edit-locks](edit-locks.md) | Locks for outline, sections and AI runs |
 | [name-ai-apps](name-ai-apps.md) | Locks and changes name the connected AI app |
 | [image-prompts](image-prompts.md) | Image prompts for the Instagram image post |
